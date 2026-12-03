@@ -207,6 +207,17 @@ setImmediate(() => {
   g.walkOff('left'); settle(); assert.equal(g.state().place, 31);
   doorAt(31, .5, 30);
   console.log('Passed the villa gardens and the animal garden behind the terrace, and back.');
+  // Petra Island: the training island's fortress, from the atlas, and in through the great doors
+  const petra = g.LANDS.find(l => l.key === 'petra'), fortress = g.PLACES.findIndex(p => p.name === 'Petra Island · The Fortress');
+  assert.equal(petra.to[0], fortress, 'Petra Island can be visited from the atlas');
+  g.enterPlace(...petra.to); assert.equal(get('placeName').textContent, 'Petra Island · The Fortress'); assert.equal(get('placeNum').textContent, 'on Petra Island');
+  g.render(); assert(draws.some(d => d[0].source === 'petra-fortress.jpg'));
+  doorAt(fortress, .645, fortress + 1); assert.equal(get('placeName').textContent, 'Petra Island · Entrance Hall'); assert.equal(get('placeNum').textContent, 'inside the fortress');
+  g.render(); assert(draws.some(d => d[0].source === 'petra-hall.jpg'));
+  doorAt(fortress + 1, .5, fortress);
+  g.walkOff('right'); settle(); assert.equal(g.state().place, fortress, 'the island’s edges are the sea');
+  nodes.find(n => Number(n.dataset.place) === fortress).click(); settle(); assert.equal(g.state().place, fortress);
+  console.log('Passed Petra Island: the fortress grounds and the entrance hall, from the atlas and the place buttons.');
   // picnics are laid out in the scene itself, not in the games window
   [[0, .35], [1, .4], [2, .3], [31, .22]].forEach(([i, x]) => {
     g.enterPlace(i, x); g.update(0);

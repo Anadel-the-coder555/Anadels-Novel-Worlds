@@ -207,8 +207,21 @@ const PLACES = [
     spots: [[.11, 'Bright parrots and a white dove chatter in the domed aviary.'], [.32, 'A white horse and a chestnut mare look out over the stable fence.'],
       [.5, 'Rose arches lead away down a long garden walk.'], [.64, 'A little waterfall splashes into a duck pond.'], [.86, 'Deer, a white goat and little fawns graze in the glass enclosure.']],
     doors: [[.78, 'play', 'villa-animals', 'Visit the villa animals', 'Pella the villa keeper is waiting with breakfast for the animals.']] },
+  // ---- Petra Island, the training island off Celadonia's coast: the white fortress, and its entrance hall ----
+  { name: 'Petra Island · The Fortress', inside: 'petra', area: 'on Petra Island', img: 'petra-fortress.jpg', yoff: -40, ground: 505, scale: .8, ambient: 'birds',
+    spots: [[.06, 'A rope climbing frame, balance beams and rings: Petra is a training island.'], [.2, 'A waterfall pours down the cliffs behind the training ground.'],
+      [.27, 'Straw practice dummies and a target wait for the next lesson.'], [.47, 'Green and gold banners hang from the white towers.'],
+      [.8, 'Shields and spears stand in racks outside the stables.'], [.93, 'A white horse and a chestnut look out over their stable doors.']],
+    doors: [[.645, 'petra-hall', .5, 'Enter the fortress', 'Lanterns glow either side of the great golden doors.']] },
+  { name: 'Petra Island · Entrance Hall', inside: 'petra', area: 'inside the fortress', img: 'petra-hall.jpg', yoff: -30, ground: 520, scale: 1.1, ambient: 'motes',
+    spots: [[.12, 'Spears and painted shields stand ready beside the archway.'], [.35, 'Green and gold banners hang between the lanterns.'],
+      [.62, 'A golden star is set into the marble floor.'], [.88, 'Helmets and armour line the room beyond the arch.']],
+    doors: [[.5, 'petra-fortress', .645, 'Back outside', 'The great golden doors lead back out to the fortress grounds.']] },
 ];
 const VILLA = PLACES.findIndex(p => p.name === 'Byzantine · Lakeside Villa');   // 22; the interior follows it, the terrace is 30
+// Petra's doors name each other: turn the names into place numbers
+const PETRA = PLACES.findIndex(p => p.name === 'Petra Island · The Fortress'), PETRA_HALL = PETRA + 1;
+PLACES[PETRA].doors[0][1] = PETRA_HALL; PLACES[PETRA_HALL].doors[0][1] = PETRA;
 const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;
 // ---- seasons: Castle Valley and Aspen Meadow follow the calendar. Spring is March to May, summer June to August,
 // fall September to November and winter December to February. A timer checks the date every minute, so the
@@ -445,6 +458,7 @@ const LANDS = [
   { key: 'xanthe', name: 'Xanthe', x: .1, y: .176, w: .16, h: .07 },
   { key: 'byzantine', name: 'Byzantine', x: .13, y: .915, w: .17, h: .07, to: [VILLA, .85], note: 'Cashamir’s villa on the lake' },
   { key: 'sangria', name: 'Sangria', x: .925, y: .795, w: .14, h: .07 },
+  { key: 'petra', name: 'Petra Island', x: .855, y: .556, w: .13, h: .05, to: [PETRA, .5], note: 'The training island and its white fortress' },
 ];
 const landOf = i => typeof PLACES[i].inside === 'string' ? PLACES[i].inside : 'celadonia';
 function buildAtlas() {
@@ -783,7 +797,7 @@ function buildControls() {
     b.addEventListener('click', () => setLead(i));
     box.appendChild(b);
   });
-  [0, 1, 2, 7, 8, 9, 10, 19, 20, 21, VILLA].forEach(i => {
+  [0, 1, 2, 7, 8, 9, 10, 19, 20, 21, VILLA, PETRA].forEach(i => {
     const p = PLACES[i];
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'place'; b.textContent = p.name;
