@@ -1912,7 +1912,7 @@ function choose(g) {
 }
 function start(key, o = {}) {
   if (!HUBS[key]) return false;
-  opts = o; hubKey = key; hub = HUBS[key];
+  opts = o; hubKey = key; hub = o.title ? { ...HUBS[key], title: o.title } : HUBS[key];
   ensureUI();
   inp.l = inp.r = inp.u = inp.d = 0;
   ui.stage.classList.add('scene-on'); ui.stage.tabIndex = -1; ui.leave.hidden = false;

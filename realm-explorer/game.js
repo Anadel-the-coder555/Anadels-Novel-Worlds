@@ -216,7 +216,7 @@ const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;
 // Summer is each place's own picture and words; the other seasons swap in their picture, the things drifting
 // through the air, the captions (`spots`) and some door words (`doors`: door number → [button, description]).
 const SEASONS = { spring: { icon: '🌸', name: 'Spring' }, summer: { icon: '☀️', name: 'Summer' }, fall: { icon: '🍁', name: 'Fall' }, winter: { icon: '❄️', name: 'Winter' } };
-const VALLEY = 0, ASPEN = 2;
+const VALLEY = 0, LAVENDER = 1, ASPEN = 2;
 const SEASONAL = {
   [VALLEY]: {
     spring: { img: 'castle-valley-spring.jpg', ambient: 'petals',
@@ -232,6 +232,19 @@ const SEASONAL = {
       doors: { 1: ['Have a snowy picnic by the waterfalls', 'Fresh snow beside the frosty waterfalls. Wrap up warm for a picnic!'],
         2: ['Tend the royal gardens', 'The royal gardens are tucked up under the snow, but Old Bramble always has a job for you.'] } },
   },
+  [LAVENDER]: {   // spring is the same as summer: the lavender in bloom
+    fall: { img: 'lavender-fields-fall.jpg', ambient: 'fall',
+      spots: [[.09, 'Autumn leaves drift over the dry-stone wall and the old fence.'], [.37, 'Far off, a little castle sits on the lake shore among the autumn trees.'], [.75, 'Golden wheat rolls down towards the village rooftops. A path leads to the market square.']],
+      doors: { 0: ['Visit Lavender Village', 'Follow the path through the golden fields into the village market square.'],
+        2: ['Have a picnic in the fields', 'A sunny spot among the golden fields, just right for a blanket.'],
+        3: ['Join the Harvest Festival', 'Bunting and music: the Harvest Festival is under way in the fields.'] }, titles: { festival: 'The Harvest Festival' } },
+    winter: { img: 'lavender-fields-winter.jpg', ambient: 'snow',
+      spots: [[.09, 'Snow piles up on the dry-stone wall and the old fence.'], [.37, 'Far off, the lake glitters cold and blue beneath the mountains.'], [.75, 'Snowy rooftops rise beyond the fields. A path leads to the market square.']],
+      doors: { 0: ['Visit Lavender Village', 'Follow the snowy path into the village market square.'],
+        1: ['Visit Annalise’s horses', 'Annalise’s horses are snug in their winter blankets beside the old fence.'],
+        2: ['Have a snowy picnic in the fields', 'A bright patch of snow by the old fence. Wrap up warm for a picnic!'],
+        3: ['Join the Winter Festival', 'Bunting, lanterns and music: the Winter Festival is under way in the fields.'] }, titles: { festival: 'The Winter Festival' } },
+  },
   [ASPEN]: {
     spring: { img: 'aspen-meadow-spring.jpg', ambient: 'petals',
       spots: [[.1, 'Pink blossom and wildflowers spill across the meadow.'], [.52, 'Snow still caps the mountains above the bright blue lake.']],
@@ -244,8 +257,12 @@ const SEASONAL = {
       doors: { 1: ['Have a snowy picnic by the lake', 'Fresh snow runs down to the mountain lake. Wrap up warm! Evelynn’s picnic basket is ready.'] } },
   },
 };
-// summer is the place as it was painted first
-for (const i in SEASONAL) { const P = PLACES[i]; SEASONAL[i].summer = { img: P.img, ambient: P.ambient, spots: P.spots, doors: Object.fromEntries(P.doors.map((d, k) => [k, [d[3], d[4]]])) }; }
+// summer is the place as it was painted first, and so is any season without its own picture
+for (const i in SEASONAL) {
+  const P = PLACES[i];
+  SEASONAL[i].summer = { img: P.img, ambient: P.ambient, spots: P.spots, doors: Object.fromEntries(P.doors.map((d, k) => [k, [d[3], d[4]]])) };
+  for (const s in SEASONS) SEASONAL[i][s] = SEASONAL[i][s] || SEASONAL[i].summer;
+}
 const MONTH_SEASON = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
 const testSeason = new URLSearchParams(location.search).get('season');
 const seasonNow = () => SEASONS[testSeason] ? testSeason : MONTH_SEASON[new Date().getMonth()];
@@ -415,6 +432,7 @@ function openPlay(key, game) {
     duck: on => fadeMusic(on || !musicOn ? 0 : THEME_VOLUME),   // the theme hushes for the dancing and the piano
     onClose: () => $('doorBtn').hidden || $('doorBtn').focus({ preventScroll: true }),
     game,
+    title: SEASONAL[place]?.[season].titles?.[key],   // e.g. the Lavender Festival is the Winter Festival in the snow
     picnic: () => startPicnic([2, .3]),   // Evelynn's kitchen: carry the basket out to the lake in Aspen Meadow
   });
 }
