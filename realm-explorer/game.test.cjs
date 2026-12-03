@@ -246,7 +246,7 @@ setImmediate(() => {
       at(month); await g.checkSeason(); settle();
       const want = expect[month];
       assert.equal(g.state().season, want, `month ${month + 1} is ${want}`);
-      for (const [i, picture, sameAsSummer] of [[0, 'castle-valley'], [1, 'lavender-fields', ['spring']], [2, 'aspen-meadow'], [3, 'treehouse-kitchen', ['spring']]]) {
+      for (const [i, picture, sameAsSummer] of [[0, 'castle-valley'], [1, 'lavender-fields', ['spring']], [2, 'aspen-meadow'], [3, 'treehouse-kitchen', ['spring']], [5, 'treehouse-loft', ['spring']], [6, 'treehouse-rose', ['spring']]]) {
         const S = g.SEASONAL[i][want], img = want === 'summer' || sameAsSummer?.includes(want) ? `${picture}.jpg` : `${picture}-${want}.jpg`;
         g.enterPlace(i, .4); settle();
         assert.equal(g.PLACES[i].img, img); assert.equal(g.PLACES[i].ambient, S.ambient);
@@ -260,6 +260,6 @@ setImmediate(() => {
       assert.equal(opened.at(-1).options.title, { fall: 'The Harvest Festival', winter: 'The Winter Festival' }[want]);
     }
     sandbox.Date = RealDate;
-    console.log('Passed the seasons in Castle Valley, the Lavender Fields, Aspen Meadow and the treehouse kitchen: spring, summer, fall and winter follow the calendar.');
+    console.log('Passed the seasons in Castle Valley, the Lavender Fields, Aspen Meadow and the treehouse kitchen and bedrooms: spring, summer, fall and winter follow the calendar.');
   })().catch(e => { console.error(e); process.exit(1); });
 });
