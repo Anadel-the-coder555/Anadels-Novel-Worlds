@@ -79,13 +79,33 @@ let games = 0;
 for (const [key, hub] of Object.entries(E.HUBS)) {
   E.start(key, { cast, backdrop: { img: { width: 2172, height: 724 }, at: .5 } });
   assert(E.active(), `${key} starts`);
-  if (hub.greet) {   // a shop: say hello first, then the owner greets you and offers the game
-    assert.equal(T.state().phase, 'greet', `${key} waits for a hello`);
+  if (hub.greet) {   // a shop: look around, walk up to the owner and say hello, and they suggest the game
+    const S = T.state(), step = n => { for (let t = 0; t < n; t += 1 / 30) E.update(1 / 30); };
+    assert.equal(S.phase, 'roam', `${key}: the party can look around the shop`);
+    step(3);
     T.sayHello();
-    assert.equal(T.state().player.bubble.text, `Hello, ${T.state().host.name}!`);
-    for (let t = 0; t < 2; t += 1 / 30) E.update(1 / 30);
-    assert.equal(T.state().phase, 'offer', `${key}: the owner offers the game`);
-    assert.equal(T.state().host.bubble.text, hub.greet);
+    assert.equal(S.phase, 'roam', `${key}: no hello from across the shop`);
+    T.press('r'); step(1.2); T.release('r');
+    assert(S.player.x > 400, `${key}: Ember walks about the shop (${S.player.x.toFixed(0)})`);
+    T.tap(S.host.x, S.host.y - 80); step(4);   // tap the owner to walk over
+    assert(S.near, `${key}: Ember reaches ${S.host.name}`);
+    T.press('act');
+    assert.equal(S.player.bubble.text, `Hello, ${S.host.name}!`);
+    step(2);
+    assert.equal(S.phase, 'offer', `${key}: the owner suggests the game`);
+    assert.equal(S.host.bubble.text, hub.greet);
+    T.declineOffer();
+    assert.equal(S.phase, 'roam', `${key}: no thanks, keep browsing`);
+    assert(E.active(), `${key}: still in the shop`);
+    T.tap(60, 500); step(4); T.tap(S.host.x, S.host.y - 80); step(4);   // wander off and come back
+    T.sayHello(); step(2);
+    assert.equal(S.phase, 'offer', `${key}: asked again`);
+    assert.equal(S.host.bubble.text, hub.offer);
+    if (key === 'dress') {   // walking back out of the door leaves the shop
+      T.declineOffer(); T.press('l'); step(6); T.release('l');
+      assert(!E.active(), 'walking out to the left leaves the shop');
+      E.start(key, { cast, backdrop: { img: { width: 2172, height: 724 }, at: .5 } });
+    }
   } else if (hub.games.length > 1) assert.equal(T.state().phase, 'menu', `${key} offers a choice`);
   for (const g of hub.games) {
     if (g.out) continue;   // leaves the stage for the realm (the lake picnic): game.js tests that
