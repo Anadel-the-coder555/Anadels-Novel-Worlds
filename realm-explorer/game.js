@@ -223,7 +223,7 @@ const VILLA = PLACES.findIndex(p => p.name === 'Byzantine · Lakeside Villa');  
 const PETRA = PLACES.findIndex(p => p.name === 'Petra Island · The Fortress'), PETRA_HALL = PETRA + 1;
 PLACES[PETRA].doors[0][1] = PETRA_HALL; PLACES[PETRA_HALL].doors[0][1] = PETRA;
 const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;
-// ---- seasons: Castle Valley, the Lavender Fields, Aspen Meadow, the treehouse kitchen and bedrooms, and the villa foyer and animal garden follow the calendar. Spring is March to May, summer June to August,
+// ---- seasons: Castle Valley, the Lavender Fields, Aspen Meadow, the treehouse kitchen and bedrooms, the villa foyer and animal garden, and Petra's fortress (winter only) follow the calendar. Spring is March to May, summer June to August,
 // fall September to November and winter December to February. A timer checks the date every minute, so the
 // places change on their own if the season turns while you play. For testing: index.html?season=winter
 // Summer is each place's own picture and words; the other seasons swap in their picture, the things drifting
@@ -306,6 +306,12 @@ const SEASONAL = {
     winter: { img: 'byzantine-animal-garden-winter.jpg', ambient: 'snow',
       spots: [[.11, 'Icicles hang from the domed aviary.'], [.32, 'A white horse looks out from the snowy stable.'],
         [.5, 'Snowy arches lead away down a long garden walk.'], [.64, 'The little fountain is dusted with snow.'], [.86, 'A white pony stands snug in the frosted glass enclosure.']] },
+  },  [PETRA]: {   // Petra Island's fortress: only winter has its own picture so far
+    winter: { img: 'petra-fortress-winter.jpg', ambient: 'snow',
+      spots: [[.06, 'Snow lies on the climbing frame and the balance beams: no lessons outside today.'], [.2, 'The waterfall behind the training ground has frozen into icicles.'],
+        [.27, 'The practice dummies wear little caps of snow.'], [.47, 'Golden garlands and a great wreath hang over the white towers.'],
+        [.8, 'Shields and spears stand in racks beside the snowy stables.'], [.93, 'A white horse and a chestnut look out from their stable, with a wreath on the door.']],
+      doors: { 0: ['Enter the fortress', 'Lanterns glow either side of the great golden doors, beneath a winter wreath.'] } },
   },
 };
 // summer is the place as it was painted first, and so is any season without its own picture

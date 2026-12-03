@@ -212,7 +212,7 @@ setImmediate(() => {
   // Petra Island: the training island's fortress, from the atlas, and in through the great doors
   const petra = g.LANDS.find(l => l.key === 'petra'), fortress = g.PLACES.findIndex(p => p.name === 'Petra Island · The Fortress');
   assert.equal(petra.to[0], fortress, 'Petra Island can be visited from the atlas');
-  g.enterPlace(...petra.to); assert.equal(get('placeName').textContent, 'Petra Island · The Fortress'); assert.equal(get('placeNum').textContent, 'on Petra Island');
+  g.enterPlace(...petra.to); assert.equal(get('placeName').textContent, 'Petra Island · The Fortress'); assert.equal(get('placeNum').textContent, 'on Petra Island · ☀️ Summer');
   g.render(); assert(draws.some(d => d[0].source === 'petra-fortress.jpg'));
   doorAt(fortress, .645, fortress + 1); assert.equal(get('placeName').textContent, 'Petra Island · Entrance Hall'); assert.equal(get('placeNum').textContent, 'inside the fortress');
   g.render(); assert(draws.some(d => d[0].source === 'petra-hall.jpg'));
@@ -248,7 +248,7 @@ setImmediate(() => {
       at(month); await g.checkSeason(); settle();
       const want = expect[month];
       assert.equal(g.state().season, want, `month ${month + 1} is ${want}`);
-      for (const [i, picture, sameAsSummer] of [[0, 'castle-valley'], [1, 'lavender-fields', ['spring']], [2, 'aspen-meadow'], [3, 'treehouse-kitchen', ['spring']], [5, 'treehouse-loft', ['spring']], [6, 'treehouse-rose', ['spring']], [23, 'byzantine-foyer', ['spring']], [32, 'byzantine-animal-garden', ['spring']]]) {
+      for (const [i, picture, sameAsSummer] of [[0, 'castle-valley'], [1, 'lavender-fields', ['spring']], [2, 'aspen-meadow'], [3, 'treehouse-kitchen', ['spring']], [5, 'treehouse-loft', ['spring']], [6, 'treehouse-rose', ['spring']], [23, 'byzantine-foyer', ['spring']], [32, 'byzantine-animal-garden', ['spring']], [g.PLACES.findIndex(p => p.name === 'Petra Island · The Fortress'), 'petra-fortress', ['spring', 'fall']]]) {
         const S = g.SEASONAL[i][want], img = want === 'summer' || sameAsSummer?.includes(want) ? `${picture}.jpg` : `${picture}-${want}.jpg`;
         g.enterPlace(i, .4); settle();
         assert.equal(g.PLACES[i].img, img); assert.equal(g.PLACES[i].ambient, S.ambient);
@@ -262,6 +262,6 @@ setImmediate(() => {
       assert.equal(opened.at(-1).options.title, { fall: 'The Harvest Festival', winter: 'The Winter Festival' }[want]);
     }
     sandbox.Date = RealDate;
-    console.log('Passed the seasons in Castle Valley, the Lavender Fields, Aspen Meadow and the treehouse kitchen and bedrooms, and the villa foyer and animal garden: spring, summer, fall and winter follow the calendar.');
+    console.log('Passed the seasons in Castle Valley, the Lavender Fields, Aspen Meadow and the treehouse kitchen and bedrooms, the villa foyer and animal garden, and Petra’s fortress: spring, summer, fall and winter follow the calendar.');
   })().catch(e => { console.error(e); process.exit(1); });
 });
