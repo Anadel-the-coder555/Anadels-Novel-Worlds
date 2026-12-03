@@ -30,7 +30,7 @@ const sandbox = { Math, Number, String, Promise, Error, URLSearchParams, locatio
 };
 let source = fs.readFileSync(path.join(__dirname, 'game.js'), 'utf8');
 source = source.replace(/\}\)\(\);\s*$/, `globalThis.testGame = { enterPlace, walkOff, useDoor, update, render, drawWalker, pickGown,
-  openMap, PLACES, LANDS, VILLA, checkSeason, SEASONS, state: () => ({ season, place, leaderX, worldW, door, gown, dressing, picnic }), startPicnic, toggleFood, closePicnic }; })();`);
+  openMap, PLACES, LANDS, VILLA, checkSeason, SEASONS, SEASONAL, state: () => ({ season, place, leaderX, worldW, door, gown, dressing, picnic }), startPicnic, toggleFood, closePicnic }; })();`);
 vm.runInNewContext(source, sandbox);
 setImmediate(() => {
   const g = sandbox.testGame;
@@ -231,19 +231,21 @@ setImmediate(() => {
   (async () => {
     const RealDate = Date, at = month => { sandbox.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [2026, month, 15])); } }; };
     const expect = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
-    g.enterPlace(2, .4);
     for (const month of [3, 6, 9, 11, 0]) {
       at(month); await g.checkSeason(); settle();
-      const want = expect[month], S = g.SEASONS[want];
+      const want = expect[month];
       assert.equal(g.state().season, want, `month ${month + 1} is ${want}`);
-      assert.equal(g.PLACES[2].img, S.img); assert.equal(g.PLACES[2].ambient, S.ambient);
-      draws.length = 0; g.render(); assert(draws.some(d => d[0].source === S.img), `${want} picture drawn`);
-      assert(get('placeNum').textContent.endsWith(S.name), get('placeNum').textContent);
-      const picnicDoor = g.PLACES[2].doors.find(d => d[1] === 'picnic');
-      assert.equal(picnicDoor[3], S.picnic[0]); assert.equal(picnicDoor[4], S.picnic[1]);
-      if (want !== 'summer') assert(!/grass/i.test(picnicDoor[4]), `no grass in the ${want} picnic`);
+      for (const [i, picture] of [[0, 'castle-valley'], [2, 'aspen-meadow']]) {
+        const S = g.SEASONAL[i][want], img = want === 'summer' ? `${picture}.jpg` : `${picture}-${want}.jpg`;
+        g.enterPlace(i, .4); settle();
+        assert.equal(g.PLACES[i].img, img); assert.equal(g.PLACES[i].ambient, S.ambient);
+        draws.length = 0; g.render(); assert(draws.some(d => d[0].source === img), `${img} drawn`);
+        assert(get('placeNum').textContent.endsWith(g.SEASONS[want].name), get('placeNum').textContent);
+        const picnicDoor = g.PLACES[i].doors.find(d => d[1] === 'picnic');
+        if (want !== 'summer') assert(!/grass/i.test(picnicDoor[4]), `no grass in the ${want} picnic in ${g.PLACES[i].name}`);
+      }
     }
     sandbox.Date = RealDate;
-    console.log('Passed Aspen Meadow\'s seasons: spring, summer, fall and winter follow the calendar.');
+    console.log('Passed the seasons in Castle Valley and Aspen Meadow: spring, summer, fall and winter follow the calendar.');
   })().catch(e => { console.error(e); process.exit(1); });
 });

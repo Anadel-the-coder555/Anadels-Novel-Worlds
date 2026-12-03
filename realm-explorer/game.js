@@ -210,47 +210,65 @@ const PLACES = [
 ];
 const VILLA = PLACES.findIndex(p => p.name === 'Byzantine · Lakeside Villa');   // 22; the interior follows it, the terrace is 30
 const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;
-// ---- seasons: Aspen Meadow follows the calendar. Spring is March to May, summer June to August, fall September
-// to November and winter December to February. A timer checks the date every minute, so the meadow changes on its
-// own if the season turns while you play. For testing: index.html?season=winter
-const ASPEN = 2;
-const SEASONS = {
-  spring: { icon: '🌸', name: 'Spring', img: 'aspen-meadow-spring.jpg', ambient: 'petals',
-    picnic: ['Have a picnic by the lake', 'Wildflowers run down to the mountain lake. Evelynn’s picnic basket is ready.'],
-    spots: [[.1, 'Pink blossom and wildflowers spill across the meadow.'], [.52, 'Snow still caps the mountains above the bright blue lake.']] },
-  summer: { icon: '☀️', name: 'Summer', img: 'aspen-meadow.jpg', ambient: 'leaves',
-    picnic: ['Have a picnic by the lake', 'Soft grass runs down to the mountain lake. Evelynn’s picnic basket is ready.'],
-    spots: [[.1, 'White aspens whisper in the breeze.'], [.52, 'A mountain lake glitters between the pines.']] },
-  fall: { icon: '🍁', name: 'Fall', img: 'aspen-meadow-fall.jpg', ambient: 'fall',
-    picnic: ['Have a picnic by the lake', 'Crunchy red and gold leaves carpet the slope to the lake. Evelynn’s picnic basket is ready.'],
-    spots: [[.1, 'The aspens have turned to gold and scarlet.'], [.52, 'Fallen leaves drift down towards the still mountain lake.']] },
-  winter: { icon: '❄️', name: 'Winter', img: 'aspen-meadow-winter.jpg', ambient: 'snow',
-    picnic: ['Have a snowy picnic by the lake', 'Fresh snow runs down to the mountain lake. Wrap up warm! Evelynn’s picnic basket is ready.'],
-    spots: [[.1, 'Snow lies thick beneath the white aspens.'], [.52, 'Mist hangs over the cold mountain lake.']] },
+// ---- seasons: Castle Valley and Aspen Meadow follow the calendar. Spring is March to May, summer June to August,
+// fall September to November and winter December to February. A timer checks the date every minute, so the
+// places change on their own if the season turns while you play. For testing: index.html?season=winter
+// Summer is each place's own picture and words; the other seasons swap in their picture, the things drifting
+// through the air, the captions (`spots`) and some door words (`doors`: door number → [button, description]).
+const SEASONS = { spring: { icon: '🌸', name: 'Spring' }, summer: { icon: '☀️', name: 'Summer' }, fall: { icon: '🍁', name: 'Fall' }, winter: { icon: '❄️', name: 'Winter' } };
+const VALLEY = 0, ASPEN = 2;
+const SEASONAL = {
+  [VALLEY]: {
+    spring: { img: 'castle-valley-spring.jpg', ambient: 'petals',
+      spots: [[.07, 'The old oak by the road is covered in pink blossom.'], [.42, 'Snowmelt sends the waterfalls roaring beneath the old stone bridges.'], [.86, 'The castle gate stands open today.']],
+      doors: { 1: ['Have a picnic by the waterfalls', 'Wildflowers and blossom beside the waterfalls. A perfect spot for a picnic.'],
+        2: ['Tend the royal gardens', 'The royal gardens are waking up for spring. Old Bramble the gardener could use a hand.'] } },
+    fall: { img: 'castle-valley-fall.jpg', ambient: 'fall',
+      spots: [[.07, 'The old oak blazes red and gold over the road out of the valley.'], [.42, 'Waterfalls tumble beneath the old stone bridges.'], [.86, 'The castle gate stands open today.']],
+      doors: { 1: ['Have a picnic by the waterfalls', 'A carpet of fallen leaves beside the waterfalls. A perfect spot for a picnic.'],
+        2: ['Tend the royal gardens', 'Leaves to rake and bulbs to plant in the royal gardens. Old Bramble the gardener could use a hand.'] } },
+    winter: { img: 'castle-valley-winter.jpg', ambient: 'snow',
+      spots: [[.07, 'Snow weighs down the bare branches of the old oak.'], [.42, 'Icicles hang around the waterfalls beneath the old stone bridges.'], [.86, 'The castle gate stands open, even in the snow.']],
+      doors: { 1: ['Have a snowy picnic by the waterfalls', 'Fresh snow beside the frosty waterfalls. Wrap up warm for a picnic!'],
+        2: ['Tend the royal gardens', 'The royal gardens are tucked up under the snow, but Old Bramble always has a job for you.'] } },
+  },
+  [ASPEN]: {
+    spring: { img: 'aspen-meadow-spring.jpg', ambient: 'petals',
+      spots: [[.1, 'Pink blossom and wildflowers spill across the meadow.'], [.52, 'Snow still caps the mountains above the bright blue lake.']],
+      doors: { 1: ['Have a picnic by the lake', 'Wildflowers run down to the mountain lake. Evelynn’s picnic basket is ready.'] } },
+    fall: { img: 'aspen-meadow-fall.jpg', ambient: 'fall',
+      spots: [[.1, 'The aspens have turned to gold and scarlet.'], [.52, 'Fallen leaves drift down towards the still mountain lake.']],
+      doors: { 1: ['Have a picnic by the lake', 'Crunchy red and gold leaves carpet the slope to the lake. Evelynn’s picnic basket is ready.'] } },
+    winter: { img: 'aspen-meadow-winter.jpg', ambient: 'snow',
+      spots: [[.1, 'Snow lies thick beneath the white aspens.'], [.52, 'Mist hangs over the cold mountain lake.']],
+      doors: { 1: ['Have a snowy picnic by the lake', 'Fresh snow runs down to the mountain lake. Wrap up warm! Evelynn’s picnic basket is ready.'] } },
+  },
 };
+// summer is the place as it was painted first
+for (const i in SEASONAL) { const P = PLACES[i]; SEASONAL[i].summer = { img: P.img, ambient: P.ambient, spots: P.spots, doors: Object.fromEntries(P.doors.map((d, k) => [k, [d[3], d[4]]])) }; }
 const MONTH_SEASON = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
 const testSeason = new URLSearchParams(location.search).get('season');
 const seasonNow = () => SEASONS[testSeason] ? testSeason : MONTH_SEASON[new Date().getMonth()];
 let season = seasonNow();
-function dressMeadow(s) {   // the meadow's picture, falling things and captions for a season
-  const S = SEASONS[s];
-  Object.assign(PLACES[ASPEN], { img: S.img, ambient: S.ambient, spots: S.spots });
-  const door = PLACES[ASPEN].doors.find(d => d[1] === 'picnic');   // the picnic spot is described for the season
-  [door[3], door[4]] = S.picnic;
-  if (S.img_) PLACES[ASPEN].bgImg = S.img_;
+function dressPlaces(s) {   // each seasonal place's picture, drifting things, captions and door words
+  for (const i in SEASONAL) {
+    const P = PLACES[i], S = SEASONAL[i][s];
+    Object.assign(P, { img: S.img, ambient: S.ambient, spots: S.spots });
+    for (const k in S.doors) [P.doors[k][3], P.doors[k][4]] = S.doors[k];
+    if (S.img_) P.bgImg = S.img_;
+  }
 }
-dressMeadow(season);
-// the timer: when the calendar moves into a new season, load its picture and swap it in
+dressPlaces(season);
+// the timer: when the calendar moves into a new season, load its pictures and swap them in
 async function checkSeason() {
   const s = seasonNow();
   if (s === season) return;
-  const S = SEASONS[s];
-  try { S.img_ = S.img_ || await loadImg(S.img); } catch { return; }   // try again next minute
-  season = s; dressMeadow(s);
-  if (place === ASPEN) { ambient = []; $('placeNum').textContent = placeLabel(PLACES[place]); }
+  try { await Promise.all(Object.values(SEASONAL).map(async v => { v[s].img_ = v[s].img_ || await loadImg(v[s].img); })); } catch { return; }   // try again next minute
+  season = s; dressPlaces(s);
+  if (SEASONAL[place]) { ambient = []; $('placeNum').textContent = placeLabel(PLACES[place]); }
 }
 const placeLabel = P => P.area || (P.inside !== undefined ? 'in the treehouse' : `${PLACES.indexOf(P) + 1} of ${OUTDOORS}`)
-  + (P === PLACES[ASPEN] ? ` · ${SEASONS[season].icon} ${SEASONS[season].name}` : '');   // the first three countryside places loop; village is a branch
+  + (SEASONAL[PLACES.indexOf(P)] ? ` · ${SEASONS[season].icon} ${SEASONS[season].name}` : '');   // the first three countryside places loop; village is a branch
 // Dress-up (at the Rose Bedroom mirror): Lila-Bella helps Ember try on her gowns. All gown cutouts share one scale
 // (GOWN_H px from hair to hem), so they swap in place; `line` is what Lila-Bella says when Ember puts it on.
 const GOWN_H = 713;
@@ -1104,7 +1122,7 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
   party().forEach((wi, slot) => { walkerState[wi].x = leaderX - slot * SPACING; });
   camX = 0;
   requestAnimationFrame(now => { last = now; requestAnimationFrame(frame); });
-  SEASONS[season].img_ = PLACES[ASPEN].bgImg;
+  for (const i in SEASONAL) SEASONAL[i][season].img_ = PLACES[i].bgImg;
   setInterval(checkSeason, 60 * 1000);   // the season timer
   // for testing: index.html?game=bake opens that game straight away (or ?game=kitchen for the kitchen's games)
   const testGame = new URLSearchParams(location.search).get('game'), testHub = testGame && window.EmberScenes?.hubOf(testGame);
