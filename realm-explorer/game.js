@@ -209,7 +209,42 @@ const PLACES = [
     doors: [[.78, 'play', 'villa-animals', 'Visit the villa animals', 'Pella the villa keeper is waiting with breakfast for the animals.']] },
 ];
 const VILLA = PLACES.findIndex(p => p.name === 'Byzantine · Lakeside Villa');   // 22; the interior follows it, the terrace is 30
-const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;   // the first three countryside places loop; village is a branch
+const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;
+// ---- seasons: Aspen Meadow follows the calendar. Spring is March to May, summer June to August, fall September
+// to November and winter December to February. A timer checks the date every minute, so the meadow changes on its
+// own if the season turns while you play. For testing: index.html?season=winter
+const ASPEN = 2;
+const SEASONS = {
+  spring: { icon: '🌸', name: 'Spring', img: 'aspen-meadow-spring.jpg', ambient: 'petals',
+    spots: [[.1, 'Pink blossom and wildflowers spill across the meadow.'], [.52, 'Snow still caps the mountains above the bright blue lake.']] },
+  summer: { icon: '☀️', name: 'Summer', img: 'aspen-meadow.jpg', ambient: 'leaves',
+    spots: [[.1, 'White aspens whisper in the breeze.'], [.52, 'A mountain lake glitters between the pines.']] },
+  fall: { icon: '🍁', name: 'Fall', img: 'aspen-meadow-fall.jpg', ambient: 'fall',
+    spots: [[.1, 'The aspens have turned to gold and scarlet.'], [.52, 'Fallen leaves drift down towards the still mountain lake.']] },
+  winter: { icon: '❄️', name: 'Winter', img: 'aspen-meadow-winter.jpg', ambient: 'snow',
+    spots: [[.1, 'Snow lies thick beneath the white aspens.'], [.52, 'Mist hangs over the cold mountain lake.']] },
+};
+const MONTH_SEASON = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
+const testSeason = new URLSearchParams(location.search).get('season');
+const seasonNow = () => SEASONS[testSeason] ? testSeason : MONTH_SEASON[new Date().getMonth()];
+let season = seasonNow();
+function dressMeadow(s) {   // the meadow's picture, falling things and captions for a season
+  const S = SEASONS[s];
+  Object.assign(PLACES[ASPEN], { img: S.img, ambient: S.ambient, spots: S.spots });
+  if (S.img_) PLACES[ASPEN].bgImg = S.img_;
+}
+dressMeadow(season);
+// the timer: when the calendar moves into a new season, load its picture and swap it in
+async function checkSeason() {
+  const s = seasonNow();
+  if (s === season) return;
+  const S = SEASONS[s];
+  try { S.img_ = S.img_ || await loadImg(S.img); } catch { return; }   // try again next minute
+  season = s; dressMeadow(s);
+  if (place === ASPEN) { ambient = []; $('placeNum').textContent = placeLabel(PLACES[place]); }
+}
+const placeLabel = P => P.area || (P.inside !== undefined ? 'in the treehouse' : `${PLACES.indexOf(P) + 1} of ${OUTDOORS}`)
+  + (P === PLACES[ASPEN] ? ` · ${SEASONS[season].icon} ${SEASONS[season].name}` : '');   // the first three countryside places loop; village is a branch
 // Dress-up (at the Rose Bedroom mirror): Lila-Bella helps Ember try on her gowns. All gown cutouts share one scale
 // (GOWN_H px from hair to hem), so they swap in place; `line` is what Lila-Bella says when Ember puts it on.
 const GOWN_H = 713;
@@ -316,7 +351,7 @@ function enterPlace(i, from) {
   ambient = [];
   const outdoor = P.inside ?? place;
   $('placeName').textContent = P.name;
-  $('placeNum').textContent = P.area || (P.inside !== undefined ? 'in the treehouse' : `${place + 1} of ${OUTDOORS}`);
+  $('placeNum').textContent = placeLabel(P);
   document.querySelectorAll('#places .place').forEach(b => b.setAttribute('aria-current', Number(b.dataset.place) === (P.area ? place : outdoor) ? 'true' : 'false'));
   $('placard').textContent = P.name; placardT = 2.2;
   caption('');
@@ -547,7 +582,7 @@ function closePicnic() {
     document.body.classList.remove('picnicking');
     $('picnicPanel').hidden = true; $('speech').classList.remove('on');
     const P = PLACES[place];
-    $('placeNum').textContent = P.area || (P.inside !== undefined ? 'in the treehouse' : `${place + 1} of ${OUTDOORS}`);
+    $('placeNum').textContent = placeLabel(P);
   });
 }
 function toggleFood(id) {
@@ -903,22 +938,26 @@ function update(dt) {
 }
 
 // ---- ambient life ----
+// falling leaves in summer, red and gold ones in fall, blossom petals in spring
+const LEAF_COLOURS = { leaves: ['#cfe07a', '#e9d36a', '#a8c75a'], fall: ['#d9531e', '#e8a33a', '#b8321f', '#f0c24a'], petals: ['#f7c6d9', '#fbe3ec', '#e9a3c0', '#fffaf6'] };
 function updateAmbient(dt, kind) {
   if (reduceMotion) { ambient = []; return; }
-  const want = kind === 'birds' ? 5 : kind === 'butterflies' ? 7 : kind === 'motes' ? 26 : 16;
+  const want = kind === 'birds' ? 5 : kind === 'butterflies' ? 7 : kind === 'motes' ? 26 : kind === 'snow' ? 60 : 16;
   while (ambient.length < want) {
     const a = { x: camX + Math.random() * VW, y: 0, ph: Math.random() * 7, sp: .6 + Math.random() * .8 };
     if (kind === 'birds') { a.y = 50 + Math.random() * 130; a.vx = 20 + Math.random() * 25; }
     if (kind === 'butterflies') { a.y = 380 + Math.random() * 110; a.vx = (Math.random() - .5) * 30; a.col = ['#f6f1e4', '#f2c14e', '#c9a7e8'][Math.floor(Math.random() * 3)]; }
     if (kind === 'motes') { a.y = 40 + Math.random() * 440; a.vx = (Math.random() - .5) * 8; a.r = .8 + Math.random() * 1.4; }
-    if (kind === 'leaves') { a.y = -10 - Math.random() * 400; a.vx = 10 + Math.random() * 20; a.vy = 18 + Math.random() * 22; a.col = ['#cfe07a', '#e9d36a', '#a8c75a'][Math.floor(Math.random() * 3)]; }
+    if (LEAF_COLOURS[kind]) { const c = LEAF_COLOURS[kind]; a.y = -10 - Math.random() * 400; a.vx = 10 + Math.random() * 20; a.vy = 18 + Math.random() * 22; a.col = c[Math.floor(Math.random() * c.length)]; }
+    if (kind === 'snow') { a.y = -10 - Math.random() * 540; a.vx = -4 + Math.random() * 12; a.vy = 22 + Math.random() * 28; a.r = .9 + Math.random() * 2.1; }
     ambient.push(a);
   }
   ambient.forEach(a => {
     a.x += a.vx * dt;
     if (kind === 'butterflies') { a.y += Math.sin(t * 2 * a.sp + a.ph) * 30 * dt; a.x += Math.cos(t * 1.3 + a.ph) * 25 * dt; }
     if (kind === 'motes') { a.y += Math.sin(t * .5 * a.sp + a.ph) * 6 * dt; if (Math.random() < dt * .02) a.dead = true; }
-    if (kind === 'leaves') { a.y += a.vy * dt; a.x += Math.sin(t * 2 + a.ph) * 14 * dt; }
+    if (LEAF_COLOURS[kind]) { a.y += a.vy * dt; a.x += Math.sin(t * 2 + a.ph) * 14 * dt; }
+    if (kind === 'snow') { a.y += a.vy * a.r / 2 * dt; a.x += Math.sin(t * a.sp + a.ph) * 10 * dt; }
     if (a.x < camX - 80 || a.x > camX + VW + 80 || a.y > VH + 20) a.dead = true;
   });
   ambient = ambient.filter(a => !a.dead);
@@ -936,6 +975,9 @@ function drawAmbient(kind) {
       ctx.beginPath(); ctx.ellipse(x - w / 2, a.y, w / 2 + .5, 4, -.3, 0, 7); ctx.ellipse(x + w / 2, a.y, w / 2 + .5, 4, .3, 0, 7); ctx.fill();
     } else if (kind === 'motes') {
       ctx.fillStyle = `rgba(255,236,170,${.35 + .3 * Math.sin(t * 1.7 * a.sp + a.ph)})`;
+      ctx.beginPath(); ctx.arc(x, a.y, a.r, 0, 7); ctx.fill();
+    } else if (kind === 'snow') {
+      ctx.fillStyle = `rgba(255,255,255,${.55 + a.r * .15})`;
       ctx.beginPath(); ctx.arc(x, a.y, a.r, 0, 7); ctx.fill();
     } else {
       ctx.save(); ctx.translate(x, a.y); ctx.rotate(t * a.sp * 2 + a.ph); ctx.fillStyle = a.col; ctx.globalAlpha = .85;
@@ -1056,6 +1098,8 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
   party().forEach((wi, slot) => { walkerState[wi].x = leaderX - slot * SPACING; });
   camX = 0;
   requestAnimationFrame(now => { last = now; requestAnimationFrame(frame); });
+  SEASONS[season].img_ = PLACES[ASPEN].bgImg;
+  setInterval(checkSeason, 60 * 1000);   // the season timer
   // for testing: index.html?game=bake opens that game straight away (or ?game=kitchen for the kitchen's games)
   const testGame = new URLSearchParams(location.search).get('game'), testHub = testGame && window.EmberScenes?.hubOf(testGame);
   if (testHub) openPlay(testHub, testGame);

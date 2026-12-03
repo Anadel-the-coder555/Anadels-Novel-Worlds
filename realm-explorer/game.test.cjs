@@ -30,7 +30,7 @@ const sandbox = { Math, Number, String, Promise, Error, URLSearchParams, locatio
 };
 let source = fs.readFileSync(path.join(__dirname, 'game.js'), 'utf8');
 source = source.replace(/\}\)\(\);\s*$/, `globalThis.testGame = { enterPlace, walkOff, useDoor, update, render, drawWalker, pickGown,
-  openMap, PLACES, LANDS, VILLA, state: () => ({ place, leaderX, worldW, door, gown, dressing, picnic }), startPicnic, toggleFood, closePicnic }; })();`);
+  openMap, PLACES, LANDS, VILLA, checkSeason, SEASONS, state: () => ({ season, place, leaderX, worldW, door, gown, dressing, picnic }), startPicnic, toggleFood, closePicnic }; })();`);
 vm.runInNewContext(source, sandbox);
 setImmediate(() => {
   const g = sandbox.testGame;
@@ -227,4 +227,20 @@ setImmediate(() => {
   assert.equal(g.state().place, 2, 'the kitchen picnic heads out to Aspen Meadow'); assert(g.state().picnic);
   g.closePicnic(); settle();
   console.log('Passed picnics on the grass in Castle Valley, the Lavender Fields, Aspen Meadow and the villa gardens, and the kitchen picnic.');
+  // Aspen Meadow follows the calendar: the timer swaps the picture when the season turns
+  (async () => {
+    const RealDate = Date, at = month => { sandbox.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [2026, month, 15])); } }; };
+    const expect = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
+    g.enterPlace(2, .4);
+    for (const month of [3, 6, 9, 11, 0]) {
+      at(month); await g.checkSeason(); settle();
+      const want = expect[month], S = g.SEASONS[want];
+      assert.equal(g.state().season, want, `month ${month + 1} is ${want}`);
+      assert.equal(g.PLACES[2].img, S.img); assert.equal(g.PLACES[2].ambient, S.ambient);
+      draws.length = 0; g.render(); assert(draws.some(d => d[0].source === S.img), `${want} picture drawn`);
+      assert(get('placeNum').textContent.endsWith(S.name), get('placeNum').textContent);
+    }
+    sandbox.Date = RealDate;
+    console.log('Passed Aspen Meadow\'s seasons: spring, summer, fall and winter follow the calendar.');
+  })().catch(e => { console.error(e); process.exit(1); });
 });
