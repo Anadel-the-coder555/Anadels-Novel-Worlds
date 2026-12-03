@@ -223,13 +223,14 @@ const VILLA = PLACES.findIndex(p => p.name === 'Byzantine · Lakeside Villa');  
 const PETRA = PLACES.findIndex(p => p.name === 'Petra Island · The Fortress'), PETRA_HALL = PETRA + 1;
 PLACES[PETRA].doors[0][1] = PETRA_HALL; PLACES[PETRA_HALL].doors[0][1] = PETRA;
 const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;
-// ---- seasons: Castle Valley, the Lavender Fields, Aspen Meadow, and the treehouse kitchen and bedrooms follow the calendar. Spring is March to May, summer June to August,
+// ---- seasons: Castle Valley, the Lavender Fields, Aspen Meadow, the treehouse kitchen and bedrooms, and the villa foyer and animal garden follow the calendar. Spring is March to May, summer June to August,
 // fall September to November and winter December to February. A timer checks the date every minute, so the
 // places change on their own if the season turns while you play. For testing: index.html?season=winter
 // Summer is each place's own picture and words; the other seasons swap in their picture, the things drifting
 // through the air, the captions (`spots`) and some door words (`doors`: door number → [button, description]).
 const SEASONS = { spring: { icon: '🌸', name: 'Spring' }, summer: { icon: '☀️', name: 'Summer' }, fall: { icon: '🍁', name: 'Fall' }, winter: { icon: '❄️', name: 'Winter' } };
 const VALLEY = 0, LAVENDER = 1, ASPEN = 2, KITCHEN = 3, LOFT = 5, ROSE = 6;
+const FOYER = PLACES.findIndex(p => p.name === 'Byzantine · Villa Foyer'), ANIMALS = PLACES.findIndex(p => p.name === 'Byzantine · Animal Garden');
 const SEASONAL = {
   [VALLEY]: {
     spring: { img: 'castle-valley-spring.jpg', ambient: 'petals',
@@ -288,6 +289,23 @@ const SEASONAL = {
       spots: [[.2, 'A canopy bed in cream and russet, with autumn flowers at its foot.'], [.45, 'Autumn sunlight pours through the arched window.'], [.7, 'The balcony doors open onto red and gold treetops.'], [.96, 'The loft bedroom is through here.']] },
     winter: { img: 'treehouse-rose-winter.jpg', ambient: 'motes',
       spots: [[.2, 'A canopy bed piled with snowflake cushions and soft knits.'], [.45, 'Snowy mountains gleam through the arched window.'], [.7, 'The balcony doors open onto snowy treetops.'], [.96, 'The loft bedroom is through here.']] },
+  },  [FOYER]: {   // Cashamir's villa: spring is the same as summer
+    fall: { img: 'byzantine-foyer-fall.jpg', ambient: 'motes',
+      spots: [[.08, 'An autumn landscape painting and a vase of orange blooms on the gilded console table, with pumpkins beside it.'], [.32, 'A stone urn spills over with flame-red autumn branches.'],
+        [.45, 'A marble compass rose is set into the floor beneath the crystal chandelier.'], [.58, 'Lamplit arches lead deeper into the villa, past pots of golden chrysanthemums.'],
+        [.62, 'A sweeping marble staircase curves up to the gallery, with pumpkins and fallen leaves on the steps.']] },
+    winter: { img: 'byzantine-foyer-winter.jpg', ambient: 'motes',
+      spots: [[.08, 'A snowy landscape painting and white poinsettias on the gilded console table.'], [.32, 'A little frosted fir tree stands in a stone urn beside the arches.'],
+        [.45, 'A marble compass rose is set into the floor beneath the crystal chandelier.'], [.58, 'Wreaths with ivory bows hang above the lamplit arches.'],
+        [.62, 'Garlands of lights wind up the sweeping marble staircase, and the tall windows look out on snowy pines.']] },
+  },
+  [ANIMALS]: {   // spring is the same as summer
+    fall: { img: 'byzantine-animal-garden-fall.jpg', ambient: 'fall',
+      spots: [[.11, 'White doves perch in the domed aviary, wrapped in red autumn vines.'], [.32, 'A white horse looks out over the stable fence.'],
+        [.5, 'Rose arches lead away down a long garden walk, golden with fallen leaves.'], [.64, 'A little fountain splashes among the chrysanthemums.'], [.86, 'A white sheep and more doves wait in the glass enclosure.']] },
+    winter: { img: 'byzantine-animal-garden-winter.jpg', ambient: 'snow',
+      spots: [[.11, 'Icicles hang from the domed aviary.'], [.32, 'A white horse looks out from the snowy stable.'],
+        [.5, 'Snowy arches lead away down a long garden walk.'], [.64, 'The little fountain is dusted with snow.'], [.86, 'A white pony stands snug in the frosted glass enclosure.']] },
   },
 };
 // summer is the place as it was painted first, and so is any season without its own picture
@@ -317,7 +335,7 @@ async function checkSeason() {
   season = s; dressPlaces(s);
   if (SEASONAL[place]) { ambient = []; $('placeNum').textContent = placeLabel(PLACES[place]); }
 }
-const placeLabel = P => P.area || (P.inside !== undefined ? 'in the treehouse' : `${PLACES.indexOf(P) + 1} of ${OUTDOORS}`)
+const placeLabel = P => (P.area || (P.inside !== undefined ? 'in the treehouse' : `${PLACES.indexOf(P) + 1} of ${OUTDOORS}`))
   + (SEASONAL[PLACES.indexOf(P)] ? ` · ${SEASONS[season].icon} ${SEASONS[season].name}` : '');   // the first three countryside places loop; village is a branch
 // Dress-up (at the Rose Bedroom mirror): Lila-Bella helps Ember try on her gowns. All gown cutouts share one scale
 // (GOWN_H px from hair to hem), so they swap in place; `line` is what Lila-Bella says when Ember puts it on.

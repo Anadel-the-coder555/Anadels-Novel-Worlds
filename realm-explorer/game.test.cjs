@@ -18,7 +18,9 @@ const get = id => nodes.find(n => n.id === id) || element(id);
 const opened = [];
 let gamesOpen = false;
 const scenes = { has: () => true, start(key, options) { opened.push({ key, options }); gamesOpen = true; return true; }, active: () => gamesOpen, update() {}, render() {} };
-const sandbox = { Math, Number, String, Promise, Error, URLSearchParams, location: { search: '' }, setTimeout() {}, setInterval() {}, clearInterval() {},
+// the walk-through tests below run in July (summer pictures) whatever today's date; the seasons test moves the calendar
+class July extends Date { constructor(...a) { super(...(a.length ? a : [2026, 6, 15])); } }
+const sandbox = { Date: July, Math, Number, String, Promise, Error, URLSearchParams, location: { search: '' }, setTimeout() {}, setInterval() {}, clearInterval() {},
   Audio: class { play() { return Promise.resolve(); } pause() {} },
   matchMedia: () => ({ matches: false }), ResizeObserver: class { observe() {} },
   document: { getElementById: get, createElement: () => element(''), body: element('body'),
@@ -186,7 +188,7 @@ setImmediate(() => {
   doorAt(30, .955, g.VILLA);
   console.log('Passed the photographed lakeside villa and terrace, the atlas link, place button and the boat home.');
   // the photographed villa interior, entered from the terrace
-  doorAt(30, .9, 23); assert.equal(get('placeName').textContent, 'Byzantine · Villa Foyer'); assert.equal(get('placeNum').textContent, 'inside the villa');
+  doorAt(30, .9, 23); assert.equal(get('placeName').textContent, 'Byzantine · Villa Foyer'); assert.equal(get('placeNum').textContent, 'inside the villa · ☀️ Summer');
   g.render(); assert(draws.some(d => d[0].source === 'byzantine-foyer.jpg'));
   doorAt(23, .58, 24); doorAt(24, .49, 26); doorAt(26, .05, 24); doorAt(24, .87, 28); doorAt(28, .04, 24);
   g.enterPlace(24, .5); g.walkOff('right'); settle(); assert.equal(g.state().place, 25);
@@ -246,7 +248,7 @@ setImmediate(() => {
       at(month); await g.checkSeason(); settle();
       const want = expect[month];
       assert.equal(g.state().season, want, `month ${month + 1} is ${want}`);
-      for (const [i, picture, sameAsSummer] of [[0, 'castle-valley'], [1, 'lavender-fields', ['spring']], [2, 'aspen-meadow'], [3, 'treehouse-kitchen', ['spring']], [5, 'treehouse-loft', ['spring']], [6, 'treehouse-rose', ['spring']]]) {
+      for (const [i, picture, sameAsSummer] of [[0, 'castle-valley'], [1, 'lavender-fields', ['spring']], [2, 'aspen-meadow'], [3, 'treehouse-kitchen', ['spring']], [5, 'treehouse-loft', ['spring']], [6, 'treehouse-rose', ['spring']], [23, 'byzantine-foyer', ['spring']], [32, 'byzantine-animal-garden', ['spring']]]) {
         const S = g.SEASONAL[i][want], img = want === 'summer' || sameAsSummer?.includes(want) ? `${picture}.jpg` : `${picture}-${want}.jpg`;
         g.enterPlace(i, .4); settle();
         assert.equal(g.PLACES[i].img, img); assert.equal(g.PLACES[i].ambient, S.ambient);
@@ -260,6 +262,6 @@ setImmediate(() => {
       assert.equal(opened.at(-1).options.title, { fall: 'The Harvest Festival', winter: 'The Winter Festival' }[want]);
     }
     sandbox.Date = RealDate;
-    console.log('Passed the seasons in Castle Valley, the Lavender Fields, Aspen Meadow and the treehouse kitchen and bedrooms: spring, summer, fall and winter follow the calendar.');
+    console.log('Passed the seasons in Castle Valley, the Lavender Fields, Aspen Meadow and the treehouse kitchen and bedrooms, and the villa foyer and animal garden: spring, summer, fall and winter follow the calendar.');
   })().catch(e => { console.error(e); process.exit(1); });
 });
