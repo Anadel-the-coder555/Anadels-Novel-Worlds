@@ -239,6 +239,9 @@ setImmediate(() => {
       assert.equal(g.PLACES[2].img, S.img); assert.equal(g.PLACES[2].ambient, S.ambient);
       draws.length = 0; g.render(); assert(draws.some(d => d[0].source === S.img), `${want} picture drawn`);
       assert(get('placeNum').textContent.endsWith(S.name), get('placeNum').textContent);
+      const picnicDoor = g.PLACES[2].doors.find(d => d[1] === 'picnic');
+      assert.equal(picnicDoor[3], S.picnic[0]); assert.equal(picnicDoor[4], S.picnic[1]);
+      if (want !== 'summer') assert(!/grass/i.test(picnicDoor[4]), `no grass in the ${want} picnic`);
     }
     sandbox.Date = RealDate;
     console.log('Passed Aspen Meadow\'s seasons: spring, summer, fall and winter follow the calendar.');

@@ -216,12 +216,16 @@ const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;
 const ASPEN = 2;
 const SEASONS = {
   spring: { icon: '🌸', name: 'Spring', img: 'aspen-meadow-spring.jpg', ambient: 'petals',
+    picnic: ['Have a picnic by the lake', 'Wildflowers run down to the mountain lake. Evelynn’s picnic basket is ready.'],
     spots: [[.1, 'Pink blossom and wildflowers spill across the meadow.'], [.52, 'Snow still caps the mountains above the bright blue lake.']] },
   summer: { icon: '☀️', name: 'Summer', img: 'aspen-meadow.jpg', ambient: 'leaves',
+    picnic: ['Have a picnic by the lake', 'Soft grass runs down to the mountain lake. Evelynn’s picnic basket is ready.'],
     spots: [[.1, 'White aspens whisper in the breeze.'], [.52, 'A mountain lake glitters between the pines.']] },
   fall: { icon: '🍁', name: 'Fall', img: 'aspen-meadow-fall.jpg', ambient: 'fall',
+    picnic: ['Have a picnic by the lake', 'Crunchy red and gold leaves carpet the slope to the lake. Evelynn’s picnic basket is ready.'],
     spots: [[.1, 'The aspens have turned to gold and scarlet.'], [.52, 'Fallen leaves drift down towards the still mountain lake.']] },
   winter: { icon: '❄️', name: 'Winter', img: 'aspen-meadow-winter.jpg', ambient: 'snow',
+    picnic: ['Have a snowy picnic by the lake', 'Fresh snow runs down to the mountain lake. Wrap up warm! Evelynn’s picnic basket is ready.'],
     spots: [[.1, 'Snow lies thick beneath the white aspens.'], [.52, 'Mist hangs over the cold mountain lake.']] },
 };
 const MONTH_SEASON = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
@@ -231,6 +235,8 @@ let season = seasonNow();
 function dressMeadow(s) {   // the meadow's picture, falling things and captions for a season
   const S = SEASONS[s];
   Object.assign(PLACES[ASPEN], { img: S.img, ambient: S.ambient, spots: S.spots });
+  const door = PLACES[ASPEN].doors.find(d => d[1] === 'picnic');   // the picnic spot is described for the season
+  [door[3], door[4]] = S.picnic;
   if (S.img_) PLACES[ASPEN].bgImg = S.img_;
 }
 dressMeadow(season);
