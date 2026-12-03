@@ -223,13 +223,13 @@ const VILLA = PLACES.findIndex(p => p.name === 'Byzantine · Lakeside Villa');  
 const PETRA = PLACES.findIndex(p => p.name === 'Petra Island · The Fortress'), PETRA_HALL = PETRA + 1;
 PLACES[PETRA].doors[0][1] = PETRA_HALL; PLACES[PETRA_HALL].doors[0][1] = PETRA;
 const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;
-// ---- seasons: Castle Valley and Aspen Meadow follow the calendar. Spring is March to May, summer June to August,
+// ---- seasons: Castle Valley, the Lavender Fields, Aspen Meadow and the treehouse kitchen follow the calendar. Spring is March to May, summer June to August,
 // fall September to November and winter December to February. A timer checks the date every minute, so the
 // places change on their own if the season turns while you play. For testing: index.html?season=winter
 // Summer is each place's own picture and words; the other seasons swap in their picture, the things drifting
 // through the air, the captions (`spots`) and some door words (`doors`: door number → [button, description]).
 const SEASONS = { spring: { icon: '🌸', name: 'Spring' }, summer: { icon: '☀️', name: 'Summer' }, fall: { icon: '🍁', name: 'Fall' }, winter: { icon: '❄️', name: 'Winter' } };
-const VALLEY = 0, LAVENDER = 1, ASPEN = 2;
+const VALLEY = 0, LAVENDER = 1, ASPEN = 2, KITCHEN = 3;
 const SEASONAL = {
   [VALLEY]: {
     spring: { img: 'castle-valley-spring.jpg', ambient: 'petals',
@@ -268,6 +268,14 @@ const SEASONAL = {
     winter: { img: 'aspen-meadow-winter.jpg', ambient: 'snow',
       spots: [[.1, 'Snow lies thick beneath the white aspens.'], [.52, 'Mist hangs over the cold mountain lake.']],
       doors: { 1: ['Have a snowy picnic by the lake', 'Fresh snow runs down to the mountain lake. Wrap up warm! Evelynn’s picnic basket is ready.'] } },
+  },
+  [KITCHEN]: {   // the treehouse kitchen: spring is the same as summer
+    fall: { img: 'treehouse-kitchen-fall.jpg', ambient: 'motes',
+      spots: [[.2, 'Pumpkins and candles glow on the long kitchen table.'], [.88, 'Plaid cushions and a knitted throw heaped on the sofa by the window.']],
+      doors: { 0: ['Go back outside', 'The front door opens onto the spiral stair, with red and gold leaves all around.'] } },
+    winter: { img: 'treehouse-kitchen-winter.jpg', ambient: 'motes',
+      spots: [[.2, 'Lanterns and winter greenery dress the long kitchen table.'], [.88, 'Snowflake cushions and soft blankets heaped on the sofa by the window.']],
+      doors: { 0: ['Go back outside', 'The front door opens onto the snowy balcony and the spiral stair.'] } },
   },
 };
 // summer is the place as it was painted first, and so is any season without its own picture
