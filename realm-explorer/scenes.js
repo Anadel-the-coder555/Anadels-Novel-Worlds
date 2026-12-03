@@ -1074,7 +1074,7 @@ const HUBS = {
       ask: asker(['Could I have {list}?', 'Ooh, {list}, please!', 'I’m starving! {list}?']), helps: item => `Here’s ${item.label.toLowerCase()}, dear!`,
       doneText: (n, s) => s >= 2 ? 'Nobody can eat another bite. Lila-Bella falls asleep in the sun.' : 'A lovely picnic, even if some had to wait for their scones.' }),
     // not a game on this stage: it leaves the kitchen and lays the picnic on the grass by the lake (game.js, opts.picnic)
-    { id: 'lakepicnic', out: 'picnic', name: 'Have a picnic by the lake', icon: '🧺', blurb: 'Take the basket out to Aspen Meadow and lay the picnic on the grass.' },
+    { id: 'lakepicnic', out: 'picnic', name: 'Have a picnic by the lake', icon: '🧺', blurb: 'Take the basket out to Emerald Forest and lay the picnic on the grass.' },
   ] },
   treehouse: { title: 'Fun at the Treehouse', host: null, games: [
     { id: 'berries', kind: 'gather', mode: 'ground', name: 'Berry race', icon: '🫐', blurb: 'Who can pick the most before they vanish? Mind the bees.', time: 40, life: 2.6, every: .45, max: 7, items: [
@@ -1131,7 +1131,7 @@ const HUBS = {
       praise: ['Bravo!', 'Magnificent!', 'What delivery!'], oops: ['(psst! your line!)', '(ahem)'],
       hello: 'Curtain up! Strike your poses on the beat, and your lines will come out just right.', doneIcon: '🎭', doneTitle: 'Curtain call' },
   ] },
-  festival: { title: 'The Lavender Festival', host: 'annalise', games: [
+  festival: { title: 'The Lilac Festival', host: 'annalise', games: [
     { id: 'catch', kind: 'gather', mode: 'fall', name: 'Catch the festival treats', icon: '🧺', blurb: 'Treats tumble from the bunting. Stand under the shadows!', host: 'annalise', time: 40, every: .38, max: 8,
       items: [{ icon: '🪻', label: 'Lavender', weight: 4 }, { icon: '🍬', label: 'A sweet', weight: 2 }, { icon: '🎀', label: 'A ribbon', points: 2, weight: 2 }, { icon: '🍭', label: 'A lollipop', points: 3, weight: 1 },
         { icon: '🐝', label: 'Bee', bad: true, weight: 2, say: 'A bee! Dodge!' }], scoreIcon: '🧺',

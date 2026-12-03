@@ -40,9 +40,9 @@ setImmediate(() => {
   function settle() { for (let i = 0; i < 30; i++) g.update(.04); }
   g.enterPlace(1, .82); g.update(0);
   assert.equal(g.state().door[1], 7, 'village door wins over nearby scenery captions');
-  assert.equal(get('doorLabel').textContent, 'Visit Lavender Village');
+  assert.equal(get('doorLabel').textContent, 'Visit Lilac Fields Village');
   g.useDoor(); settle(); assert.equal(g.state().place, 7);
-  assert.equal(get('placeName').textContent, 'Lavender Village');
+  assert.equal(get('placeName').textContent, 'Lilac Fields Village');
   assert.equal(get('placeNum').textContent, 'in the village');
   assert.equal(g.state().gown, 3, 'selected gown survives travel');
   assert.equal(g.state().door[1], 1, 'return door is reachable on arrival');
@@ -180,20 +180,20 @@ setImmediate(() => {
 
   const byz = g.LANDS.find(l => l.key === 'byzantine');
   assert.deepEqual([...byz.to], [g.VILLA, .85], 'Byzantine can be visited from the atlas');
-  g.enterPlace(g.VILLA, .85); assert.equal(get('placeName').textContent, 'Byzantine · Lakeside Villa');
+  g.enterPlace(g.VILLA, .85); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Lakeside');
   assert.equal(get('placeNum').textContent, 'in Byzantine');
   g.render(); assert(draws.some(d => d[0].source === 'byzantine-villa.jpg'));
   doorAt(g.VILLA, .775, 0);
   nodes.find(n => Number(n.dataset.place) === g.VILLA).click(); settle(); assert.equal(g.state().place, g.VILLA);
-  doorAt(g.VILLA, .945, 30); assert.equal(get('placeName').textContent, 'Byzantine · Villa Terrace');
+  doorAt(g.VILLA, .945, 30); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Terrace');
   doorAt(30, .955, g.VILLA);
   console.log('Passed the photographed lakeside villa and terrace, the atlas link, place button and the boat home.');
   // the photographed villa interior, entered from the terrace
-  doorAt(30, .9, 23); assert.equal(get('placeName').textContent, 'Byzantine · Villa Foyer'); assert.equal(get('placeNum').textContent, 'inside the villa · ☀️ Summer');
+  doorAt(30, .9, 23); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Foyer'); assert.equal(get('placeNum').textContent, 'inside the villa · ☀️ Summer');
   g.render(); assert(draws.some(d => d[0].source === 'byzantine-foyer.jpg'));
   doorAt(23, .58, 24); doorAt(24, .49, 26); doorAt(26, .05, 24); doorAt(24, .87, 28); doorAt(28, .04, 24);
   g.enterPlace(24, .5); g.walkOff('right'); settle(); assert.equal(g.state().place, 25);
-  g.walkOff('right'); settle(); assert.equal(get('placeName').textContent, 'Byzantine · Ballroom');
+  g.walkOff('right'); settle(); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Ballroom');
   doorAt(27, .5, 29); doorAt(29, .5, 27);
   g.walkOff('left'); settle(); assert.equal(g.state().place, 25);
   g.walkOff('left'); settle(); assert.equal(g.state().place, 24);
@@ -203,9 +203,9 @@ setImmediate(() => {
     .forEach((img, k) => { g.enterPlace(23 + k, .5); g.render(); assert(draws.some(d => d[0].source === img), img); });
   console.log('Passed the villa interior: foyer, both hallways, library, dining room, ballroom and balcony, and back out.');
   // the gardens behind the villa: the rose garden by the lake, then the animal garden to its right
-  doorAt(30, .845, 31); assert.equal(get('placeName').textContent, 'Byzantine · Villa Gardens'); assert.equal(get('placeNum').textContent, 'behind the villa');
+  doorAt(30, .845, 31); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Gardens'); assert.equal(get('placeNum').textContent, 'behind the villa');
   g.render(); assert(draws.some(d => d[0].source === 'byzantine-garden.jpg'));
-  g.walkOff('right'); settle(); assert.equal(get('placeName').textContent, 'Byzantine · Animal Garden');
+  g.walkOff('right'); settle(); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Animal Garden');
   g.render(); assert(draws.some(d => d[0].source === 'byzantine-animal-garden.jpg'));
   g.walkOff('left'); settle(); assert.equal(g.state().place, 31);
   doorAt(31, .5, 30);
@@ -238,10 +238,10 @@ setImmediate(() => {
     assert.equal(g.state().picnic, null); assert.equal(get('picnicPanel').hidden, true);
   });
   g.enterPlace(3, .18); g.startPicnic([2, .3]); settle();
-  assert.equal(g.state().place, 2, 'the kitchen picnic heads out to Aspen Meadow'); assert(g.state().picnic);
+  assert.equal(g.state().place, 2, 'the kitchen picnic heads out to Emerald Forest'); assert(g.state().picnic);
   g.closePicnic(); settle();
-  console.log('Passed picnics on the grass in Castle Valley, the Lavender Fields, Aspen Meadow and the villa gardens, and the kitchen picnic.');
-  // Aspen Meadow follows the calendar: the timer swaps the picture when the season turns
+  console.log('Passed picnics on the grass in DeVine Palace, the Lilac Fields, Emerald Forest and the villa gardens, and the kitchen picnic.');
+  // Emerald Forest follows the calendar: the timer swaps the picture when the season turns
   (async () => {
     const RealDate = Date, at = month => { sandbox.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [2026, month, 15])); } }; };
     const expect = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
@@ -265,6 +265,6 @@ setImmediate(() => {
       assert.equal(opened.at(-1).options.title, { fall: 'The Harvest Festival', winter: 'The Winter Festival' }[want]);
     }
     sandbox.Date = RealDate;
-    console.log('Passed the seasons in Castle Valley, the Lavender Fields, Aspen Meadow and the treehouse kitchen and bedrooms, the villa foyer and animal garden, and Petra’s fortress: spring, summer, fall and winter follow the calendar.');
+    console.log('Passed the seasons in DeVine Palace, the Lilac Fields, Emerald Forest and the treehouse kitchen and bedrooms, the villa foyer and animal garden, and Petra’s fortress: spring, summer, fall and winter follow the calendar.');
   })().catch(e => { console.error(e); process.exit(1); });
 });
