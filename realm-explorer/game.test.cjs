@@ -258,7 +258,7 @@ setImmediate(() => {
         const picnicDoor = g.PLACES[i].doors.find(d => d[1] === 'picnic');
         if (picnicDoor && (want === 'fall' || want === 'winter' || i !== 1 && want !== 'summer')) assert(!/grass/i.test(picnicDoor[4]), `no grass in the ${want} picnic in ${g.PLACES[i].name}`);
       }
-      assert.equal(get('.title-art').src, { fall: 'title-fall.jpg', winter: 'title-winter.jpg' }[want] || 'title.jpg', `the ${want} title picture`);
+      assert.equal(get('.title-art').src, { summer: 'title-summer.jpg', fall: 'title-fall.jpg', winter: 'title-winter.jpg' }[want] || 'title.jpg', `the ${want} title picture`);
       assert.equal(get('.title-blur').src, get('.title-art').src);
       g.enterPlace(1, .55); g.update(0); g.useDoor(); gamesOpen = false;   // the festival is named for the season
       assert.equal(opened.at(-1).key, 'festival');

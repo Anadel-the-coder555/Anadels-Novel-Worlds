@@ -333,8 +333,9 @@ function dressPlaces(s) {   // each seasonal place's picture, drifting things, c
   }
 }
 dressPlaces(season);
-// the title screen has its own seasonal pictures (spring and summer share the rose garden)
+// the title screen has its own seasonal pictures (spring keeps the rose garden)
 const TITLES = {
+  summer: ['title-summer.jpg', 'Ember: the fair-haired prince in an embroidered ivory waistcoat and the girl with golden curls in a pale green gown lean close in a sunny garden, a castle beyond'],
   fall: ['title-fall.jpg', 'Ember: the fair-haired prince in a brown coat and the girl with golden curls in a russet gown embroidered with leaves lean close in an autumn garden, a castle beyond'],
   winter: ['title-winter.jpg', 'Ember: the fair-haired prince in an ivory coat and scarf and the girl with golden curls in a fur-trimmed cape lean close in a snowy garden, a castle beyond'],
 };
