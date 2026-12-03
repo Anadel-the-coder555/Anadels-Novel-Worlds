@@ -10,7 +10,7 @@ const drawing = new Proxy({ drawImage: (...args) => draws.push(args),
 function element(id) {
   const node = { id, dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} },
     querySelector: () => element(''), close() {}, showModal() {},
-    setAttribute(k, v) { this[k] = v; }, addEventListener(k, f) { this[k] = f; },
+    setAttribute(k, v) { this[k] = v; }, getAttribute(k) { return this[k] ?? null; }, addEventListener(k, f) { this[k] = f; },
     appendChild() {}, focus() {}, getBoundingClientRect: () => ({ width: 960 }), getContext: () => drawing };
   nodes.push(node); return node;
 }
@@ -24,6 +24,7 @@ const sandbox = { Date: July, Math, Number, String, Promise, Error, URLSearchPar
   Audio: class { play() { return Promise.resolve(); } pause() {} },
   matchMedia: () => ({ matches: false }), ResizeObserver: class { observe() {} },
   document: { getElementById: get, createElement: () => element(''), body: element('body'),
+    querySelector: q => { if (q !== '.title-art' && q !== '.title-blur') return null; const n = get(q); n.src = n.src || 'title.jpg'; return n; },
     querySelectorAll: q => q === '#places .place' ? nodes.filter(n => n.dataset.place !== undefined) : [],
     fonts: { load: async () => {} } }, window: { devicePixelRatio: 1, EmberScenes: scenes },
   localStorage: { getItem: () => savedGown, setItem: (_, value) => savedGown = value },
@@ -257,6 +258,8 @@ setImmediate(() => {
         const picnicDoor = g.PLACES[i].doors.find(d => d[1] === 'picnic');
         if (picnicDoor && (want === 'fall' || want === 'winter' || i !== 1 && want !== 'summer')) assert(!/grass/i.test(picnicDoor[4]), `no grass in the ${want} picnic in ${g.PLACES[i].name}`);
       }
+      assert.equal(get('.title-art').src, { fall: 'title-fall.jpg', winter: 'title-winter.jpg' }[want] || 'title.jpg', `the ${want} title picture`);
+      assert.equal(get('.title-blur').src, get('.title-art').src);
       g.enterPlace(1, .55); g.update(0); g.useDoor(); gamesOpen = false;   // the festival is named for the season
       assert.equal(opened.at(-1).key, 'festival');
       assert.equal(opened.at(-1).options.title, { fall: 'The Harvest Festival', winter: 'The Winter Festival' }[want]);

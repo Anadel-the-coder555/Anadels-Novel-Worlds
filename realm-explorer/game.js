@@ -333,12 +333,26 @@ function dressPlaces(s) {   // each seasonal place's picture, drifting things, c
   }
 }
 dressPlaces(season);
+// the title screen has its own seasonal pictures (spring and summer share the rose garden)
+const TITLES = {
+  fall: ['title-fall.jpg', 'Ember: the fair-haired prince in a brown coat and the girl with golden curls in a russet gown embroidered with leaves lean close in an autumn garden, a castle beyond'],
+  winter: ['title-winter.jpg', 'Ember: the fair-haired prince in an ivory coat and scarf and the girl with golden curls in a fur-trimmed cape lean close in a snowy garden, a castle beyond'],
+};
+let titleDefault = null;
+function dressTitle(s) {
+  const art = document.querySelector('.title-art'), blur = document.querySelector('.title-blur');
+  if (!art) return;
+  titleDefault = titleDefault || [art.getAttribute('src'), art.alt];
+  const [src, alt] = TITLES[s] || titleDefault;
+  art.src = src; art.alt = alt; if (blur) blur.src = src;
+}
+dressTitle(season);
 // the timer: when the calendar moves into a new season, load its pictures and swap them in
 async function checkSeason() {
   const s = seasonNow();
   if (s === season) return;
   try { await Promise.all(Object.values(SEASONAL).map(async v => { v[s].img_ = v[s].img_ || await loadImg(v[s].img); })); } catch { return; }   // try again next minute
-  season = s; dressPlaces(s);
+  season = s; dressPlaces(s); dressTitle(s);
   if (SEASONAL[place]) { ambient = []; $('placeNum').textContent = placeLabel(PLACES[place]); }
 }
 const placeLabel = P => (P.area || (P.inside !== undefined ? 'in the treehouse' : `${PLACES.indexOf(P) + 1} of ${OUTDOORS}`))
