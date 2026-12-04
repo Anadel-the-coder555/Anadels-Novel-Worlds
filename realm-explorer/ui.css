@@ -159,3 +159,46 @@
   .res-stars{font-size:30px}
   .scene-panel{padding:14px 16px}
 }
+
+/* ---- the party: day pill, the "Coming along" boxes, the meeting card and the Days tab ---- */
+.hud-left{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.pill.day{flex-direction:column;align-items:flex-start;gap:0;max-width:min(52cqw,520px);padding:.35em .85em;border-left:4px solid var(--berry)}
+.pill.day b{font-size:1.05em}
+.pill.day span{color:var(--ink-soft);white-space:normal;line-height:1.25}
+.along{display:flex;flex-wrap:wrap;gap:4px 18px}
+.pface{display:inline-block;flex:none;border-radius:50%;background-repeat:no-repeat;background-color:#e9d9b4;box-shadow:inset 0 0 0 2px rgba(255,235,200,.8),0 0 0 2px var(--rule),0 3px 6px -2px rgba(60,40,10,.5)}
+
+.meet{position:absolute;left:50%;bottom:4cqw;transform:translateX(-50%);z-index:7;width:min(92%,620px);padding:18px 24px 16px;border-radius:12px;color:var(--parchment-ink);font-family:var(--ui);animation:meetIn .4s cubic-bezier(.2,1.2,.4,1) both;
+  background:var(--c-tl) 6px 6px/26px 26px no-repeat,var(--c-tr) calc(100% - 6px) 6px/26px 26px no-repeat,var(--c-bl) 6px calc(100% - 6px)/26px 26px no-repeat,var(--c-br) calc(100% - 6px) calc(100% - 6px)/26px 26px no-repeat,var(--grain),radial-gradient(ellipse at 50% 0%,var(--paper-hi),var(--paper) 55%,var(--paper-lo));
+  box-shadow:inset 0 0 0 2px var(--rule),inset 0 0 0 5px var(--paper),inset 0 0 0 6px rgba(185,138,55,.55),0 22px 50px -12px rgba(0,0,0,.75)}
+.meet[hidden]{display:none}
+.meet-who{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+.meet-who b{display:block;font:400 clamp(22px,3.2cqw,30px)/1.1 var(--display)}
+.meet-who span:not(.pface){display:block;font:italic clamp(13px,1.7cqw,16px) var(--story);color:var(--ink-soft)}
+.meet-line{margin:0 0 12px;font:italic clamp(15px,2.1cqw,19px)/1.4 var(--story);min-height:2.8em}
+.meet-line::before{content:"“"}.meet-line::after{content:"”"}
+.meet-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.meet-actions button{min-height:44px;padding:6px 18px;border-radius:6px;font:600 15px var(--ui);cursor:pointer;border:1px solid rgba(139,106,34,.45);background:linear-gradient(180deg,#fffdf4,#f3e8cd);color:var(--parchment-ink);box-shadow:inset 0 1px 0 #fff,0 2px 0 rgba(139,106,34,.3)}
+.meet-actions .meet-yes,.meet-actions .meet-next{background:linear-gradient(180deg,var(--gold-hi),var(--gold) 55%,#c4902f);border-color:#8f6a22;box-shadow:inset 0 1px 0 rgba(255,246,214,.8),0 3px 0 var(--gold-deep);text-shadow:0 1px 0 rgba(255,240,200,.55)}
+.meet-actions button:focus-visible{outline:3px solid var(--gold-deep);outline-offset:2px}
+@keyframes meetIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.meet{animation:none}}
+
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.day{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:10px;border:1px solid rgba(139,106,34,.45);background:linear-gradient(180deg,#fffdf4,#f6ebd0);box-shadow:0 2px 0 rgba(139,106,34,.22)}
+.day.locked{background:rgba(120,90,45,.1);border:1px dashed rgba(139,106,34,.4);color:var(--ink-soft)}
+.day.locked .pface{filter:grayscale(1) brightness(.85);opacity:.75}
+.day.on{box-shadow:0 0 0 2px var(--berry),0 2px 0 rgba(139,106,34,.22)}
+.day-head{display:flex;align-items:center;gap:12px}
+.book .day h3{margin:0;padding:0;border:0;font:400 18px/1.2 var(--display)}
+.day-head p{margin:2px 0 0;font:italic 14px var(--story);color:var(--ink-soft)}
+.day-steps{list-style:none;margin:0;padding:0;display:grid;gap:4px;font:600 14px var(--ui)}
+.day-steps li{display:flex;align-items:center;gap:8px;color:var(--ink-soft)}
+.day-steps li .ico{width:18px;height:18px;color:rgba(120,90,45,.55)}
+.day-steps li.ok{color:var(--parchment-ink)}
+.day-steps li.ok .ico{color:#3d8b4f}
+.day-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:auto}
+.day-note{display:inline-flex;align-items:center;gap:6px;font:600 13px var(--ui);color:var(--ink-soft)}
+.day-note.ok{color:#8a5a12}
+.day-go{min-height:40px;padding:4px 16px;border-radius:6px;border:1px solid #8f6a22;background:linear-gradient(180deg,var(--gold-hi),var(--gold) 55%,#c4902f);color:#2a1d0c;font:700 14px var(--ui);cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,246,214,.8),0 2px 0 var(--gold-deep)}
+.day-go:hover{filter:brightness(1.06)}

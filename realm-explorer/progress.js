@@ -48,7 +48,8 @@ const STICKERS = [
 // ---- the save file ----
 const blank = () => ({ v: 1, sparks: 0, earned: 0, best: {}, plays: {}, info: {}, places: {}, seasons: {}, stickers: {} });
 let state = blank();
-const listeners = [];
+const listeners = [], awardListeners = [];
+const extraStickers = [], extraTabs = [];   // other systems (the party and its days) add their own
 function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY));
@@ -57,6 +58,7 @@ function load() {
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) { /* private mode: it just won't be kept */ } }
 function changed() { save(); listeners.forEach(f => { try { f(state); } catch (_) {} }); }
+const allStickers = () => [...STICKERS, ...extraStickers];
 function checkStickers() {   // returns the ones earned just now
   const fresh = [];
   for (const k of STICKERS) if (!state.stickers[k.id] && k.test(state)) { state.stickers[k.id] = Date.now(); fresh.push(k); }
@@ -77,7 +79,9 @@ function award({ key, name, icon: ic, stars = null, season = null }) {
   earn(gain);
   const stickers = checkStickers();
   changed();
-  return { sparks: gain, stars: s, prev, newBest: s != null && s > prev, stickers };
+  const result = { sparks: gain, stars: s, prev, newBest: s != null && s > prev, stickers };
+  awardListeners.forEach(f => { try { f(key, result); } catch (_) {} });
+  return result;
 }
 function visit(place, { quiet = false } = {}) {
   if (!place || state.places[place]) return 0;
@@ -88,6 +92,16 @@ function visit(place, { quiet = false } = {}) {
   if (!quiet) { toast(`${icon('pin')} <b>${place}</b> found <span>+2 ${icon('spark')}</span>`); stickers.forEach(k => toast(`${icon(k.sym)} Sticker: <b>${k.name}</b>`, 4200)); }
   return 2;
 }
+
+// Other systems hand out their own stickers and Sparks: grant('met-zen') pays nothing by itself; bonus(n) does.
+function addStickers(list) { list.forEach(k => { if (!extraStickers.some(e => e.id === k.id)) extraStickers.push({ test: () => false, ...k }); }); }
+function grant(id) {   // returns the sticker if it was new
+  const k = allStickers().find(s => s.id === id);
+  if (!k || state.stickers[id]) return null;
+  state.stickers[id] = Date.now(); changed(); return k;
+}
+function bonus(n) { if (n > 0) { earn(n); changed(); } }
+function addTab(tab) { if (!extraTabs.some(t => t.id === tab.id)) extraTabs.push(tab); }
 
 // ---- a little message that slides in over the stage ----
 let toastBox = null;
@@ -112,8 +126,8 @@ function progressOf() {
   const played = games.filter(k => state.plays[k]).length;
   const places = bookCtx.places || [];
   const found = places.filter(p => state.places[p]).length;
-  const got = STICKERS.filter(k => state.stickers[k.id]).length;
-  const total = games.length + places.length + STICKERS.length;
+  const got = allStickers().filter(k => state.stickers[k.id]).length;
+  const total = games.length + places.length + allStickers().length;
   return { games, played, places, found, got, total, pct: total ? Math.floor((played + found + got) / total * 100) : 0 };
 }
 function render() {
@@ -123,6 +137,8 @@ function render() {
   dlg.querySelector('.book-sparks').innerHTML = `${icon('spark')} <b>${state.sparks}</b> Sparks`;
   dlg.querySelectorAll('[role=tab]').forEach(b => { const on = b.dataset.tab === tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
   const body = dlg.querySelector('.book-body');
+  const extra = extraTabs.find(t => t.id === tab);
+  if (extra) { extra.render(body); return; }
   if (tab === 'games') {
     body.innerHTML = `<p class="book-count">${P.played} of ${P.games.length} games played &middot; ${sum(state.best)} stars collected</p>` +
       Object.entries(bookCtx.games || {}).map(([hk, h]) => {
@@ -140,8 +156,8 @@ function render() {
         ? `<li class="entry done"><span class="entry-ico" aria-hidden="true">${icon('pin')}</span><span class="entry-name">${esc(p)}</span></li>`
         : `<li class="entry"><span class="entry-ico" aria-hidden="true">${icon('lock')}</span><span class="entry-name">Somewhere new&hellip;</span></li>`).join('')}</ul>`;
   } else {
-    body.innerHTML = `<p class="book-count">${P.got} of ${STICKERS.length} stickers earned</p>
-      <ul class="book-stickers">${STICKERS.map(k => state.stickers[k.id]
+    body.innerHTML = `<p class="book-count">${P.got} of ${allStickers().length} stickers earned</p>
+      <ul class="book-stickers">${allStickers().map(k => state.stickers[k.id]
         ? `<li class="sticker got"><span class="medal">${icon(k.sym)}</span><b>${esc(k.name)}</b><span>${esc(k.how)}</span></li>`
         : `<li class="sticker"><span class="medal">${icon('lock')}</span><b>${esc(k.name)}</b><span>${esc(k.how)}</span></li>`).join('')}</ul>`;
   }
@@ -155,29 +171,35 @@ function build() {
       <button class="atlas-close" type="button" aria-label="Close the book">&times;</button>
     </div>
     <div class="book-prog"><span class="book-pct"></span><span class="book-bar" aria-hidden="true"><i></i></span></div>
-    <div class="book-tabs" role="tablist" aria-label="Sections">
-      <button type="button" role="tab" data-tab="games">Games</button>
-      <button type="button" role="tab" data-tab="places">Places</button>
-      <button type="button" role="tab" data-tab="stickers">Stickers</button>
-    </div>
+    <div class="book-tabs" role="tablist" aria-label="Sections"></div>
     <div class="book-body" role="tabpanel" tabindex="0"></div>`;
   dlg.querySelector('.atlas-close').addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
-  dlg.querySelectorAll('[role=tab]').forEach(b => {
-    b.addEventListener('click', () => { tab = b.dataset.tab; render(); });
-    b.addEventListener('keydown', e => {
-      const order = ['games', 'places', 'stickers'], i = order.indexOf(tab);
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        tab = order[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 3]; render(); dlg.querySelector(`[data-tab=${tab}]`).focus(); e.stopPropagation(); e.preventDefault();
-      }
-    });
-  });
   document.body.appendChild(dlg);
 }
-function open(ctx) {
+function buildTabs() {   // Games, Places, Stickers, then whatever else was added (Days)
+  const bar = dlg.querySelector('.book-tabs'), tabs = [['games', 'Games'], ['places', 'Places'], ['stickers', 'Stickers'], ...extraTabs.map(t => [t.id, t.label])];
+  if (bar.children.length === tabs.length) return;
+  bar.innerHTML = '';
+  tabs.forEach(([id, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.tab = id; b.textContent = label;
+    b.addEventListener('click', () => { tab = id; render(); });
+    b.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const order = tabs.map(t => t[0]), i = order.indexOf(tab);
+      tab = order[(i + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length]; render(); dlg.querySelector(`[data-tab=${tab}]`).focus();
+      e.stopPropagation(); e.preventDefault();
+    });
+    bar.appendChild(b);
+  });
+}
+function open(ctx, wantTab) {
   if (ctx) bookCtx = ctx;
   if (!dlg) build();
   if (dlg.open) return;
+  buildTabs();
+  if (wantTab) tab = wantTab;
   render();
   dlg.showModal();
   dlg.querySelector('[role=tab][aria-selected=true]')?.focus();
@@ -186,7 +208,8 @@ const close = () => { if (dlg?.open) dlg.close(); };
 
 load();
 window.EmberProgress = {
-  award, visit, open, close, toast, icon, STICKERS,
+  award, visit, open, close, toast, icon, STICKERS, addStickers, grant, bonus, addTab, refresh: () => { if (dlg?.open) render(); },
+  onAward: f => awardListeners.push(f),
   isOpen: () => !!dlg?.open,
   state: () => state,
   sparks: () => state.sparks,

@@ -459,8 +459,8 @@ const LILA_FRONT = { img: 'lila-front.png' };
 const WALKERS = [
   { name: 'Ember', img: 'ember.png', frames: 4, fw: 291, fh: 357, ax: 155, h: 200, face: [176, 44, 76] },
   { name: 'Lila-Bella', img: 'lila-bella.png', frames: 4, fw: 282, fh: 356, ax: 152, h: 166, face: [176, 52, 84] },
-  { name: 'Icy-Blue Prince', img: 'blue-prince.png', frames: 8, cycle: 210, fw: 253, fh: 420, ax: 123, h: 216, face: [133, 31, 61] },
-  { name: 'Ivory & Gold Prince', img: 'ivory-prince.png', frames: 8, cycle: 185, fw: 231, fh: 420, ax: 113, h: 218, face: [122, 32, 61] },
+  { name: 'Cashamir', img: 'blue-prince.png', frames: 8, cycle: 210, fw: 253, fh: 420, ax: 123, h: 216, face: [133, 31, 61] },
+  { name: 'Zen', img: 'ivory-prince.png', frames: 8, cycle: 185, fw: 231, fh: 420, ax: 113, h: 218, face: [122, 32, 61] },
 ];
 // Gown order matches the wardrobe. Keep Ember's height and stride while swapping
 // the sheet and its torso anchor, so her position in the party stays the same.
@@ -484,7 +484,8 @@ let nearbyResident = null;
 function talkToResident() {
   if (!nearbyResident || dressing || picnic || fadeDir || playing()) return;
   const resident = nearbyResident;
-  say(`${resident.name}: ${resident.lines[resident.line]}`);
+  if (resident.companion != null) { window.EmberParty.meet(resident.companion); return; }   // a friend who might join you
+  say(asLead(`${resident.name}: ${resident.lines[resident.line]}`));
   resident.line = (resident.line + 1) % resident.lines.length;
 }
 
@@ -528,7 +529,10 @@ function pushTrail(x, dir) {
   }
   if (trail.length > 600) trail.splice(0, trail.length - 600);
 }
-function party() { return [lead, ...WALKERS.map((_, i) => i).filter(i => i !== lead)]; }
+// who walks with you: the roster in party.js (everyone, when it isn't loaded), with the leader first
+function party() { const mem = window.EmberParty ? window.EmberParty.members() : WALKERS.map((_, i) => i); return [lead, ...mem.filter(i => i !== lead)]; }
+const asLead = s => lead === 0 || typeof s !== 'string' ? s : s.replace(/\bEmber\b/g, WALKERS[lead].name);   // shopkeepers and neighbours greet whoever you are playing
+const LEAD_LINES = ['Ember: Let’s see what today brings.', 'Lila-Bella: Follow me, I know a shortcut!', 'Cashamir: This way, friends.', 'Zen: Stay close, everyone.'];
 
 // ---- places ----
 // `from` is the edge walked in from ('left'/'right'), or the fraction of the way along where a door lets out
@@ -551,7 +555,8 @@ function enterPlace(i, from) {
   document.querySelectorAll('#places .place').forEach(b => b.setAttribute('aria-current', Number(b.dataset.place) === (P.area ? place : outdoor) ? 'true' : 'false'));
   $('placard').textContent = P.name; placardT = 2.2;
   caption('');
-  window.EmberProgress?.visit(P.name, { quiet: !$('title').hidden });   // the first time here pays a few Sparks
+  window.EmberProgress?.visit(P.name, { quiet: !$('title').hidden });
+  window.EmberParty?.visit(P.name, lead);   // a step of today's chapter, if this is the place it names   // the first time here pays a few Sparks
 }
 // where the party can walk: the whole painting, or a place's `walk` stretch (fractions of its width)
 const walkLo = () => PLACES[place].walk ? PLACES[place].walk[0] * worldW : 24;
@@ -588,6 +593,7 @@ function openPlay(key, game) {
     duck: on => fadeMusic(on || !musicOn ? 0 : THEME_VOLUME),   // the theme hushes for the dancing and the piano
     onClose: () => $('doorBtn').hidden || $('doorBtn').focus({ preventScroll: true }),
     game,
+    guest: who => ({ name: WALKERS[who].name, who, sheet: WALKERS[who], face: { sheet: WALKERS[who], box: WALKERS[who].face } }),   // a friend a game needs opposite you (Cashamir for the boat) even when they aren't in the party
     season,   // a hub with seasonal pictures (the shoe shop) shows this season's; a game played in snow also earns the winter sticker
     title: SEASONAL[place]?.[season].titles?.[key],   // e.g. the Lilac Festival is the Winter Festival in the snow
     picnic: () => startPicnic([2, .3]),   // Evelynn's kitchen: carry the basket out to the lake in Emerald Forest
@@ -619,7 +625,7 @@ function buildAtlas() {
     $('atlasFrame').appendChild(b);
   });
   $('mapBtn').addEventListener('click', openMap);
-  $('bookBtn').addEventListener('click', openBook);
+  $('bookBtn').addEventListener('click', () => openBook());
   const prog = window.EmberProgress;
   if (prog) { let last = prog.sparks(); showSparks(last, false); prog.onChange(s => { showSparks(s.sparks, s.sparks > last); last = s.sparks; }); }
   $('mapClose').addEventListener('click', () => $('mapDialog').close());
@@ -627,10 +633,10 @@ function buildAtlas() {
 }
 // ---- the Realm Book and the Sparks counter ----
 const placeNames = () => [...new Set(PLACES.map(p => p.name))];
-function openBook() {
+function openBook(tab) {
   if (dressing || picnic || fadeDir || $('mapDialog').open || playing() || !$('title').hidden) return;
   keys.left = keys.right = keys.hurry = false;
-  window.EmberProgress?.open({ games: window.EmberScenes?.HUBS || {}, places: placeNames() });
+  window.EmberProgress?.open({ games: window.EmberScenes?.HUBS || {}, places: placeNames() }, typeof tab === 'string' ? tab : undefined);
 }
 function showSparks(n, bump) {
   const pill = $('sparksCount'); if (!pill) return;
@@ -699,7 +705,7 @@ function pickGown(i) {
 }
 function say(text) {
   const el = $('speech');
-  el.textContent = text;
+  el.textContent = asLead(text);
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');   // restart the pop
 }
 
@@ -714,12 +720,12 @@ const PICNIC_BASKETS = [
 const PICNIC_FOOD = [
   { id: 'cheese', label: 'Cheese & figs', img: 'picnic/cheese.png', h: 46, at: [-.12, .06], line: 'Lila-Bella: Three kinds of cheese, and figs too!' },
   { id: 'grapes', label: 'Grapes', img: 'picnic/grapes.png', h: 44, at: [.3, .04], line: 'Ember: Grapes from the vines by the lake.' },
-  { id: 'punch', label: 'Berry punch', img: 'picnic/punch.png', h: 70, at: [.74, .02], line: 'The Ivory & Gold Prince pours everyone a glass of berry punch.' },
+  { id: 'punch', label: 'Berry punch', img: 'picnic/punch.png', h: 70, at: [.74, .02], line: 'Zen pours everyone a glass of berry punch.' },
   { id: 'lemon-cakes', label: 'Lemon cakes', img: 'picnic/lemon-cakes.png', h: 40, at: [-.5, .5], line: 'Lila-Bella: Evelynn’s lemon cakes! I’m having two.' },
   { id: 'cherry-pie', label: 'Cherry pie', img: 'picnic/cherry-pie.png', h: 38, at: [.04, .52], line: 'Ember: A cherry pie, still warm from the oven.' },
   { id: 'lavender-tarts', label: 'Lavender tarts', img: 'picnic/lavender-tarts.png', h: 38, at: [.5, .5], line: 'Cashamir: Lavender tarts. They taste like the fields smell.' },
   { id: 'sandwiches', label: 'Cucumber sandwiches', img: 'picnic/sandwiches.png', h: 40, at: [-.6, .96], line: 'Lila-Bella: Little sandwiches, with the crusts left on.' },
-  { id: 'croissant', label: 'Ham croissant', img: 'picnic/croissant.png', h: 38, at: [-.18, .98], line: 'The Ivory & Gold Prince: I’ll take the croissant, if no one minds.' },
+  { id: 'croissant', label: 'Ham croissant', img: 'picnic/croissant.png', h: 38, at: [-.18, .98], line: 'Zen: I’ll take the croissant, if no one minds.' },
   { id: 'chicken-sandwich', label: 'Chicken & cranberry', img: 'picnic/chicken-sandwich.png', h: 37, at: [.24, .98], line: 'Ember: Chicken and cranberry, my favourite.' },
   { id: 'ice-cream', label: 'Berry ice cream', img: 'picnic/ice-cream.png', h: 50, at: [.63, .96], line: 'Cashamir: Ice cream! Quick, before the sun gets to it.' },
   { id: 'tea', label: 'Teacups & plates', img: 'picnic/teacup.png', line: 'Ember: A cup and a plate for everyone.' },
@@ -800,11 +806,17 @@ function closePicnic() {
     $('placeNum').textContent = placeLabel(P);
   });
 }
+// a picnic line spoken by a friend who isn't with you is said by someone who is
+function presentSpeaker(line) {
+  const here = party(), stand = WALKERS[here[Math.min(1, here.length - 1)]].name;
+  for (const [i, w] of WALKERS.entries()) if (!here.includes(i) && line.startsWith(w.name)) return stand + line.slice(w.name.length);
+  return line;
+}
 function toggleFood(id) {
   if (!picnic) return;
   const f = PICNIC_FOOD.find(x => x.id === id);
   if (picnic.food.has(id)) { picnic.food.delete(id); say(`${f.label} back in the basket.`); }
-  else { picnic.food.add(id); picnic.drop[id] = reduceMotion ? 1 : 0; say(f.line); }
+  else { picnic.food.add(id); picnic.drop[id] = reduceMotion ? 1 : 0; say(presentSpeaker(f.line)); }
   syncPicnicButtons(); savePicnicPrefs();
 }
 function setBlanket(id) { if (!picnic) return; picnic.blanket = id; syncPicnicButtons(); savePicnicPrefs(); say(`Lila-Bella: Ooh, the ${BLANKETS.find(b => b.id === id).label.toLowerCase()} blanket!`); }
@@ -942,7 +954,42 @@ let captionText = '';
 function caption(text) {
   if (text === captionText) return; captionText = text;
   const el = $('caption');
-  if (text) { el.textContent = text; el.classList.add('on'); } else el.classList.remove('on');
+  if (text) { el.textContent = asLead(text); el.classList.add('on'); } else el.classList.remove('on');
+}
+
+// ---- the roster: who is in the party, and the "Coming along" checkboxes ----
+const portrait = (i, px) => {   // a round face for the meeting card and the Days tab
+  const w = WALKERS[i], k = px / w.face[2];
+  return `<span class="pface" style="width:${px}px;height:${px}px;background-image:url('${w.img}');background-size:${w.fw * w.frames * k}px ${w.fh * k}px;background-position:${-(w.face[0] * k - px / 2)}px ${-(w.face[1] * k - px / 2)}px"></span>`;
+};
+function buildRoster() {
+  const EP = window.EmberParty;
+  if (!EP) { $('alongGroup').hidden = true; return; }
+  EP.init({ portrait, setLead: i => setLead(i, true), say, onJoin: syncRoster, refocus: () => $('stage').focus?.({ preventScroll: true }) });
+  EP.onChange(syncRoster);
+  WALKERS.forEach((w, i) => {
+    if (!i) return;
+    const l = document.createElement('label');
+    l.className = 'toggle'; l.dataset.i = i;
+    l.innerHTML = `<input type="checkbox"> ${w.name}`;
+    l.querySelector('input').addEventListener('change', e => { if (e.target.checked) EP.join(i); else EP.leave(i); });
+    $('along').appendChild(l);
+  });
+  syncRoster();
+}
+function syncRoster() {
+  const EP = window.EmberParty;
+  if (!EP) return;
+  const mem = EP.members();
+  document.querySelectorAll('.walker').forEach((b, i) => { b.hidden = !mem.includes(i); });
+  document.querySelectorAll('#along .toggle').forEach(l => {
+    const i = +l.dataset.i, input = l.querySelector('input');
+    l.hidden = !EP.isMet(i); input.checked = mem.includes(i); input.disabled = i === lead;   // whoever is leading can't be sent home
+  });
+  $('alongGroup').hidden = ![1, 2, 3].some(i => EP.isMet(i) && WALKERS[i]);
+  const a = EP.active(), pill = $('dayPill');
+  pill.hidden = !a;
+  if (a) pill.innerHTML = `<b>${a.title}</b><span>${a.done} of ${a.total}${a.next ? ` · ${a.next}` : ''}${lead !== a.who ? ` · press ${a.who + 1} to lead as ${a.name}` : ''}</span>`;
 }
 
 // ---- controls ----
@@ -953,7 +1000,7 @@ function buildControls() {
     b.type = 'button'; b.className = 'walker'; b.id = 'walker-' + i;
     const k = 44 / w.face[2];
     b.innerHTML = `<span class="face" style="background-image:url('${w.img}');background-size:${w.fw * w.frames * k}px ${w.fh * k}px;background-position:${-(w.face[0] * k - 22)}px ${-(w.face[1] * k - 22)}px"></span><span>${w.name}</span><kbd>${i + 1}</kbd>`;
-    b.addEventListener('click', () => setLead(i));
+    b.addEventListener('click', () => setLead(i, true));
     box.appendChild(b);
   });
   [0, 1, 2, 7, 8, 9, 10, 19, 20, 21, VILLA, PETRA].forEach(i => {
@@ -968,6 +1015,7 @@ function buildControls() {
   $('music').checked = musicOn;
   $('music').addEventListener('change', e => setMusic(e.target.checked));
   $('doorBtn').addEventListener('click', useDoor);
+  buildRoster();
   buildAtlas();
   GOWNS.forEach((g, i) => {
     const b = document.createElement('button');
@@ -998,12 +1046,14 @@ function buildControls() {
     swapT = oldSwap; sparkles = oldSparkles;
   });
 }
-function setLead(i) {
+function setLead(i, speak = false) {
   if (i === lead) return;
   // the new leader steps to the front; everyone keeps walking the same trail
   walkerState[i].dist = walkerState[lead].dist;
   lead = i;
   document.querySelectorAll('.walker').forEach((b, k) => b.setAttribute('aria-pressed', k === lead ? 'true' : 'false'));
+  if (speak) say(LEAD_LINES[i]);
+  syncRoster();
 }
 
 // ---- music: Ember's main theme, looping quietly. Browsers only allow sound after the player does something,
@@ -1048,6 +1098,7 @@ addEventListener('keydown', e => {
 
 addEventListener('keydown', e => {
   if (playing()) return;   // the games dialog has its own keys
+  if (window.EmberParty?.isMeeting()) { keys.left = keys.right = keys.hurry = false; if (e.key === 'Escape' && !e.repeat) window.EmberParty.cancelMeeting(); return; }   // a meeting card has its own buttons
   if (window.EmberProgress?.isOpen()) { if ((e.key === 'b' || e.key === 'B') && !e.repeat) window.EmberProgress.close(); return; }   // the Realm Book takes the keys while open
   if ($('mapDialog').open) { if ((e.key === 'g' || e.key === 'G') && !e.repeat) $('mapDialog').close(); return; }   // the map takes the keys while open
   if (e.target.closest && e.target.closest('input,button') && (e.key === ' ' || e.key === 'Enter')) return;
@@ -1066,7 +1117,7 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
   else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
   else if (e.key === 'Shift') { keys.hurry = true; return; }
-  else if (e.key >= '1' && e.key <= String(WALKERS.length)) { setLead(+e.key - 1); return; }
+  else if (e.key >= '1' && e.key <= String(WALKERS.length)) { if (!window.EmberParty || window.EmberParty.inParty(+e.key - 1)) setLead(+e.key - 1, true); return; }
   else if (e.key === 'e' || e.key === 'E') { if (!e.repeat) talkToResident(); e.preventDefault(); return; }
   else if (e.key === 't' || e.key === 'T') { together = !together; $('together').checked = together; return; }
   else if (['ArrowUp', 'ArrowDown', 'w', 'W', 's', 'S'].includes(e.key)) { if (!e.repeat) useDoor(); }
@@ -1145,9 +1196,10 @@ function update(dt) {
     $('doorBtn').hidden = !door;
     if (door) $('doorLabel').textContent = door[3];
   }
-  nearbyResident = fadeDir ? null : RESIDENTS.find(r => r.img_ && r.place === place && Math.abs(leaderX - r.x * worldW) < 135) || null;
-  $('talkBtn').hidden = !nearbyResident;
-  if (nearbyResident) $('talkLabel').textContent = `Talk to ${nearbyResident.name}`;
+  const friend = fadeDir ? null : (window.EmberParty?.standers(P.name) || []).find(s => Math.abs(leaderX - s.x * worldW) < 135);   // a friend waiting here, not yet with you
+  nearbyResident = fadeDir ? null : RESIDENTS.find(r => r.img_ && r.place === place && Math.abs(leaderX - r.x * worldW) < 135) || (friend && { name: friend.name, companion: friend.who, met: friend.met }) || null;
+  $('talkBtn').hidden = !nearbyResident || !!window.EmberParty?.isMeeting();
+  if (nearbyResident) $('talkLabel').textContent = nearbyResident.companion != null && !nearbyResident.met ? `Meet ${nearbyResident.name}` : `Talk to ${nearbyResident.name}`;
   if (!nearbyResident) $('speech').classList.remove('on');
   caption(fadeDir ? '' : best || '');
 
@@ -1204,6 +1256,19 @@ function drawAmbient(kind) {
 }
 
 // ---- drawing ----
+// a friend waiting at home, standing still and turned towards you
+function drawStander(s) {
+  const w = WALKERS[s.who], P = PLACES[place], k = w.h / w.fh * sizeAt(), x = s.x * worldW - camX, y = P.ground;
+  if (!w.img_ || x < -200 || x > VW + 200) return;
+  ctx.fillStyle = 'rgba(30,25,15,.26)';
+  ctx.beginPath(); ctx.ellipse(x, y, w.fw * k * .36, 8, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(x, y); if (leaderX < s.x * worldW) ctx.scale(-1, 1);
+  ctx.drawImage(w.img_, 0, 0, w.fw, w.fh, -w.ax * k, -(w.fh - 2) * k, w.fw * k, w.fh * k);
+  ctx.restore();
+  ctx.save(); ctx.font = '16px "Alegreya Sans", sans-serif'; ctx.textAlign = 'center';
+  ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#31443b'; ctx.lineWidth = 3;
+  ctx.strokeText(s.name, x, y - w.h * sizeAt() - 9); ctx.fillText(s.name, x, y - w.h * sizeAt() - 9); ctx.restore();
+}
 function drawWalker(wi, depth) {
   const w = wi === 0 ? GOWN_WALKS[gown] : WALKERS[wi], s = walkerState[wi], P = PLACES[place];
   const k = w.h / w.fh * sizeAt() * (1 - depth * .025), x = s.x - camX, y = P.ground - depth * 4;
@@ -1268,6 +1333,7 @@ function render() {
     ctx.strokeText(resident.name, x, P.ground - height - 9); ctx.fillText(resident.name, x, P.ground - height - 9); ctx.restore();
   }
 
+  for (const s of window.EmberParty?.standers(P.name) || []) drawStander(s);
   if (picnic) drawPicnic();
   else {
     // the party: last in line drawn first so the leader is in front

@@ -24,7 +24,10 @@
       <canvas id="game" aria-label="The party walking through the realm"></canvas>
 
       <div class="hud">
-        <div class="pill" id="placePill"><b id="placeName">DeVine Palace</b><span id="placeNum">1 of 3</span></div>
+        <div class="hud-left">
+          <div class="pill" id="placePill"><b id="placeName">DeVine Palace</b><span id="placeNum">1 of 3</span></div>
+          <div class="pill day" id="dayPill" hidden role="status"></div>
+        </div>
         <div class="hud-right">
           <div class="pill sparks" id="sparksPill" role="status" aria-label="Sparks collected"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.5c.7 5.6 2.4 8 8.5 10.5-6.1 2.5-7.8 4.9-8.5 10.5-.7-5.6-2.4-8-8.5-10.5C9.6 9.5 11.3 7.1 12 1.5z"/></svg><b id="sparksCount">0</b></div>
           <button class="door" id="talkBtn" type="button" hidden><span id="talkLabel"></span> <kbd aria-hidden="true">E</kbd></button>
@@ -100,6 +103,10 @@
         <legend>Leading the way</legend>
         <div class="walkers" id="walkers"></div>
       </fieldset>
+      <fieldset class="group" id="alongGroup" hidden>
+        <legend>Coming along</legend>
+        <div class="along" id="along"></div>
+      </fieldset>
 
       <fieldset class="group">
         <legend>Places</legend>
@@ -138,7 +145,7 @@
       <li>Look for a <b>picnic</b> spot at DeVine Palace, in the Lilac Fields, Emerald Forest and Cashamir&rsquo;s villa gardens: <kbd>&uarr;</kbd> to spread the blanket right there, then choose the food</li>
       <li>Near Evelynn in the treehouse kitchen or Hendrix in the library, press <kbd>E</kbd> or click Talk. Talk again to hear more.</li>
       <li>hold <kbd>Shift</kbd> to hurry</li>
-      <li><kbd>1</kbd>&ndash;<kbd>4</kbd> change who leads</li>
+      <li><kbd>1</kbd>&ndash;<kbd>4</kbd> change who leads. Meet friends around the realm and they can join you</li>
       <li><kbd>T</kbd> walk together or alone</li>
       <li><kbd>B</kbd> open the Realm Book: your stars, places and stickers</li>
       <li><kbd>M</kbd> music on or off</li>
@@ -148,6 +155,7 @@
 
   <p class="legend"><a href="../forgotten-beginning/index.html" style="color:var(--gold)">Explore Forgotten Beginning — a separate world</a></p>
   <script src="progress.js"></script>
+  <script src="party.js"></script>
   <script src="scenes.js"></script>
   <script src="game.js"></script>
 </body>
