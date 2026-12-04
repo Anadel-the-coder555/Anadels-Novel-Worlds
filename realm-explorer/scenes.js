@@ -1074,7 +1074,7 @@ const HUBS = {
       ask: asker(['Could I have {list}?', 'Ooh, {list}, please!', 'I’m starving! {list}?']), helps: item => `Here’s ${item.label.toLowerCase()}, dear!`,
       doneText: (n, s) => s >= 2 ? 'Nobody can eat another bite. Lila-Bella falls asleep in the sun.' : 'A lovely picnic, even if some had to wait for their scones.' }),
     // not a game on this stage: it leaves the kitchen and lays the picnic on the grass by the lake (game.js, opts.picnic)
-    { id: 'lakepicnic', out: 'picnic', name: 'Have a picnic by the lake', icon: '🧺', blurb: 'Take the basket out to Aspen Meadow and lay the picnic on the grass.' },
+    { id: 'lakepicnic', out: 'picnic', name: 'Have a picnic by the lake', icon: '🧺', blurb: 'Take the basket out to Emerald Forest and lay the picnic on the grass.' },
   ] },
   treehouse: { title: 'Fun at the Treehouse', host: null, games: [
     { id: 'berries', kind: 'gather', mode: 'ground', name: 'Berry race', icon: '🫐', blurb: 'Who can pick the most before they vanish? Mind the bees.', time: 40, life: 2.6, every: .45, max: 7, items: [
@@ -1131,7 +1131,7 @@ const HUBS = {
       praise: ['Bravo!', 'Magnificent!', 'What delivery!'], oops: ['(psst! your line!)', '(ahem)'],
       hello: 'Curtain up! Strike your poses on the beat, and your lines will come out just right.', doneIcon: '🎭', doneTitle: 'Curtain call' },
   ] },
-  festival: { title: 'The Lavender Festival', host: 'annalise', games: [
+  festival: { title: 'The Lilac Festival', host: 'annalise', games: [
     { id: 'catch', kind: 'gather', mode: 'fall', name: 'Catch the festival treats', icon: '🧺', blurb: 'Treats tumble from the bunting. Stand under the shadows!', host: 'annalise', time: 40, every: .38, max: 8,
       items: [{ icon: '🪻', label: 'Lavender', weight: 4 }, { icon: '🍬', label: 'A sweet', weight: 2 }, { icon: '🎀', label: 'A ribbon', points: 2, weight: 2 }, { icon: '🍭', label: 'A lollipop', points: 3, weight: 1 },
         { icon: '🐝', label: 'Bee', bad: true, weight: 2, say: 'A bee! Dodge!' }], scoreIcon: '🧺',
@@ -1163,12 +1163,12 @@ const HUBS = {
     { id: 'silk', kind: 'trace', name: 'Cut the silk for a ball gown', icon: '✂️', blurb: 'Follow Lorelei’s chalk lines with the scissors. The neater you cut, the finer the gown.', host: 'lorelei',
       time: 30, tol: 22, hello: 'The silk is all laid out! Cut along my chalk, and try not to wobble.' },
   ] },
-  haberdashery: { title: 'Eason’s Haberdashery', host: 'eason', hostAt: [905, 500], greet: 'Good day, Ember! Ribbons, buttons, hats… welcome to my little shop.', offer: 'I’ve just spilled the whole button tin, and customers are coming. Will you help me find their buttons?', games: [
+  haberdashery: { title: 'Eason’s Haberdashery', host: 'eason', hostAt: [905, 500], floor: [468, FY1], greet: 'Good day, Ember! Ribbons, buttons, hats… welcome to my little shop.', offer: 'I’ve just spilled the whole button tin, and customers are coming. Will you help me find their buttons?', games: [
     { id: 'buttons', kind: 'buttons', name: 'The spilled button tin', icon: '🔘', blurb: 'Customers show the button they’ve lost. Find its exact twin before your friends do.', host: 'eason', rounds: 7,
       hello: 'Oh dear, the button tin! And here come the customers…', doneIcon: '🔘', doneTitle: s => `${s} points for sharp eyes`,
       doneText: s => s >= 14 ? 'Eason says he has never seen sharper eyes.' : 'Every coat is buttoned up at last.' },
   ] },
-  shoes: { title: 'Leighton’s Shoe Shop', host: 'leighton', hostAt: [872, 462], greet: 'Hello, Ember! Welcome. Slippers, dancing shoes or boots today?', offer: 'Someone has muddled every box in my stockroom. Will you help me find the pairs?', games: [
+  shoes: { title: 'Leighton’s Shoe Shop', host: 'leighton', hostAt: [872, 462], floor: [436, FY1], greet: 'Hello, Ember! Welcome. Slippers, dancing shoes or boots today?', offer: 'Someone has muddled every box in my stockroom. Will you help me find the pairs?', games: [
     { id: 'stockroom', kind: 'pairs', name: 'The muddled stockroom', icon: '👠', blurb: 'One shoe to a box. Find the pairs before your friends, and keep an eye on the mice!', host: 'leighton', time: 80,
       hello: 'Someone’s muddled every box! Find the pairs, two peeks at a time.', doneIcon: '👠', doneTitle: s => `${s} pairs found`,
       doneText: s => s >= 8 ? 'The stockroom has never been so tidy.' : 'Leighton says the rest can wait till Monday.' },
@@ -1809,7 +1809,7 @@ function ensureUI() {
 function showPanel(html, focusSel, chat = false) {
   ui.panel.innerHTML = html; ui.panel.hidden = false;
   ui.panel.classList.toggle('scene-chat', chat);   // a conversation sits low, so the shopkeeper stays in view
-  ui.panel.querySelector(focusSel || 'button')?.focus({ preventScroll: true });
+  if (focusSel !== false) ui.panel.querySelector(focusSel || 'button')?.focus({ preventScroll: true });   // false: the arrow keys keep walking
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function showMenu() {
@@ -1820,47 +1820,79 @@ function showMenu() {
   ui.panel.querySelectorAll('.scene-game').forEach(b => b.addEventListener('click', () => choose(hub.games[+b.dataset.i])));
   ui.panel.querySelector('.scene-back').addEventListener('click', close);
 }
-// walking into a shop: say hello first, then the owner greets you and offers their game
-// where everyone stands for the hello: the party comes in from the left and gathers at the front,
-// Ember in front, the owner at their counter on the right (a shop's `hostAt` fits its own picture).
-// A shop is a close room, so people are drawn a little smaller.
-const GREET = { zoom: .82, host: [770, 428], party: [[470, 486], [350, 500], [230, 450], [115, 440]] };
-function showGreet() {
-  S.phase = 'greet'; S.greetT = 0;
-  S.zoom = GREET.zoom; S.bx0 = -200;
+// walking into a shop: the party comes in from the left and is free to look around. Walk up to the owner
+// and say hello: they greet you and suggest their game. Say no and you can keep browsing; walk back out
+// to the left (or press Leave) to go. The owner stands at their counter (a shop's `hostAt` fits its own
+// picture, and `floor` is the strip of floor people can stand on in front of the counters).
+// People are drawn the same size as in the shop's games, so they match the painted room.
+const SHOP = { host: [770, 428], party: [[300, 486], [190, 504], [110, 452], [40, 476]], near: 140 };
+function enterShop(walkIn = true) {
+  S.phase = 'roam'; S.greetT = 0; S.near = false; S.entered = !walkIn; S.bx0 = -200;
+  if (hub.floor) [S.by0, S.by1] = hub.floor;
+  standsAt(S.host, ...(hub.hostAt || SHOP.host)); S.host.facing = -1;
   [S.player, ...S.mates].forEach((a, i) => {
-    const [x, y] = GREET.party[i] || [520, 430];
-    standsAt(a, -70 - i * 90, y); a.facing = 1; goTo(a, x, y);   // they walk in, one behind the other
+    const [x, y0] = SHOP.party[i] || [200, 470], y = clamp(y0, S.by0, S.by1);
+    if (walkIn) { standsAt(a, -70 - i * 90, y); goTo(a, x, y); } else standsAt(a, x, y);   // they walk in, one behind the other
+    a.facing = 1; a.think = rand(2.5, 5);
   });
-  standsAt(S.host, ...(hub.hostAt || GREET.host)); S.host.facing = -1;
-  showPanel(`<p>${esc(S.host.name)} is behind the counter.</p>
-    <div class="scene-actions"><button type="button" class="scene-again scene-hello">👋 Say hello</button><button type="button" class="scene-back">Leave the shop</button></div>`, null, true);
+  ui.panel.hidden = true; ui.panel.classList.remove('scene-chat');
+  ui.stage.focus({ preventScroll: true });
+}
+// friends browse the shop on their own while you look around
+function browse(m) { goTo(m, rand(60, S.host.x - 150), rand(S.by0, S.by1)); m.speed = 120; }
+const nearHost = () => S.entered && Math.abs(S.player.x - S.host.x) < SHOP.near && Math.abs(S.player.y - S.host.y) < 80;
+function roamUpdate(dt) {
+  const p = S.player, h = S.host;
+  if (!S.entered && p.tx == null) S.entered = true;
+  if (S.entered && p.x < -30) { close(); return; }   // out of the door they came in by
+  for (const m of S.mates) if ((m.think -= dt) <= 0) { m.think = rand(4, 8); if (m.tx == null) browse(m); }
+  if (!h.bubble || S.phase === 'roam') h.facing = p.x < h.x ? -1 : 1;
+  if (S.phase !== 'roam') return;
+  const near = nearHost();
+  if (near !== S.near) { S.near = near; if (near) showPrompt(); else ui.panel.hidden = true; }
+}
+function showPrompt() {
+  const first = !S.greeted;
+  showPanel(`<p>${esc(S.host.name)} ${first ? 'looks up from the counter.' : 'smiles at you again.'}</p>
+    <div class="scene-actions"><button type="button" class="scene-again scene-hello">${first ? '👋 Say hello' : '💬 Talk'}</button></div>`, false, true);
   ui.panel.querySelector('.scene-hello').addEventListener('click', sayHello);
-  ui.panel.querySelector('.scene-back').addEventListener('click', close);
 }
 function sayHello() {
-  if (!S || S.phase !== 'greet' || S.greetT) return;
+  if (!S || S.phase !== 'roam' || !nearHost()) return;
   ui.panel.hidden = true; ui.stage.focus({ preventScroll: true });
-  talk(S.player, `Hello, ${S.host.name}!`, 1.8);
-  S.player.hop = .4; S.mates.forEach(m => { m.facing = 1; });
+  const p = S.player;
+  p.tx = p.ty = null; inp.l = inp.r = inp.u = inp.d = 0;
+  p.facing = Math.sign(S.host.x - p.x) || 1;
+  S.phase = 'hello';
+  talk(p, S.greeted ? `Hello again, ${S.host.name}!` : `Hello, ${S.host.name}!`, 1.8);
+  p.hop = .4;
   S.greetT = 1.4;   // a moment before the owner answers
 }
 function showOffer() {
   S.phase = 'offer';
-  talk(S.host, hub.greet, 6); S.host.hop = .4; pling();
+  talk(S.host, S.greeted ? hub.offer : hub.greet, 6); S.host.hop = .4; pling();
+  S.greeted = true;
   const one = hub.games.length === 1;
   showPanel(`<p><b>${esc(S.host.name)}:</b> “${esc(hub.offer)}”</p>
     <div class="scene-actions">${hub.games.map((g, i) => `<button type="button" class="scene-again scene-yes" data-i="${i}">${g.icon} ${one ? 'Yes, let’s play!' : esc(g.name)}</button>`).join('')}<button type="button" class="scene-back">No, thank you</button></div>`, null, true);
   ui.panel.querySelectorAll('.scene-yes').forEach(b => b.addEventListener('click', () => choose(hub.games[+b.dataset.i])));
-  ui.panel.querySelector('.scene-back').addEventListener('click', close);
+  ui.panel.querySelector('.scene-back').addEventListener('click', declineOffer);
+}
+// no game just now: keep looking around the shop
+function declineOffer() {
+  if (!S || S.phase !== 'offer') return;
+  ui.panel.hidden = true; ui.stage.focus({ preventScroll: true });
+  S.phase = 'roam';   // S.near stays true, so the owner waits until you wander off and come back
+  talk(S.host, pick(['Of course! Have a good look around.', 'Take your time, and come and find me if you change your mind.', 'Browse as long as you like!']), 3.5);
 }
 function results({ icon, title, text, stats = [] }) {
   S.phase = 'done'; chime(); cheerAll();
   const g = S.g;
   showPanel(`<div class="scene-result-icon" aria-hidden="true">${icon || '✨'}</div><h2>${esc(title)}</h2><p>${esc(text)}</p>
     ${stats.length ? `<ul class="scene-stats">${stats.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
-    <div class="scene-actions"><button type="button" class="scene-again">Play again</button>${hub.games.length > 1 ? '<button type="button" class="scene-other">Other games</button>' : ''}<button type="button" class="scene-back">Back to exploring</button></div>`);
+    <div class="scene-actions"><button type="button" class="scene-again">Play again</button>${hub.games.length > 1 ? '<button type="button" class="scene-other">Other games</button>' : ''}${hub.greet ? '<button type="button" class="scene-stay">Look around the shop</button>' : ''}<button type="button" class="scene-back">Back to exploring</button></div>`);
   ui.panel.querySelector('.scene-again').addEventListener('click', () => choose(g));
+  ui.panel.querySelector('.scene-stay')?.addEventListener('click', () => { begin(null); enterShop(false); S.greeted = true; });
   ui.panel.querySelector('.scene-other')?.addEventListener('click', () => { begin(null); showMenu(); });
   ui.panel.querySelector('.scene-back').addEventListener('click', close);
   opts.duck?.(false);
@@ -1880,13 +1912,13 @@ function choose(g) {
 }
 function start(key, o = {}) {
   if (!HUBS[key]) return false;
-  opts = o; hubKey = key; hub = HUBS[key];
+  opts = o; hubKey = key; hub = o.title ? { ...HUBS[key], title: o.title } : HUBS[key];
   ensureUI();
   inp.l = inp.r = inp.u = inp.d = 0;
   ui.stage.classList.add('scene-on'); ui.stage.tabIndex = -1; ui.leave.hidden = false;
   begin(null);
   const direct = o.game && hub.games.find(g => g.id === o.game);   // a test link (?game=bake) skips the hello and the menu
-  if (direct) choose(direct); else if (hub.greet && S.host) showGreet(); else if (hub.games.length === 1) choose(hub.games[0]); else showMenu();
+  if (direct) choose(direct); else if (hub.greet && S.host) enterShop(); else if (hub.games.length === 1) choose(hub.games[0]); else showMenu();
   return true;
 }
 function close() {
@@ -1901,12 +1933,20 @@ const KEYMAP = { ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r'
 function press(k) {
   if (!S) return;
   if (k !== 'act') inp[k] = 1;
+  if (S.phase === 'roam') { if (k === 'act') sayHello(); return; }
   if (S.phase !== 'play' && S.phase !== 'intro') return;
   const eng = S.g && ENGINES[S.g.kind];
   if (eng?.press?.(S.g, k)) { inp[k] = 0; return; }
 }
 function release(k) { if (k !== 'act') inp[k] = 0; }
 function tap(x, y) {
+  if (S?.phase === 'roam') {   // tap the owner to walk over to them (and say hello once you're there)
+    const h = S.host, onHost = Math.abs(x - h.x) < 60 && y < h.y + 10 && y > (h.top ?? h.y - 260);
+    if (onHost && nearHost()) sayHello();
+    else if (onHost) goTo(S.player, h.x + (S.player.x < h.x ? -100 : 100), h.y);
+    else goTo(S.player, x, Math.max(y, S.by0));
+    return;
+  }
   if (!S || S.phase !== 'play') return;
   const eng = ENGINES[S.g.kind];
   if (eng.tap?.(S.g, x, y)) return;
@@ -1915,7 +1955,7 @@ function tap(x, y) {
 addEventListener('keydown', e => {
   if (!S) return;
   if (e.key === 'Escape') { e.preventDefault(); close(); return; }
-  if (S.phase === 'menu' || S.phase === 'done' || S.phase === 'greet' || S.phase === 'offer') return;   // the panel's buttons have the keys
+  if (S.phase === 'menu' || S.phase === 'done' || S.phase === 'hello' || S.phase === 'offer') return;   // the panel's buttons have the keys
   const k = KEYMAP[e.key];
   if (!k) return;
   e.preventDefault();
@@ -1930,11 +1970,11 @@ function stepActor(a, dt) {
   if (a.bubble && (a.bubble.t -= dt) <= 0) a.bubble = null;
   if (a.stun > 0) { a.stun -= dt; a.moving = false; return; }
   let dx = 0, dy = 0;
-  if (a.isPlayer && S.phase === 'play' && !S.lock) {
+  if (a.isPlayer && (S.phase === 'play' || S.phase === 'roam') && !S.lock) {
     dx = inp.r - inp.l; dy = inp.d - inp.u;
     if (dx || dy) { a.tx = null; const m = Math.hypot(dx, dy); dx /= m; dy /= m * 1.35; }
   }
-  if (!dx && !dy && a.tx != null && (S.phase === 'play' || S.phase === 'greet' || !a.isPlayer)) {
+  if (!dx && !dy && a.tx != null && (S.phase === 'play' || S.phase === 'roam' || !a.isPlayer)) {
     const ex = a.tx - a.x, ey = a.ty - a.y, d = Math.hypot(ex, ey);
     if (d < 4) { a.tx = a.ty = null; } else { dx = ex / d; dy = ey / d; }
   }
@@ -1954,12 +1994,13 @@ function update(dt) {
   if (!S) return;
   S.t += dt;
   if (S.phase === 'intro' && (S.introT -= dt) <= 0) { S.phase = 'play'; S.goT = .9; }
-  if (S.phase === 'greet' && S.greetT && (S.greetT -= dt) <= 0) showOffer();
+  if (S.phase === 'hello' && (S.greetT -= dt) <= 0) showOffer();
   S.goT = Math.max(0, (S.goT || 0) - dt);
   const eng = S.g && ENGINES[S.g.kind];
   eng?.update(S.g, dt);
   if (!S) return;
   for (const a of S.actors) if (!a.off) stepActor(a, dt);
+  if (!S.g && S.host && (S.phase === 'roam' || S.phase === 'hello' || S.phase === 'offer')) { roamUpdate(dt); if (!S) return; }
   for (const f of S.fx) { f.age += dt; f.x += f.vx * dt; f.y += f.vy * dt; if (f.g) f.vy += f.g * dt; }
   S.fx = S.fx.filter(f => f.age < f.life);
   if (S.bowlWob) S.bowlWob = Math.max(0, S.bowlWob - dt);
@@ -2029,7 +2070,7 @@ function standIn(a, H, part) {
   ctx.restore();
 }
 function drawActor(a) {
-  const k = scaleAt(a.y) * STAND * (S.zoom || 1);
+  const k = scaleAt(a.y) * STAND;
   const hopY = a.hop > 0 ? Math.sin(a.hop / .45 * Math.PI) * 28 * k : 0;
   const slide = a.slideT > 0 ? -Math.sin(a.slideT / .32 * Math.PI) * 30 * a.facing : 0;
   ctx.fillStyle = 'rgba(25,20,12,.28)'; ctx.beginPath(); ctx.ellipse(a.x + slide, a.y, 36 * k, 7 * k, 0, 0, 7); ctx.fill();
@@ -2111,6 +2152,7 @@ function render(c) {
     label(HINTS[g.kind](g), VW / 2, 246, 18, '#fff3d0');
     if (S.introT < 1.6) label(String(Math.ceil(S.introT / .53)), VW / 2, 320, 54, '#ffe08a');
   }
+  if (S.phase === 'roam' && !S.near) label(`Look around the shop · walk up to ${S.host.name} to say hello · out to the left to leave`, VW / 2, VH - 12, 14, '#fff3d0');
   if (S.goT > 0) { ctx.save(); ctx.globalAlpha = S.goT / .9; label('Go!', VW / 2, 300, 64, '#ffe08a'); ctx.restore(); }
   ctx.restore();
 }
@@ -2132,5 +2174,5 @@ const HINTS = {
 window.EmberScenes = { start, close, update, render, active: () => !!S, has: key => !!HUBS[key], HUBS,
   // which door a game id (or a door's own key) belongs to, for test links
   hubOf: id => Object.keys(HUBS).find(k => k === id || HUBS[k].games.some(g => g.id === id)),
-  _test: { state: () => S, choose, sayHello, press, release, tap, inp } };
+  _test: { state: () => S, choose, sayHello, declineOffer, press, release, tap, inp } };
 })();

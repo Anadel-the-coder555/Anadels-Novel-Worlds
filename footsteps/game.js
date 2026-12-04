@@ -18,11 +18,11 @@ const C = {
            caught: 'I was merely… admiring the view.' },
 };
 const ROUNDS = [
-  { place: 'Castle Valley', img: 'castle-valley.jpg', camX: 820, yoff: -24, ground: 506, it: 'blue', walkers: ['ember', 'lila', 'ivory'],
+  { place: 'DeVine Palace', img: 'castle-valley.jpg', camX: 820, yoff: -24, ground: 506, it: 'blue', walkers: ['ember', 'lila', 'ivory'],
     beat: () => .5, look: () => 1.7, tricks: false, squeak: false },
-  { place: 'Lavender Fields', img: 'lavender-fields.jpg', camX: 830, yoff: -56, ground: 494, it: 'ivory', walkers: ['ember', 'lila', 'blue'],
+  { place: 'Lilac Fields', img: 'lavender-fields.jpg', camX: 830, yoff: -56, ground: 494, it: 'ivory', walkers: ['ember', 'lila', 'blue'],
     beat: () => .22 + Math.random() * .5, look: () => 1.3 + Math.random() * 1.2, tricks: false, squeak: true },
-  { place: 'Aspen Meadow', img: 'aspen-meadow.jpg', camX: 660, yoff: -36, ground: 502, it: 'ember', walkers: ['lila', 'blue', 'ivory'],
+  { place: 'Emerald Forest', img: 'aspen-meadow.jpg', camX: 660, yoff: -36, ground: 502, it: 'ember', walkers: ['lila', 'blue', 'ivory'],
     beat: () => .18 + Math.random() * .55, look: () => 1.2 + Math.random() * 1.6, tricks: true, squeak: true },
 ];
 const CHANT = ['Grand-', 'mo-', 'ther’s', 'foot-', 'STEPS!'];

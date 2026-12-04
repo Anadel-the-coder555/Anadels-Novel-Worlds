@@ -10,7 +10,7 @@ const drawing = new Proxy({ drawImage: (...args) => draws.push(args),
 function element(id) {
   const node = { id, dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} },
     querySelector: () => element(''), close() {}, showModal() {},
-    setAttribute(k, v) { this[k] = v; }, addEventListener(k, f) { this[k] = f; },
+    setAttribute(k, v) { this[k] = v; }, getAttribute(k) { return this[k] ?? null; }, addEventListener(k, f) { this[k] = f; },
     appendChild() {}, focus() {}, getBoundingClientRect: () => ({ width: 960 }), getContext: () => drawing };
   nodes.push(node); return node;
 }
@@ -18,10 +18,13 @@ const get = id => nodes.find(n => n.id === id) || element(id);
 const opened = [];
 let gamesOpen = false;
 const scenes = { has: () => true, start(key, options) { opened.push({ key, options }); gamesOpen = true; return true; }, active: () => gamesOpen, update() {}, render() {} };
-const sandbox = { Math, Number, String, Promise, Error, URLSearchParams, location: { search: '' }, setTimeout() {}, setInterval() {}, clearInterval() {},
+// the walk-through tests below run in July (summer pictures) whatever today's date; the seasons test moves the calendar
+class July extends Date { constructor(...a) { super(...(a.length ? a : [2026, 6, 15])); } }
+const sandbox = { Date: July, Math, Number, String, Promise, Error, URLSearchParams, location: { search: '' }, setTimeout() {}, setInterval() {}, clearInterval() {},
   Audio: class { play() { return Promise.resolve(); } pause() {} },
   matchMedia: () => ({ matches: false }), ResizeObserver: class { observe() {} },
   document: { getElementById: get, createElement: () => element(''), body: element('body'),
+    querySelector: q => { if (q !== '.title-art' && q !== '.title-blur') return null; const n = get(q); n.src = n.src || 'title.jpg'; return n; },
     querySelectorAll: q => q === '#places .place' ? nodes.filter(n => n.dataset.place !== undefined) : [],
     fonts: { load: async () => {} } }, window: { devicePixelRatio: 1, EmberScenes: scenes },
   localStorage: { getItem: () => savedGown, setItem: (_, value) => savedGown = value },
@@ -30,16 +33,16 @@ const sandbox = { Math, Number, String, Promise, Error, URLSearchParams, locatio
 };
 let source = fs.readFileSync(path.join(__dirname, 'game.js'), 'utf8');
 source = source.replace(/\}\)\(\);\s*$/, `globalThis.testGame = { enterPlace, walkOff, useDoor, update, render, drawWalker, pickGown,
-  openMap, PLACES, LANDS, VILLA, state: () => ({ place, leaderX, worldW, door, gown, dressing, picnic }), startPicnic, toggleFood, closePicnic }; })();`);
+  openMap, PLACES, LANDS, VILLA, checkSeason, SEASONS, SEASONAL, state: () => ({ season, place, leaderX, worldW, door, gown, dressing, picnic }), startPicnic, toggleFood, closePicnic }; })();`);
 vm.runInNewContext(source, sandbox);
 setImmediate(() => {
   const g = sandbox.testGame;
   function settle() { for (let i = 0; i < 30; i++) g.update(.04); }
   g.enterPlace(1, .82); g.update(0);
   assert.equal(g.state().door[1], 7, 'village door wins over nearby scenery captions');
-  assert.equal(get('doorLabel').textContent, 'Visit Lavender Village');
+  assert.equal(get('doorLabel').textContent, 'Visit Lilac Fields Village');
   g.useDoor(); settle(); assert.equal(g.state().place, 7);
-  assert.equal(get('placeName').textContent, 'Lavender Village');
+  assert.equal(get('placeName').textContent, 'Lilac Fields Village');
   assert.equal(get('placeNum').textContent, 'in the village');
   assert.equal(g.state().gown, 3, 'selected gown survives travel');
   assert.equal(g.state().door[1], 1, 'return door is reachable on arrival');
@@ -177,20 +180,20 @@ setImmediate(() => {
 
   const byz = g.LANDS.find(l => l.key === 'byzantine');
   assert.deepEqual([...byz.to], [g.VILLA, .85], 'Byzantine can be visited from the atlas');
-  g.enterPlace(g.VILLA, .85); assert.equal(get('placeName').textContent, 'Byzantine · Lakeside Villa');
+  g.enterPlace(g.VILLA, .85); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Lakeside');
   assert.equal(get('placeNum').textContent, 'in Byzantine');
   g.render(); assert(draws.some(d => d[0].source === 'backdrops/byzantine-villa.jpg'));
   doorAt(g.VILLA, .775, 0);
   nodes.find(n => Number(n.dataset.place) === g.VILLA).click(); settle(); assert.equal(g.state().place, g.VILLA);
-  doorAt(g.VILLA, .945, 30); assert.equal(get('placeName').textContent, 'Byzantine · Villa Terrace');
+  doorAt(g.VILLA, .945, 30); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Terrace');
   doorAt(30, .955, g.VILLA);
   console.log('Passed the photographed lakeside villa and terrace, the atlas link, place button and the boat home.');
   // the photographed villa interior, entered from the terrace
-  doorAt(30, .9, 23); assert.equal(get('placeName').textContent, 'Byzantine · Villa Foyer'); assert.equal(get('placeNum').textContent, 'inside the villa');
+  doorAt(30, .9, 23); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Foyer'); assert.equal(get('placeNum').textContent, 'inside the villa · ☀️ Summer');
   g.render(); assert(draws.some(d => d[0].source === 'backdrops/byzantine-foyer.jpg'));
   doorAt(23, .58, 24); doorAt(24, .49, 26); doorAt(26, .05, 24); doorAt(24, .87, 28); doorAt(28, .04, 24);
   g.enterPlace(24, .5); g.walkOff('right'); settle(); assert.equal(g.state().place, 25);
-  g.walkOff('right'); settle(); assert.equal(get('placeName').textContent, 'Byzantine · Ballroom');
+  g.walkOff('right'); settle(); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Ballroom');
   doorAt(27, .5, 29); doorAt(29, .5, 27);
   g.walkOff('left'); settle(); assert.equal(g.state().place, 25);
   g.walkOff('left'); settle(); assert.equal(g.state().place, 24);
@@ -200,13 +203,24 @@ setImmediate(() => {
     .forEach((img, k) => { g.enterPlace(23 + k, .5); g.render(); assert(draws.some(d => d[0].source === img), img); });
   console.log('Passed the villa interior: foyer, both hallways, library, dining room, ballroom and balcony, and back out.');
   // the gardens behind the villa: the rose garden by the lake, then the animal garden to its right
-  doorAt(30, .845, 31); assert.equal(get('placeName').textContent, 'Byzantine · Villa Gardens'); assert.equal(get('placeNum').textContent, 'behind the villa');
+  doorAt(30, .845, 31); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Gardens'); assert.equal(get('placeNum').textContent, 'behind the villa');
   g.render(); assert(draws.some(d => d[0].source === 'backdrops/byzantine-garden.jpg'));
-  g.walkOff('right'); settle(); assert.equal(get('placeName').textContent, 'Byzantine · Animal Garden');
+  g.walkOff('right'); settle(); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Animal Garden');
   g.render(); assert(draws.some(d => d[0].source === 'backdrops/byzantine-animal-garden.jpg'));
   g.walkOff('left'); settle(); assert.equal(g.state().place, 31);
   doorAt(31, .5, 30);
   console.log('Passed the villa gardens and the animal garden behind the terrace, and back.');
+  // Petra Island: the training island's fortress, from the atlas, and in through the great doors
+  const petra = g.LANDS.find(l => l.key === 'petra'), fortress = g.PLACES.findIndex(p => p.name === 'Petra Island · The Fortress');
+  assert.equal(petra.to[0], fortress, 'Petra Island can be visited from the atlas');
+  g.enterPlace(...petra.to); assert.equal(get('placeName').textContent, 'Petra Island · The Fortress'); assert.equal(get('placeNum').textContent, 'on Petra Island · ☀️ Summer');
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/petra-fortress.jpg'));
+  doorAt(fortress, .645, fortress + 1); assert.equal(get('placeName').textContent, 'Petra Island · Entrance Hall'); assert.equal(get('placeNum').textContent, 'inside the fortress');
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/petra-hall.jpg'));
+  doorAt(fortress + 1, .5, fortress);
+  g.walkOff('right'); settle(); assert.equal(g.state().place, fortress, 'the island’s edges are the sea');
+  nodes.find(n => Number(n.dataset.place) === fortress).click(); settle(); assert.equal(g.state().place, fortress);
+  console.log('Passed Petra Island: the fortress grounds and the entrance hall, from the atlas and the place buttons.');
   // picnics are laid out in the scene itself, not in the games window
   [[0, .35], [1, .4], [2, .3], [31, .22]].forEach(([i, x]) => {
     g.enterPlace(i, x); g.update(0);
@@ -224,7 +238,33 @@ setImmediate(() => {
     assert.equal(g.state().picnic, null); assert.equal(get('picnicPanel').hidden, true);
   });
   g.enterPlace(3, .18); g.startPicnic([2, .3]); settle();
-  assert.equal(g.state().place, 2, 'the kitchen picnic heads out to Aspen Meadow'); assert(g.state().picnic);
+  assert.equal(g.state().place, 2, 'the kitchen picnic heads out to Emerald Forest'); assert(g.state().picnic);
   g.closePicnic(); settle();
-  console.log('Passed picnics on the grass in Castle Valley, the Lavender Fields, Aspen Meadow and the villa gardens, and the kitchen picnic.');
+  console.log('Passed picnics on the grass in DeVine Palace, the Lilac Fields, Emerald Forest and the villa gardens, and the kitchen picnic.');
+  // Emerald Forest follows the calendar: the timer swaps the picture when the season turns
+  (async () => {
+    const RealDate = Date, at = month => { sandbox.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [2026, month, 15])); } }; };
+    const expect = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
+    for (const month of [3, 6, 9, 11, 0]) {
+      at(month); await g.checkSeason(); settle();
+      const want = expect[month];
+      assert.equal(g.state().season, want, `month ${month + 1} is ${want}`);
+      for (const [i, picture, sameAsSummer] of [[0, 'castle-valley'], [1, 'lavender-fields', ['spring']], [2, 'aspen-meadow'], [3, 'treehouse-kitchen', ['spring']], [5, 'treehouse-loft', ['spring']], [6, 'treehouse-rose', ['spring']], [23, 'byzantine-foyer', ['spring']], [32, 'byzantine-animal-garden', ['spring']], [g.PLACES.findIndex(p => p.name === 'Petra Island · The Fortress'), 'petra-fortress', ['spring', 'fall']]]) {
+        const S = g.SEASONAL[i][want], img = want === 'summer' || sameAsSummer?.includes(want) ? `backdrops/${picture}.jpg` : `backdrops/${picture}-${want}.jpg`;
+        g.enterPlace(i, .4); settle();
+        assert.equal(g.PLACES[i].img, img); assert.equal(g.PLACES[i].ambient, S.ambient);
+        draws.length = 0; g.render(); assert(draws.some(d => d[0].source === img), `${img} drawn`);
+        assert(get('placeNum').textContent.endsWith(g.SEASONS[want].name), get('placeNum').textContent);
+        const picnicDoor = g.PLACES[i].doors.find(d => d[1] === 'picnic');
+        if (picnicDoor && (want === 'fall' || want === 'winter' || i !== 1 && want !== 'summer')) assert(!/grass/i.test(picnicDoor[4]), `no grass in the ${want} picnic in ${g.PLACES[i].name}`);
+      }
+      assert.equal(get('.title-art').src, { summer: 'title-summer.jpg', fall: 'title-fall.jpg', winter: 'title-winter.jpg' }[want] || 'title.jpg', `the ${want} title picture`);
+      assert.equal(get('.title-blur').src, get('.title-art').src);
+      g.enterPlace(1, .55); g.update(0); g.useDoor(); gamesOpen = false;   // the festival is named for the season
+      assert.equal(opened.at(-1).key, 'festival');
+      assert.equal(opened.at(-1).options.title, { fall: 'The Harvest Festival', winter: 'The Winter Festival' }[want]);
+    }
+    sandbox.Date = RealDate;
+    console.log('Passed the seasons in DeVine Palace, the Lilac Fields, Emerald Forest and the treehouse kitchen and bedrooms, the villa foyer and animal garden, and Petra’s fortress: spring, summer, fall and winter follow the calendar.');
+  })().catch(e => { console.error(e); process.exit(1); });
 });

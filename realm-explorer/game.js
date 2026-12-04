@@ -10,19 +10,19 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Each place: `yoff` lifts the painting so its landmarks stay in frame, `ground` is where feet go,
 // `scale` (default 1) sizes the party to the painting: the rooms are painted much closer up than the outdoors.
 const PLACES = [
-  { name: 'Castle Valley', img: 'backdrops/castle-valley.jpg', yoff: -24, ground: 506, ambient: 'birds',
+  { name: 'DeVine Palace', img: 'backdrops/castle-valley.jpg', yoff: -24, ground: 506, ambient: 'birds',
     spots: [[.07, 'An old oak shades the road out of the valley.'], [.42, 'Waterfalls tumble beneath the old stone bridges.'], [.86, 'The castle gate stands open today.']],
     doors: [[.07, 19, .9, 'Take the road to Azurea', 'The road under the old oak leads out of the valley, all the way to Azurea, the blue continent.'],
       [.35, 'picnic', null, 'Have a picnic by the waterfalls', 'The grass is soft and green beside the waterfalls. A perfect spot for a picnic.'],
       [.64, 'play', 'garden', 'Tend the royal gardens', 'The royal rose gardens bloom along the castle path. Old Bramble the gardener could use a hand.'],
       [.86, 8, .8, 'Enter the castle', 'The open castle gate leads into the sage-green dove hall.']] },
-  { name: 'Lavender Fields', img: 'backdrops/lavender-fields.jpg', yoff: -56, ground: 492, ambient: 'butterflies',
+  { name: 'Lilac Fields', img: 'backdrops/lavender-fields.jpg', yoff: -56, ground: 492, ambient: 'butterflies',
     spots: [[.09, 'A dry-stone wall and an old fence mark the edge of the fields.'], [.37, 'Far off, a little castle sits on the lake shore.'], [.75, 'The village rooftops rise beyond the lavender. A path leads to the market square.']],
-    doors: [[.82, 7, .06, 'Visit Lavender Village', 'Follow the lavender-lined path into the village market square.'],
+    doors: [[.82, 7, .06, 'Visit Lilac Fields Village', 'Follow the lavender-lined path into the village market square.'],
       [.22, 'play', 'horses', 'Visit Annalise’s horses', 'Annalise’s horses graze in the paddock beside the old fence.'],
       [.4, 'picnic', null, 'Have a picnic in the lavender', 'A sunny patch of grass among the lavender, just right for a blanket.'],
-      [.55, 'play', 'festival', 'Join the Lavender Festival', 'Bunting and music: the Lavender Festival is under way in the fields.']] },
-  { name: 'Aspen Meadow', img: 'backdrops/aspen-meadow.jpg', yoff: -36, ground: 500, ambient: 'leaves',
+      [.55, 'play', 'festival', 'Join the Lilac Festival', 'Bunting and music: the Lilac Festival is under way in the fields.']] },
+  { name: 'Emerald Forest', img: 'backdrops/aspen-meadow.jpg', yoff: -36, ground: 500, ambient: 'leaves',
     spots: [[.1, 'White aspens whisper in the breeze.'], [.52, 'A mountain lake glitters between the pines.']],
     doors: [[.73, 3, .51, 'Climb into the treehouse', 'A treehouse with a spiral stair winds up the great tree.'],
       [.3, 'picnic', null, 'Have a picnic by the lake', 'Soft grass runs down to the mountain lake. Evelynn’s picnic basket is ready.'],
@@ -41,7 +41,7 @@ const PLACES = [
   { name: 'Rose Bedroom', inside: 2, img: 'backdrops/treehouse-rose.jpg', yoff: -50, ground: 534, scale: 2.05, ambient: 'motes', right: 5,
     spots: [[.2, 'A canopy bed in rose and cream.'], [.45, 'Sunlight pours through the arched window.'], [.7, 'The balcony doors stand open to the treetops.'], [.96, 'The loft bedroom is through here.']],
     doors: [[.57, 'dress', null, 'Dress up Ember', "Lila-Bella has laid out Ember's gowns by the mirror."]] },
-  { name: 'Lavender Village', inside: 1, area: 'in the village', img: 'backdrops/lavender-village.jpg', yoff: -30, ground: 480, scale: .8, ambient: 'butterflies',
+  { name: 'Lilac Fields Village', inside: 1, area: 'in the village', img: 'backdrops/lavender-village.jpg', yoff: -30, ground: 480, scale: .8, ambient: 'butterflies',
     leftExit: [1, .82], right: 17,
     spots: [[.07, 'The carpenter displays hand-carved toys and wooden treasures.'],
       [.25, 'Warm bread and honey pastries fill the bakery windows.'],
@@ -49,7 +49,7 @@ const PLACES = [
       [.63, 'Ruffled gowns fill the dressmaker’s windows. Ember stops to admire them.'],
       [.78, 'Gold and gemstones sparkle in the jeweller’s window.'],
       [.93, 'The haberdasher has ribbons, buttons, spools of thread and hats for sale.']],
-    doors: [[.03, 1, .82, 'Return to Lavender Fields', 'The path back to the lavender fields starts at the edge of the square.'],
+    doors: [[.03, 1, .82, 'Return to Lilac Fields', 'The path back to the Lilac Fields starts at the edge of the square.'],
       [.1, 'play', 'carpenter', 'Visit the carpenter’s shop', 'Master Tobias the carpenter waves you into his workshop.'],
       [.44, 'play', 'stage', 'Star in a village play', 'A little stage stands beside the fountain. The players are looking for a leading lady.'],
       [.63, 'play', 'dress', 'Make a dress at the dress shop', 'Lorelei’s dress shop is full of silks and ruffles.'],
@@ -61,7 +61,7 @@ const PLACES = [
     doors: [[.1, 9, .9, 'Go left into the ballroom', 'The left archway opens into the royal ballroom.'],
       [.5, 10, .5, 'Go up the grand staircase', 'Climb the grand staircase to the landing and the two upstairs corridors.'],
       [.3, 'play', 'royal-kitchen', 'Help in the royal kitchens', 'A servants’ door beside the benches leads down to the royal kitchens.'],
-      [.8, 0, .86, 'Return to Castle Valley', 'The castle doors lead back out into the valley.']] },
+      [.8, 0, .86, 'Return to DeVine Palace', 'The castle doors lead back out into the valley.']] },
   { name: 'Royal Ballroom', inside: 0, area: 'inside the castle', img: 'backdrops/castle-ballroom.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'motes', right: 8,
     spots: [[.08, 'A grand piano waits beside the fireplace.'], [.3, 'Crystal chandeliers scatter golden light across the marble.'],
       [.5, 'The wide dance floor shines beneath the blue-and-gold banners.'], [.75, 'Tall windows look over the lake and distant mountains.'],
@@ -112,7 +112,7 @@ const PLACES = [
       [.75, 'Soft pink curtains frame the ivory-and-gold bed.']],
     doors: [[.08, 15, .94, 'Go left to the playroom', 'The royal children’s playroom is next door on the left.'],
       [.7, 11, .365, 'Return to the left corridor', 'The bedroom archway opens onto the sage-green corridor.']] },
-  { name: 'Lavender Village · Inn Street', inside: 1, area: 'in the village', img: 'backdrops/lavender-village-inn.jpg', yoff: -30, ground: 480, scale: .8, ambient: 'butterflies', left: 7,
+  { name: 'Lilac Fields Village · Inn Street', inside: 1, area: 'in the village', img: 'backdrops/lavender-village-inn.jpg', yoff: -30, ground: 480, scale: .8, ambient: 'butterflies', left: 7,
     spots: [[.08, 'The shoemaker displays slippers and sturdy walking shoes.'],
       [.26, 'Wooden rocking horses and colourful toys fill the toy shop.'],
       [.42, 'Books spill onto tables outside the village bookshop.'],
@@ -126,7 +126,7 @@ const PLACES = [
   { name: 'Castle Library', inside: 0, area: 'upstairs · right wing', img: 'backdrops/castle-library.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'motes',
     spots: [[.2, 'Tall shelves hold books and scrolls beside the reading tables.'], [.48, 'Cushioned sofas overlook the mountains through the great windows.'], [.92, 'A stone staircase climbs to the upper bookshelves.']],
     doors: [[.79, 12, .12, 'Return to the right corridor', 'The library door leads back to the sage-green dove corridor.']] },
-  // ---- Azurea, the blue continent (reached by the old-oak road out of Castle Valley) ----
+  // ---- Azurea, the blue continent (reached by the old-oak road out of DeVine Palace) ----
   // Shop Street | Village Square, with the Sapphire Castle across the lake from the square. `zoom` draws a painting
   // larger (top cropped by `yoff`) so its walkway meets the party's feet; `walk` keeps them on the castle terrace.
   { name: 'Azurea · Village Square', inside: 'azurea', area: 'in Azurea', img: 'backdrops/azurea-square.jpg', yoff: -30, ground: 498, scale: .85, ambient: 'birds',
@@ -134,7 +134,7 @@ const PLACES = [
     spots: [[.06, 'A market stall under a green awning, piled with fruit and flowers.'], [.24, 'Climbing roses frame the arched doors of the old houses.'],
       [.4, 'A carved bench looks out over the water.'], [.82, 'Stone steps climb to a house hung with white flowers.']],
     doors: [[.52, 21, .5, 'Walk to the Sapphire Castle', 'Across the lake, the Sapphire Castle rises in white and blue above the waterfalls.'],
-      [.94, 0, .1, 'Take the road home', 'The road home leads back to Castle Valley and Ember’s land.']] },
+      [.94, 0, .1, 'Take the road home', 'The road home leads back to DeVine Palace and Ember’s land.']] },
   { name: 'Azurea · Shop Street', inside: 'azurea', area: 'in Azurea', img: 'backdrops/azurea-shops.jpg', zoom: 1.2, yoff: -133, ground: 515, scale: .8, ambient: 'butterflies',
     right: 19,
     spots: [[.06, 'The bookbinder’s window is stacked with leather-bound books.'], [.27, 'Fresh loaves and pastries fill the bakery shelves.'],
@@ -147,69 +147,217 @@ const PLACES = [
     doors: [[.16, 19, .52, 'Back to the village square', 'The terrace steps lead back to Azurea’s village square.']] },
   // ---- Byzantine: Cashamir's villa on a mountain lake. One painting serves two places: the lakeside promenade, and
   // (drawn closer with `zoom`) the villa terrace (place 30), reached by the steps at the right-hand end of the promenade.
-  { name: 'Byzantine · Lakeside Villa', inside: 'byzantine', area: 'in Byzantine', img: 'backdrops/byzantine-villa.jpg', zoom: 1.35, yoff: -38, ground: 505, walk: [.76, .99], scale: .7, ambient: 'birds',
+  { name: 'Cashamir’s Villa · Lakeside', inside: 'byzantine', area: 'in Byzantine', img: 'backdrops/byzantine-villa.jpg', zoom: 1.35, yoff: -38, ground: 505, walk: [.76, .99], scale: .7, ambient: 'birds',
     spots: [[.8, 'Waterfalls tumble down the green mountains into the still blue lake.'], [.9, 'Pink blossom spills over the old stone arcades.'],
       [.97, 'High above the water, the golden villa looks out across the lake.']],
-    doors: [[.775, 0, .1, 'Take the boat home', 'A little boat waits at the landing to carry the party back to Castle Valley.'],
+    doors: [[.775, 0, .1, 'Take the boat home', 'A little boat waits at the landing to carry the party back to DeVine Palace.'],
       [.86, 'play', 'boating', 'Go boating on the lake', 'A little sailboat is tied up at the villa landing.'],
       [.945, 30, .95, 'Climb the steps to the villa', 'Stone steps wind up from the lake to the villa’s flowered terrace.']] },
   // ---- inside Cashamir's villa: the photographed rooms, entered from the villa terrace ----
-  { name: 'Byzantine · Villa Foyer', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-foyer.jpg', yoff: -30, ground: 520, walk: [0, .64], scale: 1.15, ambient: 'motes',   // stops at the foot of the staircase
+  { name: 'Cashamir’s Villa · Foyer', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-foyer.jpg', yoff: -30, ground: 520, walk: [0, .64], scale: 1.15, ambient: 'motes',   // stops at the foot of the staircase
     spots: [[.08, 'A landscape painting and a vase of white lilies on a gilded console table.'], [.32, 'An olive tree in a stone urn, beside the arches.'],
       [.45, 'A marble compass rose is set into the floor beneath the crystal chandelier.'], [.58, 'Lamplit arches lead deeper into the villa.'],
       [.62, 'A sweeping marble staircase curves up to the gallery, and tall windows fill the hall with mountain sunlight.']],
     doors: [[.45, 30, .9, 'Out to the terrace', 'The glass doors open onto the terrace and the lake beyond.'],
       [.58, 24, .05, 'Through the arches to the hallway', 'Beyond the lamplit arches, a long sunny hallway runs through the villa.']] },
   // the villa's hallways run left to right: first the hallway of doors, then the hallway of windows
-  { name: 'Byzantine · Hallway of Doors', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-hall-doors.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'motes',
+  { name: 'Cashamir’s Villa · Hallway of Doors', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-hall-doors.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'motes',
     leftExit: [23, .58], right: 25,
     spots: [[.12, 'A carved double door. It’s locked.'], [.3, 'Through the tall window, the lake glitters between the cypresses.'],
       [.69, 'An olive tree in a stone urn stands between the windows.']],
     doors: [[.49, 26, .1, 'Open the library doors', 'The middle doors open onto the villa library, with its white grand piano.'],
       [.87, 28, .08, 'Into the dining room', 'The right-hand doors open onto the long dining room, set for a feast.']] },
-  { name: 'Byzantine · Hallway of Windows', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-hall-windows.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'motes',
+  { name: 'Cashamir’s Villa · Hallway of Windows', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-hall-windows.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'motes',
     left: 24, right: 27,
     spots: [[.14, 'Sunlight pours through the arched windows onto a cushioned bench.'], [.5, 'A painting of the mountains hangs above white lilies on a gilded table.'],
       [.68, 'The windows look out over the lake and the snowy peaks.'], [.9, 'At the end of the hallway, music drifts from the ballroom.']] },
-  { name: 'Byzantine · Villa Library', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-library.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'motes',
+  { name: 'Cashamir’s Villa · Library', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-library.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'motes',
     spots: [[.12, 'A rolling ladder leans against shelves of leather-bound books.'], [.27, 'An armchair and a little table wait beside a vase of lilies.'],
       [.4, 'A window seat looks out to the snowy mountains.'], [.68, 'A white grand piano stands open, its music ready on the stand.'], [.9, 'More shelves climb to the ceiling, packed with books.']],
     doors: [[.05, 24, .49, 'Back to the hallway', 'The library doors lead back to the hallway of doors.'],
       [.68, 'play', 'villa-piano', 'Watch Cashamir play piano', 'Cashamir, the icy-blue prince, sits down at the white grand piano.']] },
   // the ballroom's twin staircases frame the floor, so the party walks between them; the centre doors open onto the balcony
-  { name: 'Byzantine · Ballroom', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-ballroom.jpg', yoff: -30, ground: 520, walk: [.2, .8], scale: 1.15, ambient: 'motes',
+  { name: 'Cashamir’s Villa · Ballroom', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-ballroom.jpg', yoff: -30, ground: 520, walk: [.2, .8], scale: 1.15, ambient: 'motes',
     left: 25,
     spots: [[.24, 'A sweeping staircase curves up to the gallery.'], [.33, 'A gilded mirror and a little table stand between the arches.'],
       [.5, 'A crystal chandelier hangs above an inlaid marble rose.'], [.76, 'The twin staircase climbs the other side of the ballroom.']],
     doors: [[.5, 29, .5, 'Out to the balcony', 'The tall glass doors open onto a balcony high above the lake.'],
       [.36, 'play', 'villa-dance', 'Dance in the ballroom', 'Musicians strike up beneath the crystal chandelier.']] },
-  { name: 'Byzantine · Dining Room', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-dining.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'motes',
+  { name: 'Cashamir’s Villa · Dining Room', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-dining.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'motes',
     spots: [[.12, 'A carved sideboard holds a bowl of lemons and white lilies.'], [.35, 'Tall windows look out on the lake and the mountains.'],
       [.5, 'The long table is set with candelabra and a great bowl of lilies.'], [.86, 'An olive tree stands beside the crackling fireplace.'], [.95, 'Candles flicker beneath a gilded mirror over the mantel.']],
     doors: [[.04, 24, .87, 'Back to the hallway', 'The dining room doors lead back to the hallway of doors.']] },
-  { name: 'Byzantine · Balcony', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-balcony.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'butterflies',
+  { name: 'Cashamir’s Villa · Balcony', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-balcony.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'butterflies',
     spots: [[.15, 'White blossom hangs from the branches over the balustrade.'], [.5, 'Snowy mountains rise above the shining lake.'], [.83, 'Stone urns spill over with white flowers.']],
     doors: [[.5, 27, .5, 'Back into the ballroom', 'The glass doors lead back into the ballroom.']] },
-  { name: 'Byzantine · Villa Terrace', inside: 'byzantine', area: 'in Byzantine', img: 'backdrops/byzantine-villa.jpg', zoom: 2.2, yoff: -156, ground: 515, walk: [.82, .995], scale: .9, ambient: 'butterflies',
+  { name: 'Cashamir’s Villa · Terrace', inside: 'byzantine', area: 'in Byzantine', img: 'backdrops/byzantine-villa.jpg', zoom: 2.2, yoff: -156, ground: 515, walk: [.82, .995], scale: .9, ambient: 'butterflies',
     spots: [[.83, 'Stone urns brim with flowers along the balustrade.'], [.93, 'Cool arcades shade the villa’s lower rooms.'], [.99, 'From the terrace, the whole lake glitters below.']],
     doors: [[.955, 22, .945, 'Go down to the lake', 'The steps lead back down to the lakeside promenade.'],
       [.9, 23, .46, 'Step inside the villa', 'Through the arcade, tall glass doors open into the villa’s golden foyer.'],
       [.845, 31, .5, 'Walk round to the villa gardens', 'Behind the villa, a stone path winds between rose beds down to the garden lake.']] },
   // ---- behind the villa: the rose gardens by the garden lake, then (walking right) the animal garden ----
-  { name: 'Byzantine · Villa Gardens', inside: 'byzantine', area: 'behind the villa', img: 'backdrops/byzantine-garden.jpg', yoff: -30, ground: 515, scale: .9, ambient: 'butterflies',
+  { name: 'Cashamir’s Villa · Gardens', inside: 'byzantine', area: 'behind the villa', img: 'backdrops/byzantine-garden.jpg', yoff: -30, ground: 515, scale: .9, ambient: 'butterflies',
     right: 32,
     spots: [[.06, 'Carved stone urns overflow with white and pink roses.'], [.25, 'Clipped box hedges line the rose beds.'],
       [.62, 'An old stone bridge arches over the far end of the garden lake.'], [.86, 'Tall cypresses stand guard over the roses.']],
     doors: [[.22, 'picnic', null, 'Have a picnic among the roses', 'A lawn between the rose beds, with the garden lake beyond.'],
       [.5, 30, .845, 'Back to the villa terrace', 'The stone path leads back up to the villa’s flowered terrace.']] },
-  { name: 'Byzantine · Animal Garden', inside: 'byzantine', area: 'behind the villa', img: 'backdrops/byzantine-animal-garden.jpg', yoff: -30, ground: 515, scale: .9, ambient: 'butterflies',
+  { name: 'Cashamir’s Villa · Animal Garden', inside: 'byzantine', area: 'behind the villa', img: 'backdrops/byzantine-animal-garden.jpg', yoff: -30, ground: 515, scale: .9, ambient: 'butterflies',
     left: 31,
     spots: [[.11, 'Bright parrots and a white dove chatter in the domed aviary.'], [.32, 'A white horse and a chestnut mare look out over the stable fence.'],
       [.5, 'Rose arches lead away down a long garden walk.'], [.64, 'A little waterfall splashes into a duck pond.'], [.86, 'Deer, a white goat and little fawns graze in the glass enclosure.']],
     doors: [[.78, 'play', 'villa-animals', 'Visit the villa animals', 'Pella the villa keeper is waiting with breakfast for the animals.']] },
+  // ---- Petra Island, the training island off Celadonia's coast: the white fortress, and its entrance hall ----
+  { name: 'Petra Island · The Fortress', inside: 'petra', area: 'on Petra Island', img: 'backdrops/petra-fortress.jpg', yoff: -40, ground: 505, scale: .8, ambient: 'birds',
+    spots: [[.06, 'A rope climbing frame, balance beams and rings: Petra is a training island.'], [.2, 'A waterfall pours down the cliffs behind the training ground.'],
+      [.27, 'Straw practice dummies and a target wait for the next lesson.'], [.47, 'Green and gold banners hang from the white towers.'],
+      [.8, 'Shields and spears stand in racks outside the stables.'], [.93, 'A white horse and a chestnut look out over their stable doors.']],
+    doors: [[.645, 'petra-hall', .5, 'Enter the fortress', 'Lanterns glow either side of the great golden doors.']] },
+  { name: 'Petra Island · Entrance Hall', inside: 'petra', area: 'inside the fortress', img: 'backdrops/petra-hall.jpg', yoff: -30, ground: 520, scale: 1.1, ambient: 'motes',
+    spots: [[.12, 'Spears and painted shields stand ready beside the archway.'], [.35, 'Green and gold banners hang between the lanterns.'],
+      [.62, 'A golden star is set into the marble floor.'], [.88, 'Helmets and armour line the room beyond the arch.']],
+    doors: [[.5, 'petra-fortress', .645, 'Back outside', 'The great golden doors lead back out to the fortress grounds.']] },
 ];
-const VILLA = PLACES.findIndex(p => p.name === 'Byzantine · Lakeside Villa');   // 22; the interior follows it, the terrace is 30
-const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;   // the first three countryside places loop; village is a branch
+const VILLA = PLACES.findIndex(p => p.name === 'Cashamir’s Villa · Lakeside');   // 22; the interior follows it, the terrace is 30
+// Petra's doors name each other: turn the names into place numbers
+const PETRA = PLACES.findIndex(p => p.name === 'Petra Island · The Fortress'), PETRA_HALL = PETRA + 1;
+PLACES[PETRA].doors[0][1] = PETRA_HALL; PLACES[PETRA_HALL].doors[0][1] = PETRA;
+const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;
+// ---- seasons: DeVine Palace, the Lilac Fields, Emerald Forest, the treehouse kitchen and bedrooms, the villa foyer and animal garden, and Petra's fortress (winter only) follow the calendar. Spring is March to May, summer June to August,
+// fall September to November and winter December to February. A timer checks the date every minute, so the
+// places change on their own if the season turns while you play. For testing: index.html?season=winter
+// Summer is each place's own picture and words; the other seasons swap in their picture, the things drifting
+// through the air, the captions (`spots`) and some door words (`doors`: door number → [button, description]).
+const SEASONS = { spring: { icon: '🌸', name: 'Spring' }, summer: { icon: '☀️', name: 'Summer' }, fall: { icon: '🍁', name: 'Fall' }, winter: { icon: '❄️', name: 'Winter' } };
+const VALLEY = 0, LAVENDER = 1, ASPEN = 2, KITCHEN = 3, LOFT = 5, ROSE = 6;
+const FOYER = PLACES.findIndex(p => p.name === 'Cashamir’s Villa · Foyer'), ANIMALS = PLACES.findIndex(p => p.name === 'Cashamir’s Villa · Animal Garden');
+const SEASONAL = {
+  [VALLEY]: {
+    spring: { img: 'backdrops/castle-valley-spring.jpg', ambient: 'petals',
+      spots: [[.07, 'The old oak by the road is covered in pink blossom.'], [.42, 'Snowmelt sends the waterfalls roaring beneath the old stone bridges.'], [.86, 'The castle gate stands open today.']],
+      doors: { 1: ['Have a picnic by the waterfalls', 'Wildflowers and blossom beside the waterfalls. A perfect spot for a picnic.'],
+        2: ['Tend the royal gardens', 'The royal gardens are waking up for spring. Old Bramble the gardener could use a hand.'] } },
+    fall: { img: 'backdrops/castle-valley-fall.jpg', ambient: 'fall',
+      spots: [[.07, 'The old oak blazes red and gold over the road out of the valley.'], [.42, 'Waterfalls tumble beneath the old stone bridges.'], [.86, 'The castle gate stands open today.']],
+      doors: { 1: ['Have a picnic by the waterfalls', 'A carpet of fallen leaves beside the waterfalls. A perfect spot for a picnic.'],
+        2: ['Tend the royal gardens', 'Leaves to rake and bulbs to plant in the royal gardens. Old Bramble the gardener could use a hand.'] } },
+    winter: { img: 'backdrops/castle-valley-winter.jpg', ambient: 'snow',
+      spots: [[.07, 'Snow weighs down the bare branches of the old oak.'], [.42, 'Icicles hang around the waterfalls beneath the old stone bridges.'], [.86, 'The castle gate stands open, even in the snow.']],
+      doors: { 1: ['Have a snowy picnic by the waterfalls', 'Fresh snow beside the frosty waterfalls. Wrap up warm for a picnic!'],
+        2: ['Tend the royal gardens', 'The royal gardens are tucked up under the snow, but Old Bramble always has a job for you.'] } },
+  },
+  [LAVENDER]: {   // spring is the same as summer: the lavender in bloom
+    fall: { img: 'backdrops/lavender-fields-fall.jpg', ambient: 'fall',
+      spots: [[.09, 'Autumn leaves drift over the dry-stone wall and the old fence.'], [.37, 'Far off, a little castle sits on the lake shore among the autumn trees.'], [.75, 'Golden wheat rolls down towards the village rooftops. A path leads to the market square.']],
+      doors: { 0: ['Visit Lilac Fields Village', 'Follow the path through the golden fields into the village market square.'],
+        2: ['Have a picnic in the fields', 'A sunny spot among the golden fields, just right for a blanket.'],
+        3: ['Join the Harvest Festival', 'Bunting and music: the Harvest Festival is under way in the fields.'] }, titles: { festival: 'The Harvest Festival' } },
+    winter: { img: 'backdrops/lavender-fields-winter.jpg', ambient: 'snow',
+      spots: [[.09, 'Snow piles up on the dry-stone wall and the old fence.'], [.37, 'Far off, the lake glitters cold and blue beneath the mountains.'], [.75, 'Snowy rooftops rise beyond the fields. A path leads to the market square.']],
+      doors: { 0: ['Visit Lilac Fields Village', 'Follow the snowy path into the village market square.'],
+        1: ['Visit Annalise’s horses', 'Annalise’s horses are snug in their winter blankets beside the old fence.'],
+        2: ['Have a snowy picnic in the fields', 'A bright patch of snow by the old fence. Wrap up warm for a picnic!'],
+        3: ['Join the Winter Festival', 'Bunting, lanterns and music: the Winter Festival is under way in the fields.'] }, titles: { festival: 'The Winter Festival' } },
+  },
+  [ASPEN]: {
+    spring: { img: 'backdrops/aspen-meadow-spring.jpg', ambient: 'petals',
+      spots: [[.1, 'Pink blossom and wildflowers spill across the meadow.'], [.52, 'Snow still caps the mountains above the bright blue lake.']],
+      doors: { 1: ['Have a picnic by the lake', 'Wildflowers run down to the mountain lake. Evelynn’s picnic basket is ready.'] } },
+    fall: { img: 'backdrops/aspen-meadow-fall.jpg', ambient: 'fall',
+      spots: [[.1, 'The aspens have turned to gold and scarlet.'], [.52, 'Fallen leaves drift down towards the still mountain lake.']],
+      doors: { 1: ['Have a picnic by the lake', 'Crunchy red and gold leaves carpet the slope to the lake. Evelynn’s picnic basket is ready.'] } },
+    winter: { img: 'backdrops/aspen-meadow-winter.jpg', ambient: 'snow',
+      spots: [[.1, 'Snow lies thick beneath the white aspens.'], [.52, 'Mist hangs over the cold mountain lake.']],
+      doors: { 1: ['Have a snowy picnic by the lake', 'Fresh snow runs down to the mountain lake. Wrap up warm! Evelynn’s picnic basket is ready.'] } },
+  },
+  [KITCHEN]: {   // the treehouse kitchen: spring is the same as summer
+    fall: { img: 'backdrops/treehouse-kitchen-fall.jpg', ambient: 'motes',
+      spots: [[.2, 'Pumpkins and candles glow on the long kitchen table.'], [.88, 'Plaid cushions and a knitted throw heaped on the sofa by the window.']],
+      doors: { 0: ['Go back outside', 'The front door opens onto the spiral stair, with red and gold leaves all around.'] } },
+    winter: { img: 'backdrops/treehouse-kitchen-winter.jpg', ambient: 'motes',
+      spots: [[.2, 'Lanterns and winter greenery dress the long kitchen table.'], [.88, 'Snowflake cushions and soft blankets heaped on the sofa by the window.']],
+      doors: { 0: ['Go back outside', 'The front door opens onto the snowy balcony and the spiral stair.'] } },
+  },
+  [LOFT]: {   // spring is the same as summer
+    fall: { img: 'backdrops/treehouse-loft-fall.jpg', ambient: 'motes',
+      spots: [[.08, 'A little balcony hangs over the red and gold treetops. The rose bedroom is just beyond.'], [.42, 'A bed draped in white curtains, with pumpkins by the bedside.'], [.66, 'Shelves of books grow right out of the trunk.']] },
+    winter: { img: 'backdrops/treehouse-loft-winter.jpg', ambient: 'motes',
+      spots: [[.08, 'A little balcony hangs over the snowy treetops. The rose bedroom is just beyond.'], [.42, 'A bed draped in white curtains, with a soft fur throw.'], [.66, 'Shelves of books grow right out of the trunk.']] },
+  },
+  [ROSE]: {   // spring is the same as summer
+    fall: { img: 'backdrops/treehouse-rose-fall.jpg', ambient: 'motes',
+      spots: [[.2, 'A canopy bed in cream and russet, with autumn flowers at its foot.'], [.45, 'Autumn sunlight pours through the arched window.'], [.7, 'The balcony doors open onto red and gold treetops.'], [.96, 'The loft bedroom is through here.']] },
+    winter: { img: 'backdrops/treehouse-rose-winter.jpg', ambient: 'motes',
+      spots: [[.2, 'A canopy bed piled with snowflake cushions and soft knits.'], [.45, 'Snowy mountains gleam through the arched window.'], [.7, 'The balcony doors open onto snowy treetops.'], [.96, 'The loft bedroom is through here.']] },
+  },  [FOYER]: {   // Cashamir's villa: spring is the same as summer
+    fall: { img: 'backdrops/byzantine-foyer-fall.jpg', ambient: 'motes',
+      spots: [[.08, 'An autumn landscape painting and a vase of orange blooms on the gilded console table, with pumpkins beside it.'], [.32, 'A stone urn spills over with flame-red autumn branches.'],
+        [.45, 'A marble compass rose is set into the floor beneath the crystal chandelier.'], [.58, 'Lamplit arches lead deeper into the villa, past pots of golden chrysanthemums.'],
+        [.62, 'A sweeping marble staircase curves up to the gallery, with pumpkins and fallen leaves on the steps.']] },
+    winter: { img: 'backdrops/byzantine-foyer-winter.jpg', ambient: 'motes',
+      spots: [[.08, 'A snowy landscape painting and white poinsettias on the gilded console table.'], [.32, 'A little frosted fir tree stands in a stone urn beside the arches.'],
+        [.45, 'A marble compass rose is set into the floor beneath the crystal chandelier.'], [.58, 'Wreaths with ivory bows hang above the lamplit arches.'],
+        [.62, 'Garlands of lights wind up the sweeping marble staircase, and the tall windows look out on snowy pines.']] },
+  },
+  [ANIMALS]: {   // spring is the same as summer
+    fall: { img: 'backdrops/byzantine-animal-garden-fall.jpg', ambient: 'fall',
+      spots: [[.11, 'White doves perch in the domed aviary, wrapped in red autumn vines.'], [.32, 'A white horse looks out over the stable fence.'],
+        [.5, 'Rose arches lead away down a long garden walk, golden with fallen leaves.'], [.64, 'A little fountain splashes among the chrysanthemums.'], [.86, 'A white sheep and more doves wait in the glass enclosure.']] },
+    winter: { img: 'backdrops/byzantine-animal-garden-winter.jpg', ambient: 'snow',
+      spots: [[.11, 'Icicles hang from the domed aviary.'], [.32, 'A white horse looks out from the snowy stable.'],
+        [.5, 'Snowy arches lead away down a long garden walk.'], [.64, 'The little fountain is dusted with snow.'], [.86, 'A white pony stands snug in the frosted glass enclosure.']] },
+  },  [PETRA]: {   // Petra Island's fortress: only winter has its own picture so far
+    winter: { img: 'backdrops/petra-fortress-winter.jpg', ambient: 'snow',
+      spots: [[.06, 'Snow lies on the climbing frame and the balance beams: no lessons outside today.'], [.2, 'The waterfall behind the training ground has frozen into icicles.'],
+        [.27, 'The practice dummies wear little caps of snow.'], [.47, 'Golden garlands and a great wreath hang over the white towers.'],
+        [.8, 'Shields and spears stand in racks beside the snowy stables.'], [.93, 'A white horse and a chestnut look out from their stable, with a wreath on the door.']],
+      doors: { 0: ['Enter the fortress', 'Lanterns glow either side of the great golden doors, beneath a winter wreath.'] } },
+  },
+};
+// summer is the place as it was painted first, and so is any season without its own picture
+for (const i in SEASONAL) {
+  const P = PLACES[i];
+  SEASONAL[i].summer = { img: P.img, ambient: P.ambient, spots: P.spots, doors: Object.fromEntries(P.doors.map((d, k) => [k, [d[3], d[4]]])) };
+  for (const s in SEASONS) SEASONAL[i][s] = SEASONAL[i][s] || SEASONAL[i].summer;
+}
+const MONTH_SEASON = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
+const testSeason = new URLSearchParams(location.search).get('season');
+const seasonNow = () => SEASONS[testSeason] ? testSeason : MONTH_SEASON[new Date().getMonth()];
+let season = seasonNow();
+function dressPlaces(s) {   // each seasonal place's picture, drifting things, captions and door words
+  for (const i in SEASONAL) {
+    const P = PLACES[i], S = SEASONAL[i][s];
+    Object.assign(P, { img: S.img, ambient: S.ambient, spots: S.spots });
+    for (const k in S.doors) [P.doors[k][3], P.doors[k][4]] = S.doors[k];
+    if (S.img_) P.bgImg = S.img_;
+  }
+}
+dressPlaces(season);
+// the title screen has its own seasonal pictures (spring keeps the rose garden)
+const TITLES = {
+  summer: ['title-summer.jpg', 'Ember: the fair-haired prince in an embroidered ivory waistcoat and the girl with golden curls in a pale green gown lean close in a sunny garden, a castle beyond'],
+  fall: ['title-fall.jpg', 'Ember: the fair-haired prince in a brown coat and the girl with golden curls in a russet gown embroidered with leaves lean close in an autumn garden, a castle beyond'],
+  winter: ['title-winter.jpg', 'Ember: the fair-haired prince in an ivory coat and scarf and the girl with golden curls in a fur-trimmed cape lean close in a snowy garden, a castle beyond'],
+};
+let titleDefault = null;
+function dressTitle(s) {
+  const art = document.querySelector('.title-art'), blur = document.querySelector('.title-blur');
+  if (!art) return;
+  titleDefault = titleDefault || [art.getAttribute('src'), art.alt];
+  const [src, alt] = TITLES[s] || titleDefault;
+  art.src = src; art.alt = alt; if (blur) blur.src = src;
+}
+dressTitle(season);
+// the timer: when the calendar moves into a new season, load its pictures and swap them in
+async function checkSeason() {
+  const s = seasonNow();
+  if (s === season) return;
+  try { await Promise.all(Object.values(SEASONAL).map(async v => { v[s].img_ = v[s].img_ || await loadImg(v[s].img); })); } catch { return; }   // try again next minute
+  season = s; dressPlaces(s); dressTitle(s);
+  if (SEASONAL[place]) { ambient = []; $('placeNum').textContent = placeLabel(PLACES[place]); }
+}
+const placeLabel = P => (P.area || (P.inside !== undefined ? 'in the treehouse' : `${PLACES.indexOf(P) + 1} of ${OUTDOORS}`))
+  + (SEASONAL[PLACES.indexOf(P)] ? ` · ${SEASONS[season].icon} ${SEASONS[season].name}` : '');   // the first three countryside places loop; village is a branch
 // Dress-up (at the Rose Bedroom mirror): Lila-Bella helps Ember try on her gowns. All gown cutouts share one scale
 // (GOWN_H px from hair to hem), so they swap in place; `line` is what Lila-Bella says when Ember puts it on.
 const GOWN_H = 713;
@@ -247,7 +395,7 @@ const RESIDENTS = [
   { name: 'Evelynn', place: 3, x: .34, img: 'evelynn.png', h: 205, line: 0,
     lines: ["Welcome to my treehouse, Ember. I’m Evelynn. Come in and make yourself at home.", "The kitchen always smells of fresh bread. Will you stay for a cup of tea?", "Upstairs you’ll find the bedrooms. Lila-Bella is waiting by the mirror in the Rose Bedroom."] },
   { name: 'Hendrix', place: 18, x: .63, img: 'hendrix.png', h: 220, line: 0,
-    lines: ["Ah, a visitor! I’m Hendrix, keeper of this library. What stories do you enjoy, Ember?", "These shelves hold tales of the castle, the mountain lake, and the paths beyond the lavender fields.", "Take your time among the books. Every good adventure begins with a little curiosity."] },
+    lines: ["Ah, a visitor! I’m Hendrix, keeper of this library. What stories do you enjoy, Ember?", "These shelves hold tales of the castle, the mountain lake, and the paths beyond the Lilac Fields.", "Take your time among the books. Every good adventure begins with a little curiosity."] },
 ];
 let nearbyResident = null;
 function talkToResident() {
@@ -316,7 +464,7 @@ function enterPlace(i, from) {
   ambient = [];
   const outdoor = P.inside ?? place;
   $('placeName').textContent = P.name;
-  $('placeNum').textContent = P.area || (P.inside !== undefined ? 'in the treehouse' : `${place + 1} of ${OUTDOORS}`);
+  $('placeNum').textContent = placeLabel(P);
   document.querySelectorAll('#places .place').forEach(b => b.setAttribute('aria-current', Number(b.dataset.place) === (P.area ? place : outdoor) ? 'true' : 'false'));
   $('placard').textContent = P.name; placardT = 2.2;
   caption('');
@@ -356,7 +504,8 @@ function openPlay(key, game) {
     duck: on => fadeMusic(on || !musicOn ? 0 : THEME_VOLUME),   // the theme hushes for the dancing and the piano
     onClose: () => $('doorBtn').hidden || $('doorBtn').focus({ preventScroll: true }),
     game,
-    picnic: () => startPicnic([2, .3]),   // Evelynn's kitchen: carry the basket out to the lake in Aspen Meadow
+    title: SEASONAL[place]?.[season].titles?.[key],   // e.g. the Lilac Festival is the Winter Festival in the snow
+    picnic: () => startPicnic([2, .3]),   // Evelynn's kitchen: carry the basket out to the lake in Emerald Forest
   });
 }
 
@@ -368,6 +517,7 @@ const LANDS = [
   { key: 'xanthe', name: 'Xanthe', x: .1, y: .176, w: .16, h: .07 },
   { key: 'byzantine', name: 'Byzantine', x: .13, y: .915, w: .17, h: .07, to: [VILLA, .85], note: 'Cashamir’s villa on the lake' },
   { key: 'sangria', name: 'Sangria', x: .925, y: .795, w: .14, h: .07 },
+  { key: 'petra', name: 'Petra Island', x: .855, y: .556, w: .13, h: .05, to: [PETRA, .5], note: 'The training island and its white fortress' },
 ];
 const landOf = i => typeof PLACES[i].inside === 'string' ? PLACES[i].inside : 'celadonia';
 function buildAtlas() {
@@ -547,7 +697,7 @@ function closePicnic() {
     document.body.classList.remove('picnicking');
     $('picnicPanel').hidden = true; $('speech').classList.remove('on');
     const P = PLACES[place];
-    $('placeNum').textContent = P.area || (P.inside !== undefined ? 'in the treehouse' : `${place + 1} of ${OUTDOORS}`);
+    $('placeNum').textContent = placeLabel(P);
   });
 }
 function toggleFood(id) {
@@ -706,7 +856,7 @@ function buildControls() {
     b.addEventListener('click', () => setLead(i));
     box.appendChild(b);
   });
-  [0, 1, 2, 7, 8, 9, 10, 19, 20, 21, VILLA].forEach(i => {
+  [0, 1, 2, 7, 8, 9, 10, 19, 20, 21, VILLA, PETRA].forEach(i => {
     const p = PLACES[i];
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'place'; b.textContent = p.name;
@@ -903,22 +1053,26 @@ function update(dt) {
 }
 
 // ---- ambient life ----
+// falling leaves in summer, red and gold ones in fall, blossom petals in spring
+const LEAF_COLOURS = { leaves: ['#cfe07a', '#e9d36a', '#a8c75a'], fall: ['#d9531e', '#e8a33a', '#b8321f', '#f0c24a'], petals: ['#f7c6d9', '#fbe3ec', '#e9a3c0', '#fffaf6'] };
 function updateAmbient(dt, kind) {
   if (reduceMotion) { ambient = []; return; }
-  const want = kind === 'birds' ? 5 : kind === 'butterflies' ? 7 : kind === 'motes' ? 26 : 16;
+  const want = kind === 'birds' ? 5 : kind === 'butterflies' ? 7 : kind === 'motes' ? 26 : kind === 'snow' ? 60 : 16;
   while (ambient.length < want) {
     const a = { x: camX + Math.random() * VW, y: 0, ph: Math.random() * 7, sp: .6 + Math.random() * .8 };
     if (kind === 'birds') { a.y = 50 + Math.random() * 130; a.vx = 20 + Math.random() * 25; }
     if (kind === 'butterflies') { a.y = 380 + Math.random() * 110; a.vx = (Math.random() - .5) * 30; a.col = ['#f6f1e4', '#f2c14e', '#c9a7e8'][Math.floor(Math.random() * 3)]; }
     if (kind === 'motes') { a.y = 40 + Math.random() * 440; a.vx = (Math.random() - .5) * 8; a.r = .8 + Math.random() * 1.4; }
-    if (kind === 'leaves') { a.y = -10 - Math.random() * 400; a.vx = 10 + Math.random() * 20; a.vy = 18 + Math.random() * 22; a.col = ['#cfe07a', '#e9d36a', '#a8c75a'][Math.floor(Math.random() * 3)]; }
+    if (LEAF_COLOURS[kind]) { const c = LEAF_COLOURS[kind]; a.y = -10 - Math.random() * 400; a.vx = 10 + Math.random() * 20; a.vy = 18 + Math.random() * 22; a.col = c[Math.floor(Math.random() * c.length)]; }
+    if (kind === 'snow') { a.y = -10 - Math.random() * 540; a.vx = -4 + Math.random() * 12; a.vy = 22 + Math.random() * 28; a.r = .9 + Math.random() * 2.1; }
     ambient.push(a);
   }
   ambient.forEach(a => {
     a.x += a.vx * dt;
     if (kind === 'butterflies') { a.y += Math.sin(t * 2 * a.sp + a.ph) * 30 * dt; a.x += Math.cos(t * 1.3 + a.ph) * 25 * dt; }
     if (kind === 'motes') { a.y += Math.sin(t * .5 * a.sp + a.ph) * 6 * dt; if (Math.random() < dt * .02) a.dead = true; }
-    if (kind === 'leaves') { a.y += a.vy * dt; a.x += Math.sin(t * 2 + a.ph) * 14 * dt; }
+    if (LEAF_COLOURS[kind]) { a.y += a.vy * dt; a.x += Math.sin(t * 2 + a.ph) * 14 * dt; }
+    if (kind === 'snow') { a.y += a.vy * a.r / 2 * dt; a.x += Math.sin(t * a.sp + a.ph) * 10 * dt; }
     if (a.x < camX - 80 || a.x > camX + VW + 80 || a.y > VH + 20) a.dead = true;
   });
   ambient = ambient.filter(a => !a.dead);
@@ -936,6 +1090,9 @@ function drawAmbient(kind) {
       ctx.beginPath(); ctx.ellipse(x - w / 2, a.y, w / 2 + .5, 4, -.3, 0, 7); ctx.ellipse(x + w / 2, a.y, w / 2 + .5, 4, .3, 0, 7); ctx.fill();
     } else if (kind === 'motes') {
       ctx.fillStyle = `rgba(255,236,170,${.35 + .3 * Math.sin(t * 1.7 * a.sp + a.ph)})`;
+      ctx.beginPath(); ctx.arc(x, a.y, a.r, 0, 7); ctx.fill();
+    } else if (kind === 'snow') {
+      ctx.fillStyle = `rgba(255,255,255,${.55 + a.r * .15})`;
       ctx.beginPath(); ctx.arc(x, a.y, a.r, 0, 7); ctx.fill();
     } else {
       ctx.save(); ctx.translate(x, a.y); ctx.rotate(t * a.sp * 2 + a.ph); ctx.fillStyle = a.col; ctx.globalAlpha = .85;
@@ -1056,6 +1213,8 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
   party().forEach((wi, slot) => { walkerState[wi].x = leaderX - slot * SPACING; });
   camX = 0;
   requestAnimationFrame(now => { last = now; requestAnimationFrame(frame); });
+  for (const i in SEASONAL) SEASONAL[i][season].img_ = PLACES[i].bgImg;
+  setInterval(checkSeason, 60 * 1000);   // the season timer
   // for testing: index.html?game=bake opens that game straight away (or ?game=kitchen for the kitchen's games)
   const testGame = new URLSearchParams(location.search).get('game'), testHub = testGame && window.EmberScenes?.hubOf(testGame);
   if (testHub) openPlay(testHub, testGame);
