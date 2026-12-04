@@ -98,15 +98,23 @@ function setupCast(g) {
 // the walker the game wants opposite the player (Cashamir for the villa), never the player themself
 function partnerFor(g) {
   if (typeof g.partner === 'string') { const a = makeActor(npc(g.partner), 740, 488, { facing: -1 }); S.actors.push(a); return a; }
-  const p = S.mates.find(m => m.who === (g.partner ?? 2)) || S.mates[0];
+  const want = g.partner ?? 2;
+  let p = S.mates.find(m => m.who === want);
+  if (!p && S.player.who !== want && opts.guest) {   // the partner a game names (Cashamir for the boat) comes along as a guest even if they aren't in the party
+    const c = opts.guest(want);
+    if (c) { p = makeActor(c, 560, 470, { facing: -1 }); S.mates.push(p); S.actors.push(p); }
+  }
+  p = p || S.mates[0];
   if (p && g.partnerName && p.who === (g.partner ?? 2)) p.name = g.partnerName;
   return p;
 }
 const voice = () => S.host || S.partner || S.mates[0] || S.player;
 
 // ---- speech bubbles, floating text and sparkles ----
+const asPlayer = s => S?.player && S.player.name !== 'Ember' && typeof s === 'string' ? s.replace(/\bEmber\b/g, S.player.name) : s;   // a shopkeeper greets whoever you are playing
 function talk(a, text, dur = 3) {
   if (!a || !text) return;
+  text = asPlayer(text);
   a.bubble = { text, t: dur };
   if (ui) ui.live.textContent = `${a.name}: ${text}`;
 }
@@ -1116,7 +1124,7 @@ const HUBS = {
       hello: 'The banquet’s in an hour, Your Highness! Your friends will help. Quickly now!', doneText: 'Trumpets! The banquet is carried into the great hall.' },
   ] },
   'royal-event': { title: 'The Royal Ballroom', host: 'aldous', games: [
-    { id: 'waltz', kind: 'rhythm', name: 'Lead the royal waltz', icon: '👑', blurb: 'Dance opposite the Ivory & Gold Prince. Hit every step.', partner: 3, bpm: 100, chart: () => beatChart(56, .25),
+    { id: 'waltz', kind: 'rhythm', name: 'Lead the royal waltz', icon: '👑', blurb: 'Dance opposite Zen. Hit every step.', partner: 3, bpm: 100, chart: () => beatChart(56, .25),
       beat: drum, sound: pluck, praise: ['Splendid!', 'Wonderful!', 'Everyone’s watching!'], oops: ['Steady…', 'Oops!'],
       hello: 'The orchestra is ready. Shall we open the ball?', doneIcon: '👑', doneTitle: 'The royal waltz', doneText: g => 'SAB'.includes(g) ? 'The whole ballroom applauds as the last note rings out.' : 'A few trodden toes, but what a waltz!' },
     shop({ id: 'banquet', name: 'Host the royal banquet', icon: '🍰', blurb: 'Guests arrive hungry. Serve the right dishes quickly.', host: 'aldous', servedName: 'Guests served', doneIcon: '🍰',
@@ -1808,6 +1816,7 @@ function ensureUI() {
 }
 function showPanel(html, focusSel, chat = false) {
   ui.panel.innerHTML = html; ui.panel.hidden = false;
+  ui.panel.classList.remove('scene-results');
   ui.panel.classList.toggle('scene-chat', chat);   // a conversation sits low, so the shopkeeper stays in view
   if (focusSel !== false) ui.panel.querySelector(focusSel || 'button')?.focus({ preventScroll: true });   // false: the arrow keys keep walking
 }
@@ -1873,7 +1882,7 @@ function showOffer() {
   talk(S.host, S.greeted ? hub.offer : hub.greet, 6); S.host.hop = .4; pling();
   S.greeted = true;
   const one = hub.games.length === 1;
-  showPanel(`<p><b>${esc(S.host.name)}:</b> “${esc(hub.offer)}”</p>
+  showPanel(`<p><b>${esc(S.host.name)}:</b> “${esc(asPlayer(hub.offer))}”</p>
     <div class="scene-actions">${hub.games.map((g, i) => `<button type="button" class="scene-again scene-yes" data-i="${i}">${g.icon} ${one ? 'Yes, let’s play!' : esc(g.name)}</button>`).join('')}<button type="button" class="scene-back">No, thank you</button></div>`, null, true);
   ui.panel.querySelectorAll('.scene-yes').forEach(b => b.addEventListener('click', () => choose(hub.games[+b.dataset.i])));
   ui.panel.querySelector('.scene-back').addEventListener('click', declineOffer);
@@ -1885,12 +1894,28 @@ function declineOffer() {
   S.phase = 'roam';   // S.near stays true, so the owner waits until you wander off and come back
   talk(S.host, pick(['Of course! Have a good look around.', 'Take your time, and come and find me if you change your mind.', 'Browse as long as you like!']), 3.5);
 }
+const GRADE_STARS = { S: 3, A: 3, B: 2, C: 1, D: 1 };
+const starSvg = (cls, i) => `<svg style="--i:${i}" class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2.2l2.9 6.5 7.1.7-5.3 4.7 1.5 7-6.2-3.7-6.2 3.7 1.5-7L2 9.4l7.1-.7z"/></svg>`;
 function results({ icon, title, text, stats = [] }) {
   S.phase = 'done'; chime(); cheerAll();
   const g = S.g;
-  showPanel(`<div class="scene-result-icon" aria-hidden="true">${icon || '✨'}</div><h2>${esc(title)}</h2><p>${esc(text)}</p>
-    ${stats.length ? `<ul class="scene-stats">${stats.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+  // stars come from the title ("★★☆") or a letter grade ("· A"); games with neither are just marked as played
+  const lit = (title.match(/★/g) || []).length, total = lit + (title.match(/☆/g) || []).length;
+  const grade = /·\s*([SABCD])\s*$/.exec(title)?.[1];
+  const stars = total ? lit : grade ? GRADE_STARS[grade] : null;
+  const shown = title.replace(/\s*[★☆]+/g, '').trim();
+  const P = window.EmberProgress;
+  const reward = P?.award({ key: `${hubKey}:${g.id}`, name: g.name, icon: g.icon, stars, season: opts.season });
+  const day = window.EmberParty?.played(`${hubKey}:${g.id}`, S.player.who);   // a step of today's chapter?
+  const starRow = stars == null ? '' : `<div class="res-stars" role="img" aria-label="${stars} of 3 stars">${[1, 2, 3].map(i => starSvg(`res-star ${i <= stars ? 'on' : 'off'}`, i)).join('')}</div>`;
+  const dayHtml = !day ? '' : `<p class="res-sticker"><span class="medal">${P.icon('check')}</span> ${esc(day.day)}: <b>${esc(day.text)}</b></p>`
+    + (day.finished ? `<p class="res-prize"><span class="res-spark">${P.icon('star')}</span> <b>${esc(day.finished.title)}</b> finished!${day.finished.reward ? ` <b>+${day.finished.reward}</b> Sparks` : ''}</p>${day.finished.sticker ? `<p class="res-sticker"><span class="medal">${P.icon(day.finished.sticker.sym)}</span> New sticker: <b>${esc(day.finished.sticker.name)}</b></p>` : ''}` : '');
+  const prize = !reward ? '' : `<p class="res-prize"><span class="res-spark">${P.icon('spark')}</span> <b>+${reward.sparks}</b> Sparks${reward.newBest && reward.prev ? ' <em>New best!</em>' : ''}</p>`
+    + reward.stickers.map(k => `<p class="res-sticker"><span class="medal">${P.icon(k.sym)}</span> New sticker: <b>${esc(k.name)}</b></p>`).join('');
+  showPanel(`<div class="scene-result-icon" aria-hidden="true">${icon || '✨'}</div><h2>${esc(shown)}</h2>${starRow}<p>${esc(text)}</p>
+    ${stats.length ? `<ul class="scene-stats">${stats.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}${prize}${dayHtml}
     <div class="scene-actions"><button type="button" class="scene-again">Play again</button>${hub.games.length > 1 ? '<button type="button" class="scene-other">Other games</button>' : ''}${hub.greet ? '<button type="button" class="scene-stay">Look around the shop</button>' : ''}<button type="button" class="scene-back">Back to exploring</button></div>`);
+  ui.panel.classList.add('scene-results');
   ui.panel.querySelector('.scene-again').addEventListener('click', () => choose(g));
   ui.panel.querySelector('.scene-stay')?.addEventListener('click', () => { begin(null); enterShop(false); S.greeted = true; });
   ui.panel.querySelector('.scene-other')?.addEventListener('click', () => { begin(null); showMenu(); });
@@ -2176,5 +2201,5 @@ const HINTS = {
 window.EmberScenes = { start, close, update, render, active: () => !!S, has: key => !!HUBS[key], HUBS,
   // which door a game id (or a door's own key) belongs to, for test links
   hubOf: id => Object.keys(HUBS).find(k => k === id || HUBS[k].games.some(g => g.id === id)),
-  _test: { state: () => S, choose, sayHello, declineOffer, press, release, tap, inp } };
+  _test: { state: () => S, results, choose, sayHello, declineOffer, press, release, tap, inp } };
 })();
