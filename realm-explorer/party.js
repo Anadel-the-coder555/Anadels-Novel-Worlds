@@ -1,16 +1,22 @@
-// Who is walking with you, how you meet new friends, and "A day with…" chapters where you play as each of them.
+// Who you can play as, who walks with you, how you meet new friends, and "A day with…" chapters.
+// Meeting someone UNLOCKS playing as them (you choose under "Play as" below the stage, any time). Companions are
+// the other characters walking with you (up to three); when you switch characters, the one you were playing
+// becomes a companion.
 // Everything about the cast that a writer might want to change is in the two tables at the top: MEET (where each
 // companion waits and what they say) and DAYS (the three-step chapters). Walker numbers match WALKERS in game.js:
-// 0 Ember, 1 Lila-Bella, 2 Cashamir (the Icy-Blue Prince), 3 Zen (Zendayo, the Ivory & Gold Prince).
+// 0 Ember, 1 Lila-Bella, 2 Cashamir (the Icy-Blue Prince), 3 Zen (Zendayo, the Ivory & Gold Prince), then the people
+// you meet around the realm who have pictures: 4 Evelynn, 5 Annalise, 6 Benton, 7 Eason, 8 Leighton, 9 Lorelei.
 //
-//   EmberParty.members()          who is in the party now (always Ember; the lead is chosen in game.js)
+//   EmberParty.companions()       who walks with you (the leader is chosen in game.js)
+//   EmberParty.unlock(who)        meeting someone: you can now play as them
 //   EmberParty.standers(place)    companions waiting at a place, for game.js to draw and talk to
 //   EmberParty.meet(who)          the meeting card (first hello, or "shall I come along?")
 //   EmberParty.visit / played     tell the days a place was reached / a game finished; both say what they finished
 (() => {
 'use strict';
 const KEY = 'realm-ember-party';
-const NAMES = ['Ember', 'Lila-Bella', 'Cashamir', 'Zen'];
+const NAMES = ['Ember', 'Lila-Bella', 'Cashamir', 'Zen', 'Evelynn', 'Annalise', 'Benton', 'Eason', 'Leighton', 'Lorelei'];
+const MAX_COMPANIONS = 3;
 
 // ---- meeting: where each companion waits, and what they say. `x` is how far along the place (0 to 1). ----
 const MEET = {
@@ -42,32 +48,62 @@ const DAYS = [
 ];
 
 // ---- saved state ----
-const fresh = () => ({ v: 1, met: [0, 1], party: [0, 1], active: null, done: {}, prog: {} });
+const fresh = () => ({ v: 2, unlocked: [0, 1], party: [1], active: null, done: {}, prog: {} });
 let state = fresh(), hooks = {}, card = null, meeting = null;
 const listeners = [];
 const prog = id => state.prog[id] || (state.prog[id] = DAYS.find(d => d.id === id).steps.map(() => false));
 function load() {
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('party') : null;   // ?party=all (everyone met) or ?party=reset
-  try { const raw = JSON.parse(localStorage.getItem(KEY)); if (raw && raw.v === 1 && q !== 'reset') state = { ...fresh(), ...raw }; } catch (_) { /* start fresh */ }
-  if (q === 'all') { state.met = [0, 1, 2, 3]; state.party = [0, 1, 2, 3]; }
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY));
+    if (raw && q !== 'reset') {
+      if (raw.v === 2) state = { ...fresh(), ...raw };
+      else if (raw.v === 1) state = { ...fresh(), ...raw, v: 2, unlocked: raw.met || [0, 1], party: (raw.party || [1]).filter(i => i !== 0) };   // from the first version: who you'd met, and who walked with you
+    }
+  } catch (_) { /* start fresh */ }
+  if (q === 'all') { state.unlocked = NAMES.map((_, i) => i); state.party = [1, 2, 3]; }
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} };
 const changed = () => { save(); listeners.forEach(f => { try { f(); } catch (_) {} }); window.EmberProgress?.refresh?.(); };
 const P = () => window.EmberProgress;
 
-const isMet = i => state.met.includes(i), inParty = i => state.party.includes(i);
-const members = () => [...state.party].sort((a, b) => a - b);
-function join(i) { if (!isMet(i)) state.met.push(i); if (!inParty(i)) state.party.push(i); changed(); }
-function leave(i) { if (i === 0 || !inParty(i)) return false; state.party = state.party.filter(m => m !== i); changed(); return true; }
-function standers(place) {   // companions waiting at home: not in the party, and this is where they live
+const isMet = i => state.unlocked.includes(i), inParty = i => state.party.includes(i);
+const companions = () => [...state.party];
+function join(i) {   // walks with you; with a full party the one who has been along longest goes home
+  if (!isMet(i) || inParty(i)) return false;
+  state.party.push(i);
+  while (state.party.length > MAX_COMPANIONS) state.party.shift();
+  changed(); return true;
+}
+function leave(i) { if (!inParty(i)) return false; state.party = state.party.filter(m => m !== i); changed(); return true; }
+// you switch from one character to another: the one you were playing now walks with you, and the new one leads
+function swapLead(prev, next) {
+  if (prev === next) return;
+  state.party = state.party.filter(m => m !== next && m !== prev);
+  state.party.unshift(prev);
+  while (state.party.length > MAX_COMPANIONS) state.party.pop();
+  changed();
+}
+function standers(place) {   // friends waiting at home: not walking with you, and this is where they live
   return Object.entries(MEET).filter(([i, m]) => m.place === place && !inParty(+i)).map(([i, m]) => ({ who: +i, x: m.x, name: NAMES[i], met: isMet(+i) }));
 }
+// meeting someone: you can play as them from now on. The first time pays Sparks and a sticker.
+function unlock(i, { quiet = false } = {}) {
+  if (i == null || i < 0 || i >= NAMES.length || isMet(i)) return false;
+  state.unlocked.push(i);
+  const pr = P();
+  pr?.bonus(10);
+  const k = pr?.grant('met-' + NAMES[i].toLowerCase());
+  changed();
+  if (!quiet && pr) { pr.toast(`${pr.icon('star')} You can now play as <b>${NAMES[i]}</b> <span>+10 ${pr.icon('spark')}</span>`, 4800); if (k) pr.toast(`${pr.icon(k.sym)} Sticker: <b>${k.name}</b>`, 4200); }
+  return true;
+}
+const unlockByName = (name, o) => unlock(NAMES.indexOf(name), o);
 
 // ---- stickers for meeting people and finishing days ----
 function registerStickers() {
   P()?.addStickers([
-    { id: 'met-zen', sym: 'crown', name: 'Zen joins in', how: 'Meet Zen in the Castle Hall' },
-    { id: 'met-cashamir', sym: 'sun', name: 'Cashamir joins in', how: 'Meet Cashamir at his villa' },
+    ...NAMES.slice(2).map((n, k) => ({ id: 'met-' + n.toLowerCase(), sym: ['sun', 'crown', 'flower', 'ribbon', 'pin', 'ribbon', 'star', 'leaf'][k], name: `Play as ${n}`, how: `Meet ${n}` })),
     ...DAYS.map(d => ({ id: 'day-' + d.id, sym: d.sym, name: d.title, how: 'Finish this day in the Days tab' })),
   ]);
 }
@@ -93,7 +129,7 @@ function meet(i) {
       { enter: lead, from: 'left', at: .34, dur: 1400, together: true },
       ...others.map((w, k) => ({ enter: w, from: 'left', at: .2 - k * .1, dur: 1500, together: true })),
       { say: i, text: lines[0] }, { say: lead, text: m.reply }, { say: i, text: lines[1] }, { say: i, text: lines[2] },
-      { choose: [{ label: 'Join the party', value: true, primary: true }, { label: 'Not just yet', value: false }] },
+      { choose: [{ label: 'Come along with us', value: true, primary: true }, { label: 'Maybe another time', value: false }] },
       { sparkle: i, when: r => r }, { hop: lead, when: r => r }, { move: i, to: .5, dur: 900, when: r => r },
       { say: i, text: m.after, when: r => r },
     ]).then(r => { if (r) accept(); else decline(); });
@@ -117,16 +153,15 @@ function showLine() {
 }
 function closeCard() { if (card) card.hidden = true; meeting = null; hooks.refocus?.(); }
 function accept() {
-  const { i, first } = meeting, m = MEET[i];
-  join(i);
+  const { i } = meeting, m = MEET[i];
   closeCard();
-  const pr = P();
-  if (first) { pr?.bonus(10); const k = pr?.grant('met-' + NAMES[i].toLowerCase()); pr?.toast(`${pr.icon('star')} <b>${NAMES[i]}</b> joined your party <span>+10 ${pr.icon('spark')}</span>`, 4200); if (k) pr.toast(`${pr.icon(k.sym)} Sticker: <b>${k.name}</b>`, 4200); }
-  else pr?.toast(`${pr.icon('star')} <b>${NAMES[i]}</b> is coming along`, 3200);
+  unlock(i);   // meeting them unlocks playing as them, whatever you answer
+  join(i);
+  P()?.toast(`${P().icon('star')} <b>${NAMES[i]}</b> is coming along`, 3200);
   hooks.say?.(m.joined);
   hooks.onJoin?.(i);
 }
-function decline() { const { i } = meeting; closeCard(); hooks.say?.(`${NAMES[i]}: ${MEET[i].stays}`); }
+function decline() { const { i } = meeting; closeCard(); unlock(i); hooks.say?.(`${NAMES[i]}: ${MEET[i].stays}`); }
 const isMeeting = () => meeting != null;
 const cancelMeeting = () => { if (meeting) decline(); };
 
@@ -135,7 +170,6 @@ const dayOf = id => DAYS.find(d => d.id === id);
 function begin(id) {
   const d = dayOf(id);
   if (!d || !isMet(d.who)) return false;
-  if (!inParty(d.who)) join(d.who);
   state.active = id; if (state.done[id]) state.prog[id] = d.steps.map(() => false);   // a replay starts the steps again
   changed();
   hooks.setLead?.(d.who);
@@ -200,9 +234,10 @@ function init(h) {
 }
 load();
 window.EmberParty = {
-  init, members, inParty, isMet, join, leave, standers, meet, isMeeting, cancelMeeting,
+  init, companions, inParty, isMet, join, leave, swapLead, unlock, unlockByName, standers, meet, isMeeting, cancelMeeting,
   begin, active, visit, played, NAMES, DAYS, MEET,
   onChange: f => listeners.push(f),
+  MAX_COMPANIONS,
   _test: { state: () => state, reload: () => { state = fresh(); load(); return state; }, KEY },
 };
 })();

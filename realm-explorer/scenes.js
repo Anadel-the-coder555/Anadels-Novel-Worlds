@@ -1866,8 +1866,11 @@ function showPrompt() {
     <div class="scene-actions"><button type="button" class="scene-again scene-hello">${first ? '👋 Say hello' : '💬 Talk'}</button></div>`, false, true);
   ui.panel.querySelector('.scene-hello').addEventListener('click', sayHello);
 }
+// meeting a shopkeeper for the first time unlocks playing as them (if they have a picture)
+const meetHost = () => { if (S?.host && opts.met) opts.met(S.host.name); };
 function sayHello() {
   if (!S || S.phase !== 'roam' || !nearHost()) return;
+  meetHost();
   ui.panel.hidden = true; ui.stage.focus({ preventScroll: true });
   const p = S.player;
   p.tx = p.ty = null; inp.l = inp.r = inp.u = inp.d = 0;
@@ -1907,13 +1910,16 @@ function results({ icon, title, text, stats = [] }) {
   const P = window.EmberProgress;
   const reward = P?.award({ key: `${hubKey}:${g.id}`, name: g.name, icon: g.icon, stars, season: opts.season });
   const day = window.EmberParty?.played(`${hubKey}:${g.id}`, S.player.who);   // a step of today's chapter?
+  const wish = window.EmberDay?.played(`${hubKey}:${g.id}`);   // today's wish?
+  window.EmberDay?.activity();   // time passes; the game announces the new part of the day once this closes
   const starRow = stars == null ? '' : `<div class="res-stars" role="img" aria-label="${stars} of 3 stars">${[1, 2, 3].map(i => starSvg(`res-star ${i <= stars ? 'on' : 'off'}`, i)).join('')}</div>`;
   const dayHtml = !day ? '' : `<p class="res-sticker"><span class="medal">${P.icon('check')}</span> ${esc(day.day)}: <b>${esc(day.text)}</b></p>`
     + (day.finished ? `<p class="res-prize"><span class="res-spark">${P.icon('star')}</span> <b>${esc(day.finished.title)}</b> finished!${day.finished.reward ? ` <b>+${day.finished.reward}</b> Sparks` : ''}</p>${day.finished.sticker ? `<p class="res-sticker"><span class="medal">${P.icon(day.finished.sticker.sym)}</span> New sticker: <b>${esc(day.finished.sticker.name)}</b></p>` : ''}` : '');
+  const wishHtml = !wish ? '' : `<p class="res-prize"><span class="res-spark">${P.icon('sunrise')}</span> <b>${esc(wish.text)}</b> <b>+${wish.reward}</b> Sparks</p>`;
   const prize = !reward ? '' : `<p class="res-prize"><span class="res-spark">${P.icon('spark')}</span> <b>+${reward.sparks}</b> Sparks${reward.newBest && reward.prev ? ' <em>New best!</em>' : ''}</p>`
     + reward.stickers.map(k => `<p class="res-sticker"><span class="medal">${P.icon(k.sym)}</span> New sticker: <b>${esc(k.name)}</b></p>`).join('');
   showPanel(`<div class="scene-result-icon" aria-hidden="true">${icon || '✨'}</div><h2>${esc(shown)}</h2>${starRow}<p>${esc(text)}</p>
-    ${stats.length ? `<ul class="scene-stats">${stats.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}${prize}${dayHtml}
+    ${stats.length ? `<ul class="scene-stats">${stats.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}${prize}${wishHtml}${dayHtml}
     <div class="scene-actions"><button type="button" class="scene-again">Play again</button>${hub.games.length > 1 ? '<button type="button" class="scene-other">Other games</button>' : ''}${hub.greet ? '<button type="button" class="scene-stay">Look around the shop</button>' : ''}<button type="button" class="scene-back">Back to exploring</button></div>`);
   ui.panel.classList.add('scene-results');
   ui.panel.querySelector('.scene-again').addEventListener('click', () => choose(g));
@@ -1940,6 +1946,7 @@ function choose(g) {
   launch(g);
 }
 function launch(g) {
+  meetHost();
   ui.panel.hidden = true; ui.panel.classList.remove('scene-chat');
   begin(g);
   ENGINES[g.kind].setup(g);

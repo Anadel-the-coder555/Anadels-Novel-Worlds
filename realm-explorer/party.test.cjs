@@ -27,34 +27,59 @@ function boot(store, search = '') {
 const store = {};
 let { P, G, lead } = boot(store);
 
-// a new game: Ember and Lila-Bella, and the other two wait to be met
-assert.deepEqual([...P.members()], [0, 1]);
-assert.ok(!P.isMet(2) && !P.isMet(3));
+// a new game: you can play as Ember and Lila-Bella, and Lila walks with you
+assert.ok(P.isMet(0) && P.isMet(1) && !P.isMet(2) && !P.isMet(3));
+assert.deepEqual([...P.companions()], [1]);
 assert.deepEqual(P.standers('Castle Hall').map(s => s.name), ['Zen']);
 assert.deepEqual(P.standers('Cashamir’s Villa · Foyer').map(s => s.name), ['Cashamir']);
 assert.equal(P.standers('Lilac Fields').length, 0);
-// a day for a friend you haven't met is locked
+// a day for someone you haven't met is locked
 assert.equal(P.begin('zen'), false);
 assert.equal(P.active(), null);
 
-// meeting Zen: three lines, then he joins; the first time pays Sparks and a sticker
+// meeting Zen starts a meeting; only one at a time
 P.meet(3); assert.ok(P.isMeeting());
 P.meet(2); assert.ok(P.isMeeting(), 'only one meeting at a time');
-const before = G.sparks();
-// (the card's buttons are DOM; drive the same path the buttons do)
-P._test.state().met.push(3); P.join(3); G.bonus(10); G.grant('met-zen');
-assert.deepEqual([...P.members()].sort(), [0, 1, 3]);
-assert.equal(G.sparks(), before + 10);
+P.cancelMeeting();   // "maybe another time": he is still unlocked, and stays at home
+assert.ok(P.isMet(3), 'meeting him unlocks playing as him, whatever you answer');
 assert.ok(G.state().stickers['met-zen']);
-assert.equal(P.standers('Castle Hall').length, 0, 'once he is with you he is no longer standing in the hall');
-// sending him home puts him back; Ember can never be sent home
-assert.equal(P.leave(0), false);
-assert.equal(P.leave(3), true);
-assert.equal(P.standers('Castle Hall').length, 1);
-assert.ok(P.isMet(3), 'but you still know him');
+assert.deepEqual([...P.companions()], [1], 'but he did not come along');
+assert.equal(P.standers('Castle Hall').length, 1, 'he is still standing in the hall');
+const sparks0 = G.sparks();
+assert.equal(P.unlock(3), false, 'unlocking twice pays nothing');
+assert.equal(G.sparks(), sparks0);
+
+// the first unlock pays 10 Sparks
+const before = G.sparks();
+assert.equal(P.unlockByName('Evelynn'), true);
+assert.equal(G.sparks(), before + 10);
+assert.ok(P.isMet(4));
+assert.equal(P.unlockByName('Hendrix'), false, 'no picture yet, so not playable');
+assert.equal(P.unlockByName('Nobody'), false);
+
+// switching who you play: the one you were playing walks with you
+let lead0 = 0;
+P.swapLead(0, 3);   // Ember -> Zen
+assert.deepEqual([...P.companions()], [0, 1]);
+P.swapLead(3, 1);   // Zen -> Lila-Bella (who was walking with you)
+assert.deepEqual([...P.companions()], [3, 0]);
+P.swapLead(1, 1); assert.deepEqual([...P.companions()], [3, 0], 'switching to yourself changes nothing');
+// at most three companions: the longest-serving goes home when a fourth joins
+P.unlock(5); P.unlock(6);
+assert.equal(P.join(5), true); assert.equal(P.join(6), true);
+assert.equal(P.companions().length, P.MAX_COMPANIONS);
+assert.ok(P.inParty(6) && !P.inParty(3), 'the oldest companion went home');
+assert.equal(P.join(9), false, 'you cannot walk with someone you have not met');
+// sending one home puts a standing friend back in their place
+P.leave(0);
+assert.ok(!P.inParty(0));
 P.join(3);
+assert.equal(P.standers('Castle Hall').length, 0);
+P.leave(3);
+assert.equal(P.standers('Castle Hall').length, 1);
 
 // a day: begin switches the leader to Zen
+lead.length = 0;
 assert.equal(P.begin('zen'), true);
 assert.deepEqual(lead, [3]);
 assert.equal(P.active().title, 'A Royal Day with Zen');
@@ -79,14 +104,22 @@ assert.equal(r.finished.reward, 0); assert.equal(G.sparks(), after);
 
 // it all survives a reload
 const again = boot(store);
-assert.deepEqual([...again.P.members()].sort(), [0, 1, 3]);
+assert.ok(again.P.isMet(3) && again.P.isMet(4));
 assert.ok(again.P._test.state().done.zen);
-// ?party=all: everyone met and in the party; ?party=reset starts over
-assert.deepEqual([...boot(store, '?party=all').P.members()], [0, 1, 2, 3]);
-assert.deepEqual([...boot(store, '?party=reset').P.members()], [0, 1]);
+// ?party=all: everyone unlocked, three companions; ?party=reset starts over
+const all = boot(store, '?party=all').P;
+assert.equal(all._test.state().unlocked.length, all.NAMES.length); assert.deepEqual([...all.companions()], [1, 2, 3]);
+const reset = boot(store, '?party=reset').P;
+assert.deepEqual([...reset.companions()], [1]); assert.ok(!reset.isMet(3));
+// a save from the first version: who you had met stays unlocked, and Ember is no longer a "companion"
+{
+  const old = { 'realm-ember-party': JSON.stringify({ v: 1, met: [0, 1, 3], party: [0, 1, 3], active: null, done: {}, prog: {} }) };
+  const m = boot(old).P;
+  assert.ok(m.isMet(3) && !m.isMet(2)); assert.deepEqual([...m.companions()], [1, 3]);
+}
 // a damaged save starts fresh
 store['realm-ember-party'] = 'nope';
-assert.deepEqual([...boot(store).P.members()], [0, 1]);
+assert.deepEqual([...boot(store).P.companions()], [1]);
 
 // ---- scenes: a game that names Cashamir gets him as a guest even when he isn't in the party ----
 {

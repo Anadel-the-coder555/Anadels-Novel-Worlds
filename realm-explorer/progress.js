@@ -22,6 +22,8 @@ const SYMBOLS = {
   pin: '<path d="M12 22c-5-5.6-7-9-7-12.2A7 7 0 0 1 19 9.8C19 13 17 16.4 12 22z"/><circle cx="12" cy="9.6" r="2.6" fill="#fff6df"/>',
   ribbon: '<circle cx="12" cy="9" r="6"/><path d="M8 14l-2 8 6-3.4 6 3.4-2-8z"/>',
   crown: '<path d="M3 18.5L2.5 7l5.2 4.6L12 4l4.3 7.6L21.5 7 21 18.5z"/>',
+  moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
+  sunrise: '<path d="M5.5 17a6.5 6.5 0 0 1 13 0z"/><path d="M12 4v3.2M4.6 8.6l2.2 2.2M19.4 8.6l-2.2 2.2M2.5 20.5h19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/>',
   check: '<path d="M4.5 12.8l5 5 10-11" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/>',
 };

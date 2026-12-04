@@ -27,6 +27,7 @@
         <div class="hud-left">
           <div class="pill" id="placePill"><b id="placeName">DeVine Palace</b><span id="placeNum">1 of 3</span></div>
           <div class="pill day" id="dayPill" hidden role="status"></div>
+          <button class="pill clock" id="clockPill" type="button" aria-haspopup="dialog" aria-label="Today"><span class="clock-ico" id="clockIco" aria-hidden="true"></span><b id="clockName">Morning</b><span class="clock-day" id="clockDay">Day 1</span><span class="clock-pips" id="clockPips" aria-hidden="true"></span></button>
         </div>
         <div class="hud-right">
           <div class="pill sparks" id="sparksPill" role="status" aria-label="Sparks collected"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.5c.7 5.6 2.4 8 8.5 10.5-6.1 2.5-7.8 4.9-8.5 10.5-.7-5.6-2.4-8-8.5-10.5C9.6 9.5 11.3 7.1 12 1.5z"/></svg><b id="sparksCount">0</b></div>
@@ -54,6 +55,14 @@
     </div>
 
     <!-- The atlas: click a land to travel there. Lands without places yet are shown but can't be visited. -->
+    <dialog class="today" id="todayDialog" aria-labelledby="todayTitle">
+      <div class="today-head"><span class="today-ico" id="todayIco" aria-hidden="true"></span><div><h2 id="todayTitle"></h2><p class="today-day" id="todayDay"></p></div></div>
+      <p class="today-theme" id="todayTheme"></p>
+      <p class="today-wish" id="todayWish"></p>
+      <div class="today-pips" id="todayPips" aria-hidden="true"></div>
+      <p class="today-note">Time passes as you play: every game you finish and every picnic fills the day a little more.</p>
+      <div class="today-actions"><button class="btn" id="todayRest" type="button"></button><button class="btn quiet" id="todayClose" type="button">Close</button></div>
+    </dialog>
     <dialog class="atlas" id="mapDialog" aria-labelledby="mapTitle">
       <div class="atlas-head">
         <h2 id="mapTitle">Xanthe&rsquo;s Celadonia</h2>
@@ -100,11 +109,11 @@
     <div class="controls">
       <button class="done" id="dressStart" type="button" disabled>Dress up Ember</button>
       <fieldset class="group">
-        <legend>Leading the way</legend>
+        <legend>Play as</legend>
         <div class="walkers" id="walkers"></div>
       </fieldset>
       <fieldset class="group" id="alongGroup" hidden>
-        <legend>Coming along</legend>
+        <legend>Walking with you</legend>
         <div class="along" id="along"></div>
       </fieldset>
 
@@ -139,13 +148,14 @@
       <li>Under the old oak at DeVine Palace, <kbd>&uarr;</kbd> to take the road to Azurea, the blue continent</li>
       <li>At the DeVine Palace gate, <kbd>&uarr;</kbd> to enter. The ballroom is left of the castle hall</li>
       <li>At the hall&rsquo;s grand staircase, <kbd>&uarr;</kbd> to go upstairs. Left wing: light-green bedroom and nursery/playroom; right wing: dark-green bedroom</li>
+      <li>The <b>clock</b> shows the part of the day: morning, afternoon, evening. It moves on as you finish games and picnics; open it for today&rsquo;s theme and wish, or to rest until the next part. The shops close in the evening</li>
       <li>Look for <b>games</b> everywhere: where a gold button appears, <kbd>&uarr;</kbd> to play. Whoever leads is you, and the rest of the party joins in. <kbd>Esc</kbd> leaves a game. Bake, cook and plan a picnic at Evelynn&rsquo;s kitchen table; play by the treehouse in Emerald Forest; visit the village shops, the stage by the fountain, the Lilac Festival and Annalise&rsquo;s horses; tend the royal gardens, help in the royal kitchens and host an event in the ballroom</li>
       <li>On the map, click Byzantine to visit Cashamir&rsquo;s villa: go boating from the lake, meet the animals on the terrace, dance in the ballroom, and hear him play the library piano</li>
       <li>In Byzantine, <kbd>&uarr;</kbd> at the lakeside steps to climb to the terrace, then step inside: the foyer, the hallways, the library, the ballroom and its balcony, and the dining room</li>
       <li>Look for a <b>picnic</b> spot at DeVine Palace, in the Lilac Fields, Emerald Forest and Cashamir&rsquo;s villa gardens: <kbd>&uarr;</kbd> to spread the blanket right there, then choose the food</li>
       <li>Near Evelynn in the treehouse kitchen or Hendrix in the library, press <kbd>E</kbd> or click Talk. Talk again to hear more.</li>
       <li>hold <kbd>Shift</kbd> to hurry</li>
-      <li><kbd>1</kbd>&ndash;<kbd>4</kbd> change who leads. Meet friends around the realm and they can join you</li>
+      <li><kbd>1</kbd>&ndash;<kbd>9</kbd> choose who to play as. Everyone you meet around the realm can be played, from <b>Play as</b> under the picture</li>
       <li><kbd>T</kbd> walk together or alone</li>
       <li><kbd>B</kbd> open the Realm Book: your stars, places and stickers</li>
       <li><kbd>M</kbd> music on or off</li>
@@ -155,6 +165,7 @@
 
   <p class="legend"><a href="../forgotten-beginning/index.html" style="color:var(--gold)">Explore Forgotten Beginning — a separate world</a></p>
   <script src="progress.js"></script>
+  <script src="day.js"></script>
   <script src="party.js"></script>
   <script src="cutscene.js"></script>
   <script src="scenes.js"></script>

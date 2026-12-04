@@ -461,6 +461,14 @@ const WALKERS = [
   { name: 'Lila-Bella', img: 'lila-bella.png', frames: 4, fw: 282, fh: 356, ax: 152, h: 166, face: [176, 52, 84] },
   { name: 'Cashamir', img: 'blue-prince.png', frames: 8, cycle: 210, fw: 253, fh: 420, ax: 123, h: 216, face: [133, 31, 61] },
   { name: 'Zen', img: 'ivory-prince.png', frames: 8, cycle: 185, fw: 231, fh: 420, ax: 113, h: 218, face: [122, 32, 61] },
+  // the people you meet around the realm: one standing picture each (they glide), unlocked by meeting them.
+  // Hendrix joins this list when his picture (hendrix.png) is added. face is [centre x, centre y, size] in the picture.
+  { name: 'Evelynn', img: 'evelynn.png', frames: 1, fw: 1024, fh: 1536, ax: 502, h: 205, face: [502, 146, 300], npc: true },
+  { name: 'Annalise', img: 'scenes/annalise.png', frames: 1, fw: 402, fh: 640, ax: 201, h: 212, face: [188, 56, 118], npc: true },
+  { name: 'Benton', img: 'scenes/benton.png', frames: 1, fw: 214, fh: 640, ax: 107, h: 205, face: [107, 60, 100], npc: true },
+  { name: 'Eason', img: 'scenes/eason.png', frames: 1, fw: 249, fh: 640, ax: 124, h: 198, face: [124, 80, 110], npc: true },
+  { name: 'Leighton', img: 'scenes/leighton.png', frames: 1, fw: 257, fh: 640, ax: 128, h: 205, face: [128, 48, 96], npc: true },
+  { name: 'Lorelei', img: 'scenes/lorelei.png', frames: 1, fw: 408, fh: 640, ax: 204, h: 208, face: [200, 54, 104], npc: true },
 ];
 // Gown order matches the wardrobe. Keep Ember's height and stride while swapping
 // the sheet and its torso anchor, so her position in the party stays the same.
@@ -485,6 +493,7 @@ function talkToResident() {
   if (!nearbyResident || dressing || picnic || fadeDir || playing()) return;
   const resident = nearbyResident;
   if (resident.companion != null) { window.EmberParty.meet(resident.companion); return; }   // a friend who might join you
+  window.EmberParty?.unlockByName(resident.name);   // meeting someone: you can play as them now
   say(asLead(`${resident.name}: ${resident.lines[resident.line]}`));
   resident.line = (resident.line + 1) % resident.lines.length;
 }
@@ -530,9 +539,10 @@ function pushTrail(x, dir) {
   if (trail.length > 600) trail.splice(0, trail.length - 600);
 }
 // who walks with you: the roster in party.js (everyone, when it isn't loaded), with the leader first
-function party() { const mem = window.EmberParty ? window.EmberParty.members() : WALKERS.map((_, i) => i); return [lead, ...mem.filter(i => i !== lead)]; }
+function party() { const mem = window.EmberParty ? window.EmberParty.companions() : [0, 1, 2, 3]; return [lead, ...mem.filter(i => i !== lead)]; }
+const inCompany = name => party().some(i => WALKERS[i].name === name);   // so a friend you are playing, or walking with, isn't also standing in the room
 const asLead = s => lead === 0 || typeof s !== 'string' ? s : s.replace(/\bEmber\b/g, WALKERS[lead].name);   // shopkeepers and neighbours greet whoever you are playing
-const LEAD_LINES = ['Ember: Let’s see what today brings.', 'Lila-Bella: Follow me, I know a shortcut!', 'Cashamir: This way, friends.', 'Zen: Stay close, everyone.'];
+const LEAD_LINES = ['Ember: Let’s see what today brings.', 'Lila-Bella: Follow me, I know a shortcut!', 'Cashamir: This way, friends.', 'Zen: Stay close, everyone.', 'Evelynn: Come along, the kettle’s on at home!', 'Annalise: Let’s ride, shall we?', 'Benton: Wait till you see what I’ve built!', 'Eason: This way, this way, mind the ribbons!', 'Leighton: Mind your step, it’s all I ask.', 'Lorelei: Darlings, we have so much to see!'];
 
 // ---- places ----
 // `from` is the edge walked in from ('left'/'right'), or the fraction of the way along where a door lets out
@@ -585,14 +595,16 @@ function openPlay(key, game) {
   if (playing()) return;
   keys.left = keys.right = keys.hurry = false;
   if (!window.EmberScenes?.has(key)) return;
+  if (window.EmberDay && !window.EmberDay.isOpen(key)) { say('The shop is closed for the night. Come back in the morning, or rest until then from the clock!'); return; }
   // the games play on the stage with the whole party: the leader plays, the others join in
   door = null; $('doorBtn').hidden = $('talkBtn').hidden = true; caption(''); $('speech').classList.remove('on');
   window.EmberScenes.start(key, {
     cast: party().map(wi => ({ name: WALKERS[wi].name, who: wi, sheet: wi === 0 ? GOWN_WALKS[gown] : WALKERS[wi], face: { sheet: WALKERS[wi], box: WALKERS[wi].face } })),
     backdrop: { img: PLACES[place].bgImg, at: leaderX / worldW },
     duck: on => fadeMusic(on || !musicOn ? 0 : THEME_VOLUME),   // the theme hushes for the dancing and the piano
-    onClose: () => $('doorBtn').hidden || $('doorBtn').focus({ preventScroll: true }),
+    onClose: () => { $('doorBtn').hidden || $('doorBtn').focus({ preventScroll: true }); setTimeout(settleDay, 300); },
     game,
+    met: name => window.EmberParty?.unlockByName(name),   // a shopkeeper's first hello unlocks playing as them
     intro: info => cine(gameIntroScript(info)),   // the opening scene the first time each game is played
     guest: who => ({ name: WALKERS[who].name, who, sheet: WALKERS[who], face: { sheet: WALKERS[who], box: WALKERS[who].face } }),   // a friend a game needs opposite you (Cashamir for the boat) even when they aren't in the party
     season,   // a hub with seasonal pictures (the shoe shop) shows this season's; a game played in snow also earns the winter sticker
@@ -805,6 +817,8 @@ function closePicnic() {
     $('picnicPanel').hidden = true; $('speech').classList.remove('on');
     const P = PLACES[place];
     $('placeNum').textContent = placeLabel(P);
+    window.EmberDay?.played('kitchen:picnic'); window.EmberDay?.activity();
+    setTimeout(settleDay, 700);
   });
 }
 // a picnic line spoken by a friend who isn't with you is said by someone who is
@@ -985,7 +999,6 @@ function buildRoster() {
   EP.init({ portrait, setLead: i => setLead(i, true), say, cutscene: cine, backdrop: () => PLACES[place].img, lead: () => lead, others: () => party(), onJoin: syncRoster, refocus: () => $('stage').focus?.({ preventScroll: true }) });
   EP.onChange(syncRoster);
   WALKERS.forEach((w, i) => {
-    if (!i) return;
     const l = document.createElement('label');
     l.className = 'toggle'; l.dataset.i = i;
     l.innerHTML = `<input type="checkbox"> ${w.name}`;
@@ -997,16 +1010,74 @@ function buildRoster() {
 function syncRoster() {
   const EP = window.EmberParty;
   if (!EP) return;
-  const mem = EP.members();
-  document.querySelectorAll('.walker').forEach((b, i) => { b.hidden = !mem.includes(i); });
+  const comp = EP.companions(), order = unlockedList();
+  // "Play as": everyone you have met; the rest wait as silhouettes
+  document.querySelectorAll('.walker').forEach((b, i) => {
+    const met = EP.isMet(i), n = order.indexOf(i);
+    b.hidden = false; b.disabled = !met; b.classList.toggle('locked', !met);
+    const name = b.querySelector('span:not(.face)'), key = b.querySelector('kbd');
+    if (name) name.textContent = met ? WALKERS[i].name : '???';
+    if (key) { key.textContent = met && n < 9 ? n + 1 : ''; key.hidden = !met || n >= 9; }
+    b.title = met ? '' : 'Someone you haven’t met yet';
+  });
+  // "Coming along": who walks with you (up to three); whoever is leading can't be sent home
+  const full = comp.length >= EP.MAX_COMPANIONS;
   document.querySelectorAll('#along .toggle').forEach(l => {
     const i = +l.dataset.i, input = l.querySelector('input');
-    l.hidden = !EP.isMet(i); input.checked = mem.includes(i); input.disabled = i === lead;   // whoever is leading can't be sent home
+    l.hidden = !EP.isMet(i) || i === lead; input.checked = comp.includes(i); input.disabled = !input.checked && full;
   });
-  $('alongGroup').hidden = ![1, 2, 3].some(i => EP.isMet(i) && WALKERS[i]);
+  $('alongGroup').hidden = !WALKERS.some((_, i) => i !== lead && EP.isMet(i));
   const a = EP.active(), pill = $('dayPill');
   pill.hidden = !a;
-  if (a) pill.innerHTML = `<b>${a.title}</b><span>${a.done} of ${a.total}${a.next ? ` · ${a.next}` : ''}${lead !== a.who ? ` · press ${a.who + 1} to lead as ${a.name}` : ''}</span>`;
+  if (a) pill.innerHTML = `<b>${a.title}</b><span>${a.done} of ${a.total}${a.next ? ` · ${a.next}` : ''}${lead !== a.who ? ` · press ${order.indexOf(a.who) + 1} to play as ${a.name}` : ''}</span>`;
+}
+
+// ---- time of day: the clock, the today card, the light, and the announcements when a part of the day passes ----
+const pipsHtml = (done, total) => Array.from({ length: total }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('');
+const sym = name => window.EmberProgress?.icon(name) || '';
+function syncClock() {
+  const D = window.EmberDay; if (!D) { $('clockPill').hidden = true; return; }
+  const t = D.today();
+  $('clockIco').innerHTML = sym(t.sym); $('clockName').textContent = t.name; $('clockDay').textContent = `Day ${t.day}`;
+  $('clockPips').innerHTML = pipsHtml(t.pips.done, t.pips.total);
+  $('todayIco').innerHTML = sym(t.sym); $('todayTitle').textContent = `${t.name} · ${t.theme.name}`; $('todayDay').textContent = `Day ${t.day}`;
+  $('todayTheme').textContent = t.theme.line;
+  $('todayWish').innerHTML = `${sym('star')} Today’s wish: <b>${t.wish.name}</b> ${t.wish.done ? '<em>granted!</em>' : `<em>+${t.wish.reward} Sparks</em>`}`;
+  $('todayPips').innerHTML = pipsHtml(t.pips.done, t.pips.total);
+  $('todayRest').textContent = t.rest;
+}
+function openToday() {
+  if (!window.EmberDay || dressing || picnic || fadeDir || playing() || !$('title').hidden || $('mapDialog').open || window.EmberProgress?.isOpen() || window.EmberParty?.isMeeting()) return;
+  keys.left = keys.right = keys.hurry = false;
+  syncClock(); $('todayDialog').showModal();
+}
+function newDayScript(t) {
+  return [{ bg: PLACES[place].img, focus: leaderX / worldW, zoom: 1.08, drift: 4, dur: 5000 },
+    { title: `Day ${t.day}`, sub: t.theme.name, dur: 1500 },
+    { say: { name: '' }, text: `${t.greet} ${t.theme.line}` }];
+}
+function settleDay() {
+  const D = window.EmberDay; if (!D || playing() || picnic) return;
+  const f = D.consume(); if (!f.slotChanged) return;
+  const t = D.today();
+  if (f.newDay) cine(newDayScript(t));
+  else { $('placard').textContent = t.name; placardT = 2.4; say(t.greet); }
+}
+const tintNow = [];
+function drawTint() {
+  const D = window.EmberDay; if (!D) return;
+  const t = D.tint(), want = [...t.mul, ...t.glow];
+  if (!tintNow.length) tintNow.push(...want);
+  for (let i = 0; i < want.length; i++) tintNow[i] = reduceMotion || Math.abs(want[i] - tintNow[i]) < .05 ? want[i] : tintNow[i] + (want[i] - tintNow[i]) * .04;
+  const [mr, mg, mb, gr, gg, gb, ga] = tintNow;
+  if (mr < 254.5 || mg < 254.5 || mb < 254.5) {
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${mr | 0},${mg | 0},${mb | 0})`; ctx.fillRect(0, 0, VW, VH); ctx.restore();
+  }
+  if (ga > .004) {
+    const g = ctx.createLinearGradient(0, 0, 0, VH * .75);
+    g.addColorStop(0, `rgba(${gr | 0},${gg | 0},${gb | 0},${ga})`); g.addColorStop(1, `rgba(${gr | 0},${gg | 0},${gb | 0},0)`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  }
 }
 
 // ---- controls ----
@@ -1063,13 +1134,15 @@ function buildControls() {
     swapT = oldSwap; sparkles = oldSparkles;
   });
 }
+const unlockedList = () => WALKERS.map((_, i) => i).filter(i => !window.EmberParty || window.EmberParty.isMet(i));   // who you can play as, in order: the number keys pick from this
 function setLead(i, speak = false) {
-  if (i === lead) return;
+  if (i === lead || (window.EmberParty && !window.EmberParty.isMet(i))) return;   // you can only be someone you have met
+  window.EmberParty?.swapLead(lead, i);   // the one you were playing walks with you now
   // the new leader steps to the front; everyone keeps walking the same trail
   walkerState[i].dist = walkerState[lead].dist;
   lead = i;
   document.querySelectorAll('.walker').forEach((b, k) => b.setAttribute('aria-pressed', k === lead ? 'true' : 'false'));
-  if (speak) say(LEAD_LINES[i]);
+  if (speak) say(LEAD_LINES[i] || `${WALKERS[i].name}: Let’s go!`);
   syncRoster();
 }
 
@@ -1117,6 +1190,7 @@ addEventListener('keydown', e => {
   if (playing()) return;   // the games dialog has its own keys
   if (window.EmberParty?.isMeeting()) { keys.left = keys.right = keys.hurry = false; if (e.key === 'Escape' && !e.repeat) window.EmberParty.cancelMeeting(); return; }   // a meeting card has its own buttons
   if (window.EmberProgress?.isOpen()) { if ((e.key === 'b' || e.key === 'B') && !e.repeat) window.EmberProgress.close(); return; }   // the Realm Book takes the keys while open
+  if ($('todayDialog').open) return;   // the today card is a dialog: Esc closes it
   if ($('mapDialog').open) { if ((e.key === 'g' || e.key === 'G') && !e.repeat) $('mapDialog').close(); return; }   // the map takes the keys while open
   if (e.target.closest && e.target.closest('input,button') && (e.key === ' ' || e.key === 'Enter')) return;
   if ((e.key === 'm' || e.key === 'M') && !e.repeat) { setMusic(!musicOn); return; }
@@ -1134,7 +1208,7 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
   else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
   else if (e.key === 'Shift') { keys.hurry = true; return; }
-  else if (e.key >= '1' && e.key <= String(WALKERS.length)) { if (!window.EmberParty || window.EmberParty.inParty(+e.key - 1)) setLead(+e.key - 1, true); return; }
+  else if (e.key >= '1' && e.key <= '9') { const who = unlockedList()[+e.key - 1]; if (who != null) setLead(who, true); return; }
   else if (e.key === 'e' || e.key === 'E') { if (!e.repeat) talkToResident(); e.preventDefault(); return; }
   else if (e.key === 't' || e.key === 'T') { together = !together; $('together').checked = together; return; }
   else if (['ArrowUp', 'ArrowDown', 'w', 'W', 's', 'S'].includes(e.key)) { if (!e.repeat) useDoor(); }
@@ -1213,8 +1287,8 @@ function update(dt) {
     $('doorBtn').hidden = !door;
     if (door) $('doorLabel').textContent = door[3];
   }
-  const friend = fadeDir ? null : (window.EmberParty?.standers(P.name) || []).find(s => Math.abs(leaderX - s.x * worldW) < 135);   // a friend waiting here, not yet with you
-  nearbyResident = fadeDir ? null : RESIDENTS.find(r => r.img_ && r.place === place && Math.abs(leaderX - r.x * worldW) < 135) || (friend && { name: friend.name, companion: friend.who, met: friend.met }) || null;
+  const friend = fadeDir ? null : (window.EmberParty?.standers(P.name) || []).find(s => s.who !== lead && Math.abs(leaderX - s.x * worldW) < 135);   // a friend waiting here, not yet with you
+  nearbyResident = fadeDir ? null : RESIDENTS.find(r => r.img_ && r.place === place && !inCompany(r.name) && Math.abs(leaderX - r.x * worldW) < 135) || (friend && { name: friend.name, companion: friend.who, met: friend.met }) || null;
   $('talkBtn').hidden = !nearbyResident || !!window.EmberParty?.isMeeting();
   if (nearbyResident) $('talkLabel').textContent = nearbyResident.companion != null && !nearbyResident.met ? `Meet ${nearbyResident.name}` : `Talk to ${nearbyResident.name}`;
   if (!nearbyResident) $('speech').classList.remove('on');
@@ -1294,6 +1368,7 @@ function drawWalker(wi, depth) {
   ctx.fillStyle = 'rgba(30,25,15,.26)';
   ctx.beginPath(); ctx.ellipse(x + s.facing * 4, y, w.fw * k * .36, 8, 0, 0, 7); ctx.fill();
   ctx.save(); ctx.translate(x, y); if (s.facing < 0) ctx.scale(-1, 1);
+  if (w.frames === 1 && s.moving) { ctx.translate(0, -Math.abs(Math.sin(s.dist / 24)) * 7 * sizeAt()); ctx.rotate(Math.sin(s.dist / 24) * .03); }   // a standing picture glides with a little bob and sway
   ctx.drawImage(w.img_, frame * w.fw, 0, w.fw, w.fh, -w.ax * k, -(w.fh - 2) * k, w.fw * k, w.fh * k);
   ctx.restore();
 }
@@ -1341,7 +1416,7 @@ function render() {
   ctx.drawImage(P.bgImg, -camX, P.yoff, worldW, BG_H * (P.zoom || 1));
   if (P.ambient === 'birds') drawAmbient('birds');
 
-  for (const resident of RESIDENTS.filter(r => r.img_ && r.place === place)) {
+  for (const resident of RESIDENTS.filter(r => r.img_ && r.place === place && !inCompany(r.name))) {
     const height = resident.h * sizeAt(), width = resident.img_.width * height / resident.img_.height;
     const x = resident.x * worldW - camX;
     ctx.drawImage(resident.img_, x - width / 2, P.ground - height, width, height);
@@ -1350,7 +1425,7 @@ function render() {
     ctx.strokeText(resident.name, x, P.ground - height - 9); ctx.fillText(resident.name, x, P.ground - height - 9); ctx.restore();
   }
 
-  for (const s of window.EmberParty?.standers(P.name) || []) drawStander(s);
+  for (const s of window.EmberParty?.standers(P.name) || []) if (s.who !== lead) drawStander(s);
   if (picnic) drawPicnic();
   else {
     // the party: last in line drawn first so the leader is in front
@@ -1359,6 +1434,7 @@ function render() {
   }
 
   if (P.ambient !== 'birds') drawAmbient(P.ambient);
+  drawTint();
 
   drawFade();
 }
@@ -1378,11 +1454,17 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
 (async () => {
   resize();
   buildControls();
+  window.EmberDay?.setCatalog(window.EmberScenes?.HUBS);
+  $('clockPill').addEventListener('click', openToday);
+  $('todayClose').addEventListener('click', () => $('todayDialog').close());
+  $('todayDialog').addEventListener('click', e => { if (e.target === $('todayDialog')) $('todayDialog').close(); });
+  $('todayRest').addEventListener('click', () => { window.EmberDay.rest(); $('todayDialog').close(); settleDay(); });
+  window.EmberDay?.onChange(syncClock); syncClock();
   try { await Promise.race([document.fonts.load('19px "IM Fell English"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
   try { await Promise.all([
     ...RESIDENTS.map(async r => { try { r.img_ = await loadImg(r.img); } catch { r.img_ = null; } }),
     ...PLACES.map(async p => { p.bgImg = p.paint ? p.paint() : await loadImg(p.img); }),
-    ...WALKERS.map(async w => { w.img_ = await loadImg(w.img); }),
+    ...WALKERS.map(async w => { try { w.img_ = await loadImg(w.img); } catch (e) { if (!w.npc) throw e; w.img_ = null; } }),
     ...GOWN_WALKS.slice(1).map(async w => { w.img_ = await loadImg(w.img); }),
     ...[...GOWNS, LILA_FRONT].map(async g => { g.img_ = await loadImg(g.img); }),
     ...[...PICNIC_BASKETS, ...PICNIC_FOOD, PICNIC_PLATE, PICNIC_CUP].map(async p => { try { p.img_ = await loadImg(p.img); } catch { p.img_ = null; } }),
