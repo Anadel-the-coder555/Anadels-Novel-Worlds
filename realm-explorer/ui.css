@@ -1,0 +1,161 @@
+/* Ember's UI kit: one painted-parchment look for every card, button and badge, so the interface feels as
+   crafted as the scenes behind it. Loaded last, so it restyles the older panels without touching their markup.
+   The pieces: paper (grain + gold double rule + flourished corners), gold buttons with a pressed feel, a symbol
+   set (progress.js), the star burst on the results card, and toasts. All motion switches off for reduced-motion. */
+
+:root{
+  --paper-hi:#fbf2da;
+  --paper:#f4e7c9;
+  --paper-lo:#e6d3a8;
+  --gold-hi:#f0c867;
+  --rule:#b98a37;
+  --ink-soft:#6b5236;
+  --berry:#a8456a;
+  /* paper grain, as a tiny SVG filter: no image file to load */
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .25 0 0 0 0 .1 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* a gold flourish for each corner of a card */
+  --c-tl:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke='%23b98a37' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4 36V12C4 7 8 4 13 4h23'/%3E%3Cpath d='M10 36V16c0-3.500 2.500-6 6-6h20' opacity='.55'/%3E%3C/g%3E%3Ccircle cx='4' cy='4' r='2.600' fill='%23f0c867' stroke='%23b98a37'/%3E%3C/svg%3E");
+  --c-tr:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke='%23b98a37' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M36 36V12C36 7 32 4 27 4H4'/%3E%3Cpath d='M30 36V16c0-3.500-2.500-6-6-6H4' opacity='.55'/%3E%3C/g%3E%3Ccircle cx='36' cy='4' r='2.600' fill='%23f0c867' stroke='%23b98a37'/%3E%3C/svg%3E");
+  --c-bl:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke='%23b98a37' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4 4v24c0 5 4 8 9 8h23'/%3E%3Cpath d='M10 4v20c0 3.500 2.500 6 6 6h20' opacity='.55'/%3E%3C/g%3E%3Ccircle cx='4' cy='36' r='2.600' fill='%23f0c867' stroke='%23b98a37'/%3E%3C/svg%3E");
+  --c-br:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke='%23b98a37' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M36 4v24c0 5-4 8-9 8H4'/%3E%3Cpath d='M30 4v20c0 3.500-2.500 6-6 6H4' opacity='.55'/%3E%3C/g%3E%3Ccircle cx='36' cy='36' r='2.600' fill='%23f0c867' stroke='%23b98a37'/%3E%3C/svg%3E");
+}
+
+/* ---- symbols ---- */
+.ico{width:1em;height:1em;flex:none;vertical-align:-.14em}
+
+/* ---- paper: the game cards, results, the Realm Book, the atlas and toasts ---- */
+.scene-panel,.card,.atlas,.book,.toast{
+  background:
+    var(--c-tl) 6px 6px/30px 30px no-repeat,
+    var(--c-tr) calc(100% - 6px) 6px/30px 30px no-repeat,
+    var(--c-bl) 6px calc(100% - 6px)/30px 30px no-repeat,
+    var(--c-br) calc(100% - 6px) calc(100% - 6px)/30px 30px no-repeat,
+    var(--grain),
+    radial-gradient(ellipse at 50% 0%,var(--paper-hi),var(--paper) 55%,var(--paper-lo));
+  box-shadow:
+    inset 0 0 0 2px var(--rule),
+    inset 0 0 0 5px var(--paper),
+    inset 0 0 0 6px rgba(185,138,55,.55),
+    inset 0 0 38px rgba(120,80,30,.16),
+    0 22px 50px -16px rgba(0,0,0,.72);
+}
+.scene-panel{padding:22px 26px;border-radius:10px}
+.scene-panel.scene-chat{padding:14px 20px}
+.card{border-radius:10px}
+.atlas{border-radius:12px}
+.scene-panel h2,.card h2,.atlas-head h2,.book h2{text-shadow:0 1px 0 rgba(255,250,235,.85)}
+
+/* ---- buttons: embossed gold for the main action, soft paper for the rest ---- */
+.scene-actions button,.scene-back,.btn,.done,.door{transition:transform .12s,filter .12s,box-shadow .12s}
+.scene-actions .scene-again,.btn,.done,.door,.scene-actions .scene-yes{
+  background:linear-gradient(180deg,var(--gold-hi),var(--gold) 55%,#c4902f);
+  border:1px solid #8f6a22;color:#2a1d0c;border-radius:6px;text-shadow:0 1px 0 rgba(255,240,200,.55);
+  box-shadow:inset 0 1px 0 rgba(255,246,214,.8),inset 0 -2px 0 rgba(120,80,20,.25),0 3px 0 var(--gold-deep),0 8px 16px -8px rgba(0,0,0,.55);
+}
+.scene-actions .scene-again:hover,.btn:hover,.done:hover,.door:hover{background:linear-gradient(180deg,#f7d78a,#e6b55a 55%,#cf9a38);filter:none;transform:translateY(-1px)}
+.scene-actions .scene-again:active,.btn:active,.done:active,.door:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,246,214,.6),0 1px 0 var(--gold-deep)}
+.scene-actions button:not(.scene-again):not(.scene-yes),.scene-back{
+  background:linear-gradient(180deg,#fffdf4,#f3e8cd);border:1px solid rgba(139,106,34,.45);border-radius:6px;
+  box-shadow:inset 0 1px 0 #fff,0 2px 0 rgba(139,106,34,.3);
+}
+.scene-actions button:not(.scene-again):not(.scene-yes):hover,.scene-back:hover{background:linear-gradient(180deg,#fff,#f8eed6);filter:none;transform:translateY(-1px)}
+
+/* ---- HUD: the place name, Sparks, Book and Map share one style ---- */
+.pill,.mapbtn{background:linear-gradient(180deg,rgba(251,242,218,.96),rgba(236,219,177,.96));border:1px solid rgba(139,106,34,.5);border-radius:6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 2px 0 rgba(58,42,26,.28),0 8px 16px -10px rgba(0,0,0,.6)}
+.mapbtn:hover{background:linear-gradient(180deg,#fffaea,#f1e2bd)}
+.pill.sparks{align-items:center;gap:.4em;min-height:44px;padding:.3em .85em;color:#7a4a12;font-size:max(13px,1.6cqw)}
+.pill.sparks .ico{color:#d9962a;filter:drop-shadow(0 1px 0 rgba(255,255,255,.7));width:1.2em;height:1.2em}
+.pill.sparks b{font:700 1em var(--ui);font-variant-numeric:tabular-nums;color:var(--parchment-ink)}
+.pill.sparks.bump .ico{animation:sparkPop .7s ease-out}
+.pill.sparks.bump b{animation:countPop .7s ease-out}
+@keyframes sparkPop{0%{transform:scale(1) rotate(0)}35%{transform:scale(1.7) rotate(25deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes countPop{40%{transform:scale(1.35);color:#b8771a}}
+
+/* ---- the results card: stars that pop in one by one, and the Sparks you won ---- */
+.scene-panel.scene-results{overflow:hidden}
+.scene-panel.scene-results::before{   /* a soft glow behind the stars */
+  content:"";position:absolute;left:50%;top:0;width:120%;aspect-ratio:1;transform:translate(-50%,-52%);pointer-events:none;
+  background:radial-gradient(circle,rgba(255,226,140,.65),rgba(255,226,140,0) 62%);
+}
+.scene-panel.scene-results>*{position:relative}
+.res-stars{display:flex;justify-content:center;gap:clamp(4px,1cqw,10px);margin:2px 0 8px;font-size:clamp(34px,6.4cqw,60px)}
+.res-star{width:1em;height:1em;transform-origin:50% 55%}
+.res-star.on{color:#f0b429;filter:drop-shadow(0 2px 0 #b97a14) drop-shadow(0 0 8px rgba(255,205,90,.75));animation:starIn .6s cubic-bezier(.2,1.6,.4,1) both;animation-delay:calc(var(--i) * .28s + .15s)}
+.res-star.off{color:rgba(120,90,45,.22);filter:drop-shadow(0 1px 0 rgba(255,255,255,.6))}
+.res-star:nth-child(2){margin-top:-.16em}   /* the middle star sits a little higher, like a crown */
+@keyframes starIn{0%{transform:scale(0) rotate(-50deg);opacity:0}70%{transform:scale(1.3) rotate(10deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+.res-prize,.res-sticker{display:flex;align-items:center;justify-content:center;gap:.45em;margin:0 0 8px!important;font:600 clamp(15px,2cqw,19px) var(--ui)!important;font-style:normal!important;color:var(--parchment-ink)}
+.res-prize{animation:prizeIn .5s ease-out 1.1s both}
+.res-prize b{font-size:1.25em;color:#a8661a}
+.res-prize em{font:italic 700 .85em var(--ui);color:#fff;background:var(--berry);border-radius:20px;padding:.05em .7em;margin-left:.3em}
+.res-spark{display:inline-grid;place-items:center;width:1.7em;height:1.7em;border-radius:50%;color:#fff6d8;background:radial-gradient(circle at 35% 30%,#f7c552,#c98a1e);box-shadow:0 2px 0 #8f6a22}
+.res-spark .ico{width:1em;height:1em}
+.res-sticker{animation:prizeIn .5s ease-out 1.5s both}
+@keyframes prizeIn{from{opacity:0;transform:translateY(8px) scale(.9)}to{opacity:1;transform:none}}
+/* stickers and medals: a round enamel badge */
+.medal{display:inline-grid;place-items:center;width:2em;height:2em;border-radius:50%;color:#fff6df;font-size:1em;
+  background:radial-gradient(circle at 35% 28%,#e78fb0,var(--berry) 70%);box-shadow:inset 0 0 0 2px rgba(255,235,200,.7),0 2px 0 #6e2a45}
+.medal .ico{width:1.05em;height:1.05em}
+
+/* ---- toasts: "Lilac Fields found +2" ---- */
+.toasts{position:absolute;left:50%;top:15%;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.toast{display:flex;align-items:center;gap:.5em;padding:.5em 1.3em;border-radius:10px;color:var(--parchment-ink);font:600 max(13px,1.7cqw) var(--ui);white-space:nowrap;animation:toastIn .45s cubic-bezier(.2,1.4,.4,1) both;transition:opacity .45s,transform .45s}
+.toast b{font-family:var(--display);font-weight:400;font-size:1.15em}
+.toast span{display:inline-flex;align-items:center;gap:.2em;color:#a8661a}
+.toast .ico{color:#c98a1e}
+.toast.out{opacity:0;transform:translateY(-10px)}
+.stage.scene-on .toasts{display:none}
+@keyframes toastIn{from{opacity:0;transform:translateY(-14px) scale(.9)}to{opacity:1;transform:none}}
+
+/* ---- the Realm Book ---- */
+.book{width:min(94vw,820px);max-height:92vh;padding:0;border:0;border-radius:12px;color:var(--parchment-ink);overflow:hidden;font-family:var(--ui)}
+.book[open]{display:flex;flex-direction:column}
+.book::backdrop{background:rgba(10,14,16,.74)}
+.book-head{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:20px 64px 6px 30px}
+.book h2{display:flex;align-items:center;gap:.4em;margin:0;font:400 clamp(24px,3.4vw,34px) var(--display)}
+.book h2 .ico{color:var(--berry);width:1.05em;height:1.05em}
+.book-sparks{display:flex;align-items:center;gap:.3em;margin-left:auto;font:600 17px var(--ui)}
+.book-sparks .ico{color:#d9962a}
+.book-sparks b{font-size:1.2em}
+.book .atlas-close{top:14px;right:16px}
+.book-prog{display:flex;align-items:center;gap:14px;padding:0 30px 10px;font:600 15px var(--ui);color:var(--ink-soft)}
+.book-pct b{color:var(--parchment-ink);font-size:1.25em}
+.book-bar{flex:1;height:12px;border-radius:99px;background:rgba(120,90,45,.2);box-shadow:inset 0 1px 2px rgba(80,50,20,.35);overflow:hidden}
+.book-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(180deg,#f7d78a,#d9962a);box-shadow:inset 0 1px 0 rgba(255,255,255,.6);transition:width .6s ease-out}
+.book-tabs{display:flex;gap:6px;padding:0 30px;border-bottom:2px solid rgba(185,138,55,.5)}
+.book-tabs button{min-height:44px;padding:6px 20px;border:1px solid rgba(139,106,34,.4);border-bottom:0;border-radius:8px 8px 0 0;background:rgba(120,90,45,.12);color:var(--ink-soft);font:400 18px var(--display);cursor:pointer;margin-bottom:-2px}
+.book-tabs button:hover{background:rgba(255,250,235,.6)}
+.book-tabs button[aria-selected=true]{background:var(--paper-hi);color:var(--parchment-ink);border-color:var(--rule);box-shadow:0 -2px 0 var(--gold) inset}
+.book button:focus-visible,.book-body:focus-visible{outline:3px solid var(--gold-deep);outline-offset:2px}
+.book-body{flex:1;overflow:auto;padding:14px 30px 26px}
+.book-count{margin:0 0 12px;font:italic 17px var(--story);color:var(--ink-soft)}
+.book h3{margin:16px 0 8px;font:400 19px var(--display);color:var(--parchment-ink);border-bottom:1px dotted rgba(139,106,34,.5);padding-bottom:3px}
+.book-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.book-grid.places{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.entry{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"i n" "i s" "i t";column-gap:10px;align-items:center;padding:8px 12px;border-radius:8px;background:rgba(120,90,45,.1);border:1px dashed rgba(139,106,34,.4);color:var(--ink-soft)}
+.entry-ico{grid-area:i;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:rgba(120,90,45,.15);font-size:22px}
+.entry-ico .ico{width:20px;height:20px;opacity:.6}
+.entry-name{grid-area:n;font:600 15px/1.2 var(--ui)}
+.entry-sub{grid-area:t;font:12.5px var(--ui);color:var(--ink-soft)}
+.entry-stars{grid-area:s;display:flex;gap:1px;font-size:16px}
+.entry.done{background:linear-gradient(180deg,#fffdf4,#f6ebd0);border:1px solid rgba(139,106,34,.45);box-shadow:0 2px 0 rgba(139,106,34,.22);color:var(--parchment-ink)}
+.entry.done .entry-ico{background:radial-gradient(circle at 35% 30%,#fff6d8,#efd9a0)}
+.entry.done .entry-ico .ico{opacity:1;color:var(--berry)}
+.entry .ico.on{color:#f0b429;filter:drop-shadow(0 1px 0 #b97a14)}
+.entry .ico.off{color:rgba(120,90,45,.25)}
+.book-stickers{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.sticker{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px;text-align:center;border-radius:10px;border:1px dashed rgba(139,106,34,.4);background:rgba(120,90,45,.08);color:var(--ink-soft)}
+.sticker .medal{width:56px;height:56px;font-size:24px;background:radial-gradient(circle at 35% 28%,#c9bba0,#9c8e74);box-shadow:inset 0 0 0 2px rgba(255,235,200,.5),0 2px 0 #6f6450}
+.sticker.got{background:linear-gradient(180deg,#fffdf4,#f6ebd0);border:1px solid rgba(139,106,34,.45);color:var(--parchment-ink);box-shadow:0 2px 0 rgba(139,106,34,.22)}
+.sticker.got .medal{background:radial-gradient(circle at 35% 28%,#e78fb0,var(--berry) 70%);box-shadow:inset 0 0 0 2px rgba(255,235,200,.7),0 2px 0 #6e2a45}
+.sticker b{font:400 16px var(--display)}
+.sticker span:last-child{font:13px var(--ui)}
+
+@media (prefers-reduced-motion:reduce){
+  .res-star.on,.res-prize,.res-sticker,.toast,.pill.sparks.bump .ico,.pill.sparks.bump b{animation:none}
+  .book-bar i,.toast{transition:none}
+}
+@container (max-width:560px){
+  .res-stars{font-size:30px}
+  .scene-panel{padding:14px 16px}
+}

@@ -468,6 +468,7 @@ function enterPlace(i, from) {
   document.querySelectorAll('#places .place').forEach(b => b.setAttribute('aria-current', Number(b.dataset.place) === (P.area ? place : outdoor) ? 'true' : 'false'));
   $('placard').textContent = P.name; placardT = 2.2;
   caption('');
+  window.EmberProgress?.visit(P.name, { quiet: !$('title').hidden });   // the first time here pays a few Sparks
 }
 // where the party can walk: the whole painting, or a place's `walk` stretch (fractions of its width)
 const walkLo = () => PLACES[place].walk ? PLACES[place].walk[0] * worldW : 24;
@@ -504,6 +505,7 @@ function openPlay(key, game) {
     duck: on => fadeMusic(on || !musicOn ? 0 : THEME_VOLUME),   // the theme hushes for the dancing and the piano
     onClose: () => $('doorBtn').hidden || $('doorBtn').focus({ preventScroll: true }),
     game,
+    season: () => season,   // so a game played in snow earns the winter sticker
     title: SEASONAL[place]?.[season].titles?.[key],   // e.g. the Lilac Festival is the Winter Festival in the snow
     picnic: () => startPicnic([2, .3]),   // Evelynn's kitchen: carry the basket out to the lake in Emerald Forest
   });
@@ -534,8 +536,23 @@ function buildAtlas() {
     $('atlasFrame').appendChild(b);
   });
   $('mapBtn').addEventListener('click', openMap);
+  $('bookBtn').addEventListener('click', openBook);
+  const prog = window.EmberProgress;
+  if (prog) { let last = prog.sparks(); showSparks(last, false); prog.onChange(s => { showSparks(s.sparks, s.sparks > last); last = s.sparks; }); }
   $('mapClose').addEventListener('click', () => $('mapDialog').close());
   $('mapDialog').addEventListener('click', e => { if (e.target === $('mapDialog')) $('mapDialog').close(); });   // click outside the map
+}
+// ---- the Realm Book and the Sparks counter ----
+const placeNames = () => [...new Set(PLACES.map(p => p.name))];
+function openBook() {
+  if (dressing || picnic || fadeDir || $('mapDialog').open || playing() || !$('title').hidden) return;
+  keys.left = keys.right = keys.hurry = false;
+  window.EmberProgress?.open({ games: window.EmberScenes?.HUBS || {}, places: placeNames() });
+}
+function showSparks(n, bump) {
+  const pill = $('sparksCount'); if (!pill) return;
+  pill.textContent = n;
+  if (bump) { const p = $('sparksPill'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
 }
 function openMap() {
   if (dressing || picnic || fadeDir || $('mapDialog').open || playing()) return;
@@ -948,10 +965,12 @@ addEventListener('keydown', e => {
 
 addEventListener('keydown', e => {
   if (playing()) return;   // the games dialog has its own keys
+  if (window.EmberProgress?.isOpen()) { if ((e.key === 'b' || e.key === 'B') && !e.repeat) window.EmberProgress.close(); return; }   // the Realm Book takes the keys while open
   if ($('mapDialog').open) { if ((e.key === 'g' || e.key === 'G') && !e.repeat) $('mapDialog').close(); return; }   // the map takes the keys while open
   if (e.target.closest && e.target.closest('input,button') && (e.key === ' ' || e.key === 'Enter')) return;
   if ((e.key === 'm' || e.key === 'M') && !e.repeat) { setMusic(!musicOn); return; }
   if ((e.key === 'g' || e.key === 'G') && !e.repeat && !dressing && !picnic) { e.preventDefault(); openMap(); return; }
+  if ((e.key === 'b' || e.key === 'B') && !e.repeat && !dressing && !picnic) { e.preventDefault(); openBook(); return; }
   if (picnic) { if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); closePicnic(); } return; }   // the party stays put round the blanket
   if (dressing) {
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') pickGown(gown - 1);

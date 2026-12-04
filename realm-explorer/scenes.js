@@ -1808,6 +1808,7 @@ function ensureUI() {
 }
 function showPanel(html, focusSel, chat = false) {
   ui.panel.innerHTML = html; ui.panel.hidden = false;
+  ui.panel.classList.remove('scene-results');
   ui.panel.classList.toggle('scene-chat', chat);   // a conversation sits low, so the shopkeeper stays in view
   if (focusSel !== false) ui.panel.querySelector(focusSel || 'button')?.focus({ preventScroll: true });   // false: the arrow keys keep walking
 }
@@ -1885,12 +1886,25 @@ function declineOffer() {
   S.phase = 'roam';   // S.near stays true, so the owner waits until you wander off and come back
   talk(S.host, pick(['Of course! Have a good look around.', 'Take your time, and come and find me if you change your mind.', 'Browse as long as you like!']), 3.5);
 }
+const GRADE_STARS = { S: 3, A: 3, B: 2, C: 1, D: 1 };
+const starSvg = (cls, i) => `<svg style="--i:${i}" class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2.2l2.9 6.5 7.1.7-5.3 4.7 1.5 7-6.2-3.7-6.2 3.7 1.5-7L2 9.4l7.1-.7z"/></svg>`;
 function results({ icon, title, text, stats = [] }) {
   S.phase = 'done'; chime(); cheerAll();
   const g = S.g;
-  showPanel(`<div class="scene-result-icon" aria-hidden="true">${icon || '✨'}</div><h2>${esc(title)}</h2><p>${esc(text)}</p>
-    ${stats.length ? `<ul class="scene-stats">${stats.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+  // stars come from the title ("★★☆") or a letter grade ("· A"); games with neither are just marked as played
+  const lit = (title.match(/★/g) || []).length, total = lit + (title.match(/☆/g) || []).length;
+  const grade = /·\s*([SABCD])\s*$/.exec(title)?.[1];
+  const stars = total ? lit : grade ? GRADE_STARS[grade] : null;
+  const shown = title.replace(/\s*[★☆]+/g, '').trim();
+  const P = window.EmberProgress;
+  const reward = P?.award({ key: `${hubKey}:${g.id}`, name: g.name, icon: g.icon, stars, season: opts.season?.() });
+  const starRow = stars == null ? '' : `<div class="res-stars" role="img" aria-label="${stars} of 3 stars">${[1, 2, 3].map(i => starSvg(`res-star ${i <= stars ? 'on' : 'off'}`, i)).join('')}</div>`;
+  const prize = !reward ? '' : `<p class="res-prize"><span class="res-spark">${P.icon('spark')}</span> <b>+${reward.sparks}</b> Sparks${reward.newBest && reward.prev ? ' <em>New best!</em>' : ''}</p>`
+    + reward.stickers.map(k => `<p class="res-sticker"><span class="medal">${P.icon(k.sym)}</span> New sticker: <b>${esc(k.name)}</b></p>`).join('');
+  showPanel(`<div class="scene-result-icon" aria-hidden="true">${icon || '✨'}</div><h2>${esc(shown)}</h2>${starRow}<p>${esc(text)}</p>
+    ${stats.length ? `<ul class="scene-stats">${stats.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}${prize}
     <div class="scene-actions"><button type="button" class="scene-again">Play again</button>${hub.games.length > 1 ? '<button type="button" class="scene-other">Other games</button>' : ''}${hub.greet ? '<button type="button" class="scene-stay">Look around the shop</button>' : ''}<button type="button" class="scene-back">Back to exploring</button></div>`);
+  ui.panel.classList.add('scene-results');
   ui.panel.querySelector('.scene-again').addEventListener('click', () => choose(g));
   ui.panel.querySelector('.scene-stay')?.addEventListener('click', () => { begin(null); enterShop(false); S.greeted = true; });
   ui.panel.querySelector('.scene-other')?.addEventListener('click', () => { begin(null); showMenu(); });
@@ -2174,5 +2188,5 @@ const HINTS = {
 window.EmberScenes = { start, close, update, render, active: () => !!S, has: key => !!HUBS[key], HUBS,
   // which door a game id (or a door's own key) belongs to, for test links
   hubOf: id => Object.keys(HUBS).find(k => k === id || HUBS[k].games.some(g => g.id === id)),
-  _test: { state: () => S, choose, sayHello, declineOffer, press, release, tap, inp } };
+  _test: { state: () => S, results, choose, sayHello, declineOffer, press, release, tap, inp } };
 })();
