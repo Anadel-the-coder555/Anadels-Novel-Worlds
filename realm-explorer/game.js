@@ -231,6 +231,7 @@ const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;
 // through the air, the captions (`spots`) and some door words (`doors`: door number → [button, description]).
 const SEASONS = { spring: { icon: '🌸', name: 'Spring' }, summer: { icon: '☀️', name: 'Summer' }, fall: { icon: '🍁', name: 'Fall' }, winter: { icon: '❄️', name: 'Winter' } };
 const VALLEY = 0, LAVENDER = 1, ASPEN = 2, KITCHEN = 3, LOFT = 5, ROSE = 6;
+const VILLAGE = PLACES.findIndex(p => p.name === 'Lilac Fields Village');
 const FOYER = PLACES.findIndex(p => p.name === 'Cashamir’s Villa · Foyer'), ANIMALS = PLACES.findIndex(p => p.name === 'Cashamir’s Villa · Animal Garden');
 const named = name => PLACES.findIndex(p => p.name === name);
 const STUDY = named('Mountain Bedroom'), HALL = named('Castle Hall'), BALLROOM = named('Royal Ballroom'), LIBRARY = named('Cashamir’s Villa · Library'),
@@ -262,6 +263,35 @@ const SEASONAL = {
         1: ['Visit Annalise’s horses', 'Annalise’s horses are snug in their winter blankets beside the old fence.'],
         2: ['Have a snowy picnic in the fields', 'A bright patch of snow by the old fence. Wrap up warm for a picnic!'],
         3: ['Join the Winter Festival', 'Bunting, lanterns and music: the Winter Festival is under way in the fields.'] }, titles: { festival: 'The Winter Festival' } },
+  },
+  [VILLAGE]: {   // the village market square: summer is the lavender in bloom
+    spring: { img: 'backdrops/lavender-village-spring.jpg', ambient: 'petals',
+      spots: [[.07, 'The carpenter displays hand-carved toys, with wisteria climbing over the door.'],
+        [.25, 'Warm bread and honey pastries fill the bakery windows.'],
+        [.44, 'Water splashes into the market fountain, ringed with tulips and daffodils.'],
+        [.63, 'Ruffled gowns fill the dressmaker’s windows. Ember stops to admire them.'],
+        [.78, 'Gold and gemstones sparkle in the jeweller’s window.'],
+        [.93, 'The haberdasher has ribbons, buttons, spools of thread and hats for sale.']],
+      doors: { 0: ['Return to Lilac Fields', 'The path back to the Lilac Fields starts at the edge of the square.'],
+        2: ['Star in a village play', 'A little stage stands beside the blossoming fountain. The players are looking for a leading lady.'] } },
+    fall: { img: 'backdrops/lavender-village-fall.jpg', ambient: 'fall',
+      spots: [[.07, 'The carpenter has pumpkins by the door and red leaves climbing the wall.'],
+        [.25, 'Warm bread and honey pastries fill the bakery windows.'],
+        [.44, 'Water splashes into the market fountain, circled by pumpkins, chrysanthemums and lanterns.'],
+        [.63, 'Ruffled gowns fill the dressmaker’s windows. Ember stops to admire them.'],
+        [.78, 'Gold and gemstones sparkle in the jeweller’s window.'],
+        [.93, 'The haberdasher has ribbons, buttons, spools of thread and hats for sale.']],
+      doors: { 0: ['Return to Lilac Fields', 'The path back to the golden fields starts at the edge of the square.'],
+        2: ['Star in a village play', 'A little stage stands beside the fountain, hung with autumn leaves. The players are looking for a leading lady.'] } },
+    winter: { img: 'backdrops/lavender-village-winter.jpg', ambient: 'snow',
+      spots: [[.07, 'Holly and a red bow dress the carpenter’s arch, and snow rests on his roof.'],
+        [.25, 'Warm bread and honey pastries glow in the bakery windows.'],
+        [.44, 'The market fountain still splashes, with snowy flowerpots all around it.'],
+        [.63, 'Ruffled gowns fill the dressmaker’s windows, and a red bow hangs over the door. Ember stops to admire them.'],
+        [.78, 'Gold and gemstones sparkle in the jeweller’s window.'],
+        [.93, 'The haberdasher has ribbons, buttons, spools of thread and hats for sale, all warm inside.']],
+      doors: { 0: ['Return to Lilac Fields', 'The snowy path back to the Lilac Fields starts at the edge of the square.'],
+        2: ['Star in a village play', 'A little stage stands beside the snowy fountain. The players are looking for a leading lady.'] } },
   },
   [ASPEN]: {
     spring: { img: 'backdrops/aspen-meadow-spring.jpg', ambient: 'petals',
