@@ -48,13 +48,13 @@ setImmediate(() => {
   assert.equal(g.state().door[1], 1, 'return door is reachable on arrival');
   const villageButton = nodes.find(n => Number(n.dataset.place) === 7);
   assert.equal(villageButton['aria-current'], 'true');
-  g.render(); assert(draws.some(d => d[0].source === 'lavender-village.jpg'));
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/lavender-village.jpg'));
   g.drawWalker(0, 0); assert.equal(draws.at(-1)[0].source, 'walk-gold.png');
   g.useDoor(); settle(); assert.equal(g.state().place, 1);
   assert.equal(g.state().leaderX, g.state().worldW * .82);
   g.enterPlace(7, .5); g.walkOff('left'); settle(); assert.equal(g.state().place, 1);
   g.enterPlace(7, .5); g.walkOff('right'); settle(); assert.equal(g.state().place, 17);
-  g.render(); assert(draws.some(d => d[0].source === 'lavender-village-inn.jpg'));
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/lavender-village-inn.jpg'));
   g.walkOff('left'); settle(); assert.equal(g.state().place, 7);
   villageButton.click(); settle(); assert.equal(g.state().place, 7);
   g.enterPlace(2, 'left'); g.walkOff('right'); settle();
@@ -76,10 +76,10 @@ setImmediate(() => {
   console.log('Passed Blush Rose portrait, seventh-gown shortcut, saved selection and matching walking sheet across countryside, bedroom and village.');
   g.enterPlace(0, .86); g.update(0);
   assert.equal(g.state().door[1], 8); g.useDoor(); settle();
-  assert.equal(g.state().place, 8); assert.equal(get('placeNum').textContent, 'inside the castle');
-  g.render(); assert(draws.some(d => d[0].source === 'castle-hall.jpg'));
+  assert.equal(g.state().place, 8); assert.equal(get('placeNum').textContent, 'inside the castle · ☀️ Summer');
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/castle-hall.jpg'));
   g.walkOff('left'); settle(); assert.equal(g.state().place, 9, 'ballroom is left of hall');
-  g.render(); assert(draws.some(d => d[0].source === 'castle-ballroom.jpg'));
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/castle-ballroom.jpg'));
   assert.equal(g.state().gown, 6); g.drawWalker(0, 0);
   assert.equal(draws.at(-1)[0].source, 'walk-blush.png');
   g.walkOff('right'); settle(); assert.equal(g.state().place, 8, 'hall is right of ballroom');
@@ -96,29 +96,29 @@ setImmediate(() => {
     g.useDoor(); settle(); assert.equal(g.state().place, destination);
   }
   doorAt(8, .5, 10); assert.equal(get('placeNum').textContent, 'upstairs in the castle');
-  g.render(); assert(draws.some(d => d[0].source === 'castle-landing.jpg'));
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/castle-landing.jpg'));
   doorAt(10, .15, 11); doorAt(11, .12, 13);
   assert.equal(get('placeName').textContent, 'Light-Green Bedroom');
-  g.render(); assert(draws.some(d => d[0].source === 'castle-bedroom-light.jpg'));
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/castle-bedroom-light.jpg'));
   g.drawWalker(0, 0); assert.equal(draws.at(-1)[0].source, 'walk-blush.png');
   doorAt(13, .08, 11); doorAt(11, .865, 10);
   doorAt(10, .85, 12); doorAt(12, .7, 14);
   assert.equal(get('placeName').textContent, 'Dark-Green Bedroom');
-  g.render(); assert(draws.some(d => d[0].source === 'castle-bedroom-dark.jpg'));
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/castle-bedroom-dark.jpg'));
   doorAt(14, .9, 12); doorAt(12, .875, 10); doorAt(10, .5, 8);
   for (const [place, side, destination] of [[10, 'left', 11], [11, 'right', 10], [10, 'right', 12], [12, 'left', 10]]) {
     g.enterPlace(place, .5); g.walkOff(side); settle(); assert.equal(g.state().place, destination);
   }
   doorAt(12, .12, 18);
   assert.equal(get('placeName').textContent, 'Castle Library');
-  g.render(); assert(draws.some(d => d[0].source === 'castle-library.jpg'));
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/castle-library.jpg'));
   doorAt(18, .79, 12);
   assert.equal(g.state().leaderX, g.state().worldW * .12);
   doorAt(12, .365, 18); doorAt(18, .79, 12);
   console.log('Passed grand staircase, both upstairs wings, bedroom entry/return, landing descent, corridor edges, room art and retained gown.');
   doorAt(11, .7, 15);
   assert.equal(get('placeName').textContent, 'Royal Children’s Playroom');
-  g.render(); assert(draws.some(d => d[0].source === 'castle-playroom.jpg'));
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/castle-playroom.jpg'));
   g.drawWalker(0, 0); assert.equal(draws.at(-1)[0].source, 'walk-blush.png');
   doorAt(15, .08, 13); doorAt(13, .9, 15); doorAt(15, .7, 11);
   for (const [place, side, destination] of [[13, 'right', 15], [15, 'left', 13]]) {
@@ -126,7 +126,7 @@ setImmediate(() => {
   }
   console.log('Passed nursery/playroom artwork, adjacency to light-green bedroom, connecting doors, left-corridor access, return routes and retained gown.');
   doorAt(15, .94, 16); assert.equal(get('placeName').textContent, 'Pink Bedroom');
-  g.render(); assert(draws.some(d => d[0].source === 'castle-bedroom-pink.jpg'));
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/castle-bedroom-pink.jpg'));
   g.drawWalker(0, 0); assert.equal(draws.at(-1)[0].source, 'walk-blush.png');
   doorAt(16, .08, 15);
   g.walkOff('right'); settle(); assert.equal(g.state().place, 16);
@@ -182,7 +182,7 @@ setImmediate(() => {
   assert.deepEqual([...byz.to], [g.VILLA, .85], 'Byzantine can be visited from the atlas');
   g.enterPlace(g.VILLA, .85); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Lakeside');
   assert.equal(get('placeNum').textContent, 'in Byzantine');
-  g.render(); assert(draws.some(d => d[0].source === 'byzantine-villa.jpg'));
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/byzantine-villa.jpg'));
   doorAt(g.VILLA, .775, 0);
   nodes.find(n => Number(n.dataset.place) === g.VILLA).click(); settle(); assert.equal(g.state().place, g.VILLA);
   doorAt(g.VILLA, .945, 30); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Terrace');
@@ -190,7 +190,7 @@ setImmediate(() => {
   console.log('Passed the photographed lakeside villa and terrace, the atlas link, place button and the boat home.');
   // the photographed villa interior, entered from the terrace
   doorAt(30, .9, 23); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Foyer'); assert.equal(get('placeNum').textContent, 'inside the villa · ☀️ Summer');
-  g.render(); assert(draws.some(d => d[0].source === 'byzantine-foyer.jpg'));
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/byzantine-foyer.jpg'));
   doorAt(23, .58, 24); doorAt(24, .49, 26); doorAt(26, .05, 24); doorAt(24, .87, 28); doorAt(28, .04, 24);
   g.enterPlace(24, .5); g.walkOff('right'); settle(); assert.equal(g.state().place, 25);
   g.walkOff('right'); settle(); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Ballroom');
@@ -199,14 +199,14 @@ setImmediate(() => {
   g.walkOff('left'); settle(); assert.equal(g.state().place, 24);
   g.walkOff('left'); settle(); assert.equal(g.state().place, 23);
   doorAt(23, .45, 30);
-  ['byzantine-foyer.jpg', 'byzantine-hall-doors.jpg', 'byzantine-hall-windows.jpg', 'byzantine-library.jpg', 'byzantine-ballroom.jpg', 'byzantine-dining.jpg', 'byzantine-balcony.jpg']
+  ['backdrops/byzantine-foyer.jpg', 'backdrops/byzantine-hall-doors.jpg', 'backdrops/byzantine-hall-windows.jpg', 'backdrops/byzantine-library.jpg', 'backdrops/byzantine-ballroom.jpg', 'backdrops/byzantine-dining.jpg', 'backdrops/byzantine-balcony.jpg']
     .forEach((img, k) => { g.enterPlace(23 + k, .5); g.render(); assert(draws.some(d => d[0].source === img), img); });
   console.log('Passed the villa interior: foyer, both hallways, library, dining room, ballroom and balcony, and back out.');
   // the gardens behind the villa: the rose garden by the lake, then the animal garden to its right
-  doorAt(30, .845, 31); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Gardens'); assert.equal(get('placeNum').textContent, 'behind the villa');
-  g.render(); assert(draws.some(d => d[0].source === 'byzantine-garden.jpg'));
+  doorAt(30, .845, 31); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Gardens'); assert.equal(get('placeNum').textContent, 'behind the villa · ☀️ Summer');
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/byzantine-garden.jpg'));
   g.walkOff('right'); settle(); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Animal Garden');
-  g.render(); assert(draws.some(d => d[0].source === 'byzantine-animal-garden.jpg'));
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/byzantine-animal-garden.jpg'));
   g.walkOff('left'); settle(); assert.equal(g.state().place, 31);
   doorAt(31, .5, 30);
   console.log('Passed the villa gardens and the animal garden behind the terrace, and back.');
@@ -214,9 +214,9 @@ setImmediate(() => {
   const petra = g.LANDS.find(l => l.key === 'petra'), fortress = g.PLACES.findIndex(p => p.name === 'Petra Island · The Fortress');
   assert.equal(petra.to[0], fortress, 'Petra Island can be visited from the atlas');
   g.enterPlace(...petra.to); assert.equal(get('placeName').textContent, 'Petra Island · The Fortress'); assert.equal(get('placeNum').textContent, 'on Petra Island · ☀️ Summer');
-  g.render(); assert(draws.some(d => d[0].source === 'petra-fortress.jpg'));
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/petra-fortress.jpg'));
   doorAt(fortress, .645, fortress + 1); assert.equal(get('placeName').textContent, 'Petra Island · Entrance Hall'); assert.equal(get('placeNum').textContent, 'inside the fortress');
-  g.render(); assert(draws.some(d => d[0].source === 'petra-hall.jpg'));
+  g.render(); assert(draws.some(d => d[0].source === 'backdrops/petra-hall.jpg'));
   doorAt(fortress + 1, .5, fortress);
   g.walkOff('right'); settle(); assert.equal(g.state().place, fortress, 'the island’s edges are the sea');
   nodes.find(n => Number(n.dataset.place) === fortress).click(); settle(); assert.equal(g.state().place, fortress);
@@ -249,13 +249,15 @@ setImmediate(() => {
       at(month); await g.checkSeason(); settle();
       const want = expect[month];
       assert.equal(g.state().season, want, `month ${month + 1} is ${want}`);
-      for (const [i, picture, sameAsSummer] of [[0, 'castle-valley'], [1, 'lavender-fields', ['spring']], [2, 'aspen-meadow'], [3, 'treehouse-kitchen', ['spring']], [5, 'treehouse-loft', ['spring']], [6, 'treehouse-rose', ['spring']], [23, 'byzantine-foyer', ['spring']], [32, 'byzantine-animal-garden', ['spring']], [g.PLACES.findIndex(p => p.name === 'Petra Island · The Fortress'), 'petra-fortress', ['spring', 'fall']]]) {
-        const S = g.SEASONAL[i][want], img = want === 'summer' || sameAsSummer?.includes(want) ? `${picture}.jpg` : `${picture}-${want}.jpg`;
+      for (const [i, picture, sameAsSummer] of [[0, 'castle-valley'], [1, 'lavender-fields', ['spring']], [2, 'aspen-meadow'], [3, 'treehouse-kitchen', ['spring']], [5, 'treehouse-loft', ['spring']], [6, 'treehouse-rose', ['spring']], [23, 'byzantine-foyer', ['spring']], [32, 'byzantine-animal-garden', ['spring']], [g.PLACES.findIndex(p => p.name === 'Petra Island · The Fortress'), 'petra-fortress', ['spring', 'fall']],
+          ...[['Mountain Bedroom', 'treehouse-study', ['spring']], ['Castle Hall', 'castle-hall', ['spring']], ['Royal Ballroom', 'castle-ballroom', ['spring']], ['Cashamir’s Villa · Library', 'byzantine-library', ['spring', 'winter']],
+            ['Cashamir’s Villa · Dining Room', 'byzantine-dining', ['spring']], ['Cashamir’s Villa · Gardens', 'byzantine-garden', ['spring']]].map(([name, ...rest]) => [g.PLACES.findIndex(p => p.name === name), ...rest])]) {
+        const S = g.SEASONAL[i][want], img = want === 'summer' || sameAsSummer?.includes(want) ? `backdrops/${picture}.jpg` : `backdrops/${picture}-${want}.jpg`;
         g.enterPlace(i, .4); settle();
         assert.equal(g.PLACES[i].img, img); assert.equal(g.PLACES[i].ambient, S.ambient);
         draws.length = 0; g.render(); assert(draws.some(d => d[0].source === img), `${img} drawn`);
         assert(get('placeNum').textContent.endsWith(g.SEASONS[want].name), get('placeNum').textContent);
-        const picnicDoor = g.PLACES[i].doors.find(d => d[1] === 'picnic');
+        const picnicDoor = (g.PLACES[i].doors || []).find(d => d[1] === 'picnic');
         if (picnicDoor && (want === 'fall' || want === 'winter' || i !== 1 && want !== 'summer')) assert(!/grass/i.test(picnicDoor[4]), `no grass in the ${want} picnic in ${g.PLACES[i].name}`);
       }
       assert.equal(get('.title-art').src, { summer: 'title-summer.jpg', fall: 'title-fall.jpg', winter: 'title-winter.jpg' }[want] || 'title.jpg', `the ${want} title picture`);
@@ -263,8 +265,9 @@ setImmediate(() => {
       g.enterPlace(1, .55); g.update(0); g.useDoor(); gamesOpen = false;   // the festival is named for the season
       assert.equal(opened.at(-1).key, 'festival');
       assert.equal(opened.at(-1).options.title, { fall: 'The Harvest Festival', winter: 'The Winter Festival' }[want]);
+      assert.equal(opened.at(-1).options.season, want, 'the scenes are told the season (the shoe shop has its own fall and winter pictures)');
     }
     sandbox.Date = RealDate;
-    console.log('Passed the seasons in DeVine Palace, the Lilac Fields, Emerald Forest and the treehouse kitchen and bedrooms, the villa foyer and animal garden, and Petra’s fortress: spring, summer, fall and winter follow the calendar.');
+    console.log('Passed the seasons in DeVine Palace, the Lilac Fields, Emerald Forest and the treehouse kitchen and bedrooms, the castle hall and ballroom, the villa foyer, library, dining room, gardens and animal garden, and Petra’s fortress: spring, summer, fall and winter follow the calendar.');
   })().catch(e => { console.error(e); process.exit(1); });
 });

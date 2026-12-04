@@ -3,8 +3,8 @@
 // The leader is the player; everyone else in the party joins in: racing for berries, fetching from the
 // pantry, dancing opposite, riding alongside or coming into the shop as customers.
 //
-// Pictures: a game shows scenes/<game id>.jpg if it exists (else scenes/<hub key>.jpg, else the place you came
-// from), and each helper shows scenes/<their name>.png, standing on the floor, until then a painted stand-in.
+// Pictures: a game shows backdrops/<game id>.jpg if it exists (else backdrops/<hub key>.jpg, else the place you came
+// from), with a season's own picture, such as backdrops/shoes-winter.jpg, first when there is one. Each helper shows scenes/<their name>.png, standing on the floor, until then a painted stand-in.
 // Animals look for scenes/<name>.png too. Any size works: backdrops are cropped to fill the stage.
 (() => {
 'use strict';
@@ -1897,7 +1897,7 @@ function results({ icon, title, text, stats = [] }) {
   const stars = total ? lit : grade ? GRADE_STARS[grade] : null;
   const shown = title.replace(/\s*[★☆]+/g, '').trim();
   const P = window.EmberProgress;
-  const reward = P?.award({ key: `${hubKey}:${g.id}`, name: g.name, icon: g.icon, stars, season: opts.season?.() });
+  const reward = P?.award({ key: `${hubKey}:${g.id}`, name: g.name, icon: g.icon, stars, season: opts.season });
   const starRow = stars == null ? '' : `<div class="res-stars" role="img" aria-label="${stars} of 3 stars">${[1, 2, 3].map(i => starSvg(`res-star ${i <= stars ? 'on' : 'off'}`, i)).join('')}</div>`;
   const prize = !reward ? '' : `<p class="res-prize"><span class="res-spark">${P.icon('spark')}</span> <b>+${reward.sparks}</b> Sparks${reward.newBest && reward.prev ? ' <em>New best!</em>' : ''}</p>`
     + reward.stickers.map(k => `<p class="res-sticker"><span class="medal">${P.icon(k.sym)}</span> New sticker: <b>${esc(k.name)}</b></p>`).join('');
@@ -2040,7 +2040,9 @@ function card(x, y, w, h, inner) {
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 function drawBackdrop() {
-  const own = (S.g && pic(`scenes/${S.g.id}.jpg`)) || pic(`scenes/${hubKey}.jpg`);
+  const sea = opts.season && opts.season !== 'summer' ? `-${opts.season}` : '';   // e.g. backdrops/shoes-winter.jpg, else the year-round one
+  const own = (sea && ((S.g && pic(`backdrops/${S.g.id}${sea}.jpg`)) || pic(`backdrops/${hubKey}${sea}.jpg`)))
+    || (S.g && pic(`backdrops/${S.g.id}.jpg`)) || pic(`backdrops/${hubKey}.jpg`);
   if (own) { const k = Math.max(VW / own.width, VH / own.height); ctx.drawImage(own, (VW - own.width * k) / 2, (VH - own.height * k) / 2, own.width * k, own.height * k); return; }
   const bg = opts.backdrop?.img;
   if (bg) {   // until the game has its own picture: the place you came from, a little closer
