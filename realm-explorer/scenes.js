@@ -1928,6 +1928,18 @@ function begin(g) {
 }
 function choose(g) {
   if (g.out) { const go = opts[g.out]; close(); go?.(); return; }   // e.g. the picnic out in the realm itself
+  const key = `${hubKey}:${g.id}`, P = window.EmberProgress;
+  if (opts.intro && P && !P.introSeen(key)) {   // the first time a game is played it opens with a short scene
+    P.markIntro(key);
+    ui.panel.hidden = true; ui.panel.classList.remove('scene-chat');
+    const v = voice(), prev = S;
+    Promise.resolve(opts.intro({ title: g.name, sub: hub.title, line: asPlayer(g.hello), speaker: v?.name, speakerWho: v?.who, cast: [S.player, ...S.mates].map(a => a.who).filter(w => w != null) }))
+      .catch(() => {}).then(() => { if (S === prev) launch(g); });
+    return;
+  }
+  launch(g);
+}
+function launch(g) {
   ui.panel.hidden = true; ui.panel.classList.remove('scene-chat');
   begin(g);
   ENGINES[g.kind].setup(g);

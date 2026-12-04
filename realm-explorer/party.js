@@ -18,11 +18,13 @@ const MEET = {
     intro: ['Ah, Ember! I hoped it would be you coming through the hall.',
       'I’m Zendayo, though everyone calls me Zen. I’ve been looking for someone to practise the royal waltz with.',
       'Would you let me walk with you? I know every corner of the castle, and I’m told I’m not a bad dancer.'],
+    reply: 'Hello, Zen! It’s lovely to meet you.', after: 'Wonderful! Come along, then. I’ll show you the way to the ballroom.',
     joined: 'Zen falls into step beside you. “Lead on, Ember!”', again: 'Shall I come along? I’d be glad to.', stays: 'I’ll wait right here in the hall.' },
   2: { place: 'Cashamir’s Villa · Foyer', x: .3, epithet: 'Cashamir, the Icy-Blue Prince',
     intro: ['You found your way up from the lake. Welcome to my villa, Ember.',
       'I’m Cashamir. The lake, the boats and the music room are all here to share, and I’d love to show you.',
       'May I join your party? A long road is always better with friends.'],
+    reply: 'Hello, Cashamir! Your villa is beautiful.', after: 'Splendid! Let me fetch my coat. The lake is lovely at this hour.',
     joined: 'Cashamir smiles and joins you. “Where to first?”', again: 'Shall I come along? Just say the word.', stays: 'I’ll be here at the villa whenever you want me.' },
 };
 
@@ -83,6 +85,20 @@ function meet(i) {
   if (!m || meeting != null || inParty(i)) return;
   const first = !isMet(i), lines = first ? m.intro : [m.again];
   meeting = { i, n: 0, lines, first };
+  if (first && hooks.cutscene) {   // the first hello is a little scene; saying hello again is just a card
+    const lead = hooks.lead?.() ?? 0, others = (hooks.others?.() || []).filter(w => w !== i && w !== lead).slice(0, 2);
+    hooks.cutscene([
+      { bg: hooks.backdrop?.(), focus: m.x, zoom: 1.1, drift: 4 },
+      { enter: i, from: 'right', at: .7, dur: 1200, together: true },
+      { enter: lead, from: 'left', at: .34, dur: 1400, together: true },
+      ...others.map((w, k) => ({ enter: w, from: 'left', at: .2 - k * .1, dur: 1500, together: true })),
+      { say: i, text: lines[0] }, { say: lead, text: m.reply }, { say: i, text: lines[1] }, { say: i, text: lines[2] },
+      { choose: [{ label: 'Join the party', value: true, primary: true }, { label: 'Not just yet', value: false }] },
+      { sparkle: i, when: r => r }, { hop: lead, when: r => r }, { move: i, to: .5, dur: 900, when: r => r },
+      { say: i, text: m.after, when: r => r },
+    ]).then(r => { if (r) accept(); else decline(); });
+    return;
+  }
   showLine();
 }
 function showLine() {

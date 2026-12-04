@@ -593,6 +593,7 @@ function openPlay(key, game) {
     duck: on => fadeMusic(on || !musicOn ? 0 : THEME_VOLUME),   // the theme hushes for the dancing and the piano
     onClose: () => $('doorBtn').hidden || $('doorBtn').focus({ preventScroll: true }),
     game,
+    intro: info => cine(gameIntroScript(info)),   // the opening scene the first time each game is played
     guest: who => ({ name: WALKERS[who].name, who, sheet: WALKERS[who], face: { sheet: WALKERS[who], box: WALKERS[who].face } }),   // a friend a game needs opposite you (Cashamir for the boat) even when they aren't in the party
     season,   // a hub with seasonal pictures (the shoe shop) shows this season's; a game played in snow also earns the winter sticker
     title: SEASONAL[place]?.[season].titles?.[key],   // e.g. the Lilac Festival is the Winter Festival in the snow
@@ -962,10 +963,26 @@ const portrait = (i, px) => {   // a round face for the meeting card and the Day
   const w = WALKERS[i], k = px / w.face[2];
   return `<span class="pface" style="width:${px}px;height:${px}px;background-image:url('${w.img}');background-size:${w.fw * w.frames * k}px ${w.fh * k}px;background-position:${-(w.face[0] * k - px / 2)}px ${-(w.face[1] * k - px / 2)}px"></span>`;
 };
+// ---- cutscenes: the little movies when you meet someone, and before a game the first time ----
+function cineActors() {   // every walker's sprite sheet, keyed by walker number (Ember in her current gown)
+  return Object.fromEntries(WALKERS.map((w, i) => { const s = i === 0 ? GOWN_WALKS[gown] : w; return [i, { name: w.name, img: s.img, frames: s.frames, fw: s.fw, fh: s.fh, h: w.h }]; }));
+}
+const cine = script => window.EmberCutscene
+  ? window.EmberCutscene.play(script, { actors: cineActors(), portrait, duck: on => fadeMusic(musicOn ? THEME_VOLUME * (on ? .45 : 1) : 0) })
+  : Promise.resolve(null);
+function gameIntroScript(info) {
+  const crowd = info.cast.slice(0, 3), at = [.4, .26, .14];
+  const speaker = info.speakerWho != null && crowd.includes(info.speakerWho) ? info.speakerWho : { name: info.speaker || '' };
+  return [{ bg: PLACES[place].img, focus: leaderX / worldW, zoom: 1.08, drift: 4, dur: 6000 },
+    { title: info.title, sub: info.sub, dur: 1100 },
+    ...crowd.map((w, k) => ({ enter: w, from: 'left', at: at[k], dur: 1100 + k * 150, together: true })),
+    ...(info.line ? [{ say: speaker, text: info.line }] : []),
+    { hop: crowd[0] }];
+}
 function buildRoster() {
   const EP = window.EmberParty;
   if (!EP) { $('alongGroup').hidden = true; return; }
-  EP.init({ portrait, setLead: i => setLead(i, true), say, onJoin: syncRoster, refocus: () => $('stage').focus?.({ preventScroll: true }) });
+  EP.init({ portrait, setLead: i => setLead(i, true), say, cutscene: cine, backdrop: () => PLACES[place].img, lead: () => lead, others: () => party(), onJoin: syncRoster, refocus: () => $('stage').focus?.({ preventScroll: true }) });
   EP.onChange(syncRoster);
   WALKERS.forEach((w, i) => {
     if (!i) return;

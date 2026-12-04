@@ -46,7 +46,7 @@ const STICKERS = [
 ];
 
 // ---- the save file ----
-const blank = () => ({ v: 1, sparks: 0, earned: 0, best: {}, plays: {}, info: {}, places: {}, seasons: {}, stickers: {} });
+const blank = () => ({ v: 1, sparks: 0, earned: 0, best: {}, plays: {}, info: {}, places: {}, seasons: {}, stickers: {}, seen: {} });
 let state = blank();
 const listeners = [], awardListeners = [];
 const extraStickers = [], extraTabs = [];   // other systems (the party and its days) add their own
@@ -101,6 +101,8 @@ function grant(id) {   // returns the sticker if it was new
   state.stickers[id] = Date.now(); changed(); return k;
 }
 function bonus(n) { if (n > 0) { earn(n); changed(); } }
+const introSeen = key => !!state.seen[key];
+const markIntro = key => { state.seen[key] = 1; save(); };   // each game's little opening scene plays the first time only
 function addTab(tab) { if (!extraTabs.some(t => t.id === tab.id)) extraTabs.push(tab); }
 
 // ---- a little message that slides in over the stage ----
@@ -208,7 +210,7 @@ const close = () => { if (dlg?.open) dlg.close(); };
 
 load();
 window.EmberProgress = {
-  award, visit, open, close, toast, icon, STICKERS, addStickers, grant, bonus, addTab, refresh: () => { if (dlg?.open) render(); },
+  award, visit, open, close, toast, icon, STICKERS, introSeen, markIntro, addStickers, grant, bonus, addTab, refresh: () => { if (dlg?.open) render(); },
   onAward: f => awardListeners.push(f),
   isOpen: () => !!dlg?.open,
   state: () => state,
