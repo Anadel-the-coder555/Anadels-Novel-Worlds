@@ -557,6 +557,7 @@ function enterPlace(i, from) {
   document.querySelectorAll('#places .place').forEach(b => b.setAttribute('aria-current', Number(b.dataset.place) === (P.area ? place : outdoor) ? 'true' : 'false'));
   $('placard').textContent = P.name; placardT = 2.2;
   caption('');
+  hushChat(); chat.gap = Math.min(chat.gap, 3);
   window.EmberProgress?.visit(P.name, { quiet: !$('title').hidden });
   window.EmberParty?.visit(P.name, lead);   // a step of today's chapter, if this is the place it names   // the first time here pays a few Sparks
 }
@@ -588,7 +589,7 @@ function openPlay(key, game) {
   keys.left = keys.right = keys.hurry = false;
   if (!window.EmberScenes?.has(key)) return;
   // the games play on the stage with the whole party: the leader plays, the others join in
-  door = null; $('doorBtn').hidden = $('talkBtn').hidden = true; caption(''); $('speech').classList.remove('on');
+  door = null; $('doorBtn').hidden = $('talkBtn').hidden = true; caption(''); $('speech').classList.remove('on'); hushChat();
   window.EmberScenes.start(key, {
     cast: party().map(wi => ({ name: WALKERS[wi].name, who: wi, sheet: wi === 0 ? GOWN_WALKS[gown] : WALKERS[wi], face: { sheet: WALKERS[wi], box: WALKERS[wi].face } })),
     backdrop: { img: PLACES[place].bgImg, at: leaderX / worldW },
@@ -705,10 +706,32 @@ function pickGown(i) {
     sparkles.push({ x: EMBER_X + Math.cos(a) * r * 150, y: 300 + Math.sin(a) * r * 230, life: .6 + Math.random() * .6, age: 0, sz: 3 + Math.random() * 5 });
   }
 }
-function say(text) {
+function say(text, chatLine = false) {
   const el = $('speech');
-  el.textContent = asLead(text);
+  if (!chatLine) hushChat();
+  el.textContent = chatLine ? text : asLead(text);   // friends' own banter names everyone, so the leader swap would garble it
+  el.classList.toggle('act', chatLine && !window.EmberChatter.isSpeech(text));
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');   // restart the pop
+}
+
+// ---- banter: the party talks to each other as they walk (chatter.js holds the lines) ----
+// A conversation starts after a few steps, then another every so often. Only walking (and a little standing) counts toward the gap.
+const chat = { gap: 3.5, lines: [], wait: 0, on: false };
+function hushChat() { chat.lines = []; if (chat.on) { chat.on = false; chat.gap = 9 + Math.random() * 5; } }
+function updateChat(dt, walking) {
+  const C = window.EmberChatter;
+  if (!C || window.EmberParty?.isMeeting?.()) return;
+  if (chat.lines.length || chat.on) {
+    chat.wait -= dt;
+    if (chat.wait > 0) return;
+    if (chat.lines.length) { const line = chat.lines.shift(); say(line, true); chat.on = true; chat.wait = C.linger(line); return; }
+    chat.on = false; $('speech').classList.remove('on'); $('speech').classList.remove('act'); chat.gap = 8 + Math.random() * 7; return;
+  }
+  chat.gap -= dt * (walking ? 1 : .35);
+  if (chat.gap > 0 || nearbyResident) return;
+  const lines = C.next(party(), PLACES[place].name);
+  if (!lines) { chat.gap = 12; return; }
+  chat.lines = lines; chat.wait = 0;
 }
 
 // ---- picnics: laid out on the grass in the scene itself, with the party standing round the blanket ----
@@ -1183,6 +1206,7 @@ function update(dt) {
     s.x = x; s.facing = slot === 0 ? f : (Math.abs(dx) > .01 ? Math.sign(dx) : s.facing);
   });
 
+  updateChat(dt, moving);
   const target = clamp(leaderX - VW / 2 + facing * 90, 0, worldW - VW);
   camX += (target - camX) * Math.min(1, dt * (reduceMotion ? 20 : 4));
 
@@ -1202,7 +1226,7 @@ function update(dt) {
   nearbyResident = fadeDir ? null : RESIDENTS.find(r => r.img_ && r.place === place && Math.abs(leaderX - r.x * worldW) < 135) || (friend && { name: friend.name, companion: friend.who, met: friend.met }) || null;
   $('talkBtn').hidden = !nearbyResident || !!window.EmberParty?.isMeeting();
   if (nearbyResident) $('talkLabel').textContent = nearbyResident.companion != null && !nearbyResident.met ? `Meet ${nearbyResident.name}` : `Talk to ${nearbyResident.name}`;
-  if (!nearbyResident) $('speech').classList.remove('on');
+  if (!nearbyResident && !chat.on) $('speech').classList.remove('on');
   caption(fadeDir ? '' : best || '');
 
   updateAmbient(dt, P.ambient);

@@ -1167,14 +1167,14 @@ const HUBS = {
       pantry: WORKSHOP, dishes: BUILDS, praise: ['Good and true!', 'Steady hands!', 'That’s the way.', 'Fine work.'], vessel: '🪵', ovenIcon: '✨', ovenName: 'polishing bench', made: 'things', doneIcon: '🪚',
       hello: 'Mind the shavings! Fetch from the racks at the back and bring it to the bench.', doneText: 'Three fine pieces, and sawdust in everyone’s hair.' },
   ] },
-  dress: { title: 'Lorelei’s Dress Shop', host: 'lorelei', greet: 'Ember, darling, hello! Come in, come in. Isn’t the new silk lovely?', offer: 'I’m cutting a ball gown this morning. Would you like to hold the scissors?', games: [
+  dress: { title: 'Lorelei’s Dress Shop', host: 'lorelei', greet: 'Ember, darling, hello! Come in, come in. Isn’t the new silk lovely? Eason sent over the ribbon for the hem this morning. He always picks the loveliest, and he never charges me enough.', offer: 'I’m cutting a ball gown this morning. Would you like to hold the scissors?', games: [
     { id: 'silk', kind: 'trace', name: 'Cut the silk for a ball gown', icon: '✂️', blurb: 'Follow Lorelei’s chalk lines with the scissors. The neater you cut, the finer the gown.', host: 'lorelei',
       time: 30, tol: 22, hello: 'The silk is all laid out! Cut along my chalk, and try not to wobble.' },
   ] },
-  haberdashery: { title: 'Eason’s Haberdashery', host: 'eason', hostAt: [905, 500], floor: [468, FY1], greet: 'Good day, Ember! Ribbons, buttons, hats… welcome to my little shop.', offer: 'I’ve just spilled the whole button tin, and customers are coming. Will you help me find their buttons?', games: [
+  haberdashery: { title: 'Eason’s Haberdashery', host: 'eason', hostAt: [905, 500], floor: [468, FY1], greet: 'Good day, Ember! Ribbons, buttons, hats… welcome to my little shop. Lilac ribbon sells terribly well today. Well. To one customer in particular. For business, naturally. Is the dress shop busy? Not that I was looking.', offer: 'I’ve just spilled the whole button tin, and customers are coming. Will you help me find their buttons?', games: [
     { id: 'buttons', kind: 'buttons', name: 'The spilled button tin', icon: '🔘', blurb: 'Customers show the button they’ve lost. Find its exact twin before your friends do.', host: 'eason', rounds: 7,
       hello: 'Oh dear, the button tin! And here come the customers…', doneIcon: '🔘', doneTitle: s => `${s} points for sharp eyes`,
-      doneText: s => s >= 14 ? 'Eason says he has never seen sharper eyes.' : 'Every coat is buttoned up at last.' },
+      doneText: s => s >= 14 ? 'Eason says he has never seen sharper eyes. Then he slips one pearl button into an envelope marked “For the dress shop”, and pretends you didn’t see.' : 'Every coat is buttoned up at last. One tiny pearl button is left over, and Eason tucks it carefully into his waistcoat pocket.' },
   ] },
   shoes: { title: 'Leighton’s Shoe Shop', host: 'leighton', hostAt: [872, 462], floor: [436, FY1], greet: 'Hello, Ember! Welcome. Slippers, dancing shoes or boots today?', offer: 'Someone has muddled every box in my stockroom. Will you help me find the pairs?', games: [
     { id: 'stockroom', kind: 'pairs', name: 'The muddled stockroom', icon: '👠', blurb: 'One shoe to a box. Find the pairs before your friends, and keep an eye on the mice!', host: 'leighton', time: 80,
