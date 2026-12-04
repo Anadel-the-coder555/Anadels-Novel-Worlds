@@ -210,6 +210,15 @@ setImmediate(() => {
   g.walkOff('left'); settle(); assert.equal(g.state().place, 31);
   doorAt(31, .5, 30);
   console.log('Passed the villa gardens and the animal garden behind the terrace, and back.');
+  // the Byzantine Palace: from the villa lakeside, in through the grounds, hall and gallery to the banquet hall, and back
+  {
+    const at = n => g.PLACES.findIndex(p => p.name === 'Byzantine Palace · ' + n);
+    const [gr, hl, ga, di] = ['Grounds', 'Grand Hall', 'Gallery', 'Banquet Hall'].map(at);
+    [gr, hl, ga, di].forEach(i => assert(i > 0));
+    doorAt(22, .8, gr); doorAt(gr, .69, hl); doorAt(hl, .5, ga); doorAt(ga, .9, di); doorAt(di, .17, ga); doorAt(ga, .09, hl); doorAt(hl, .1, gr); doorAt(gr, .04, 22);
+    ['grounds', 'hall', 'gallery', 'dining'].forEach((n, k) => { g.enterPlace([gr, hl, ga, di][k], .5); g.render(); assert(draws.some(d => d[0].source === `backdrops/palace-${n}.jpg`), n); });
+    console.log('Passed the Byzantine Palace: grounds, grand hall, gallery and banquet hall, and back to the lakeside.');
+  }
   // Petra Island: the training island's fortress, from the atlas, and in through the great doors
   const petra = g.LANDS.find(l => l.key === 'petra'), fortress = g.PLACES.findIndex(p => p.name === 'Petra Island · The Fortress');
   assert.equal(petra.to[0], fortress, 'Petra Island can be visited from the atlas');
