@@ -223,7 +223,8 @@ const VILLA = PLACES.findIndex(p => p.name === 'Cashamir’s Villa · Lakeside')
 const PETRA = PLACES.findIndex(p => p.name === 'Petra Island · The Fortress'), PETRA_HALL = PETRA + 1;
 PLACES[PETRA].doors[0][1] = PETRA_HALL; PLACES[PETRA_HALL].doors[0][1] = PETRA;
 const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;
-// ---- seasons: DeVine Palace, the Lilac Fields, Emerald Forest, the treehouse kitchen and bedrooms, the villa foyer and animal garden, and Petra's fortress (winter only) follow the calendar. Spring is March to May, summer June to August,
+// ---- seasons: DeVine Palace, the Lilac Fields, Emerald Forest, the treehouse kitchen and bedrooms, the castle hall and ballroom, the villa foyer, library (fall only),
+// dining room, gardens and animal garden, and Petra's fortress (winter only) follow the calendar; so does Leighton's shoe shop (scenes.js). Spring is March to May, summer June to August,
 // fall September to November and winter December to February. A timer checks the date every minute, so the
 // places change on their own if the season turns while you play. For testing: index.html?season=winter
 // Summer is each place's own picture and words; the other seasons swap in their picture, the things drifting
@@ -231,6 +232,9 @@ const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;
 const SEASONS = { spring: { icon: '🌸', name: 'Spring' }, summer: { icon: '☀️', name: 'Summer' }, fall: { icon: '🍁', name: 'Fall' }, winter: { icon: '❄️', name: 'Winter' } };
 const VALLEY = 0, LAVENDER = 1, ASPEN = 2, KITCHEN = 3, LOFT = 5, ROSE = 6;
 const FOYER = PLACES.findIndex(p => p.name === 'Cashamir’s Villa · Foyer'), ANIMALS = PLACES.findIndex(p => p.name === 'Cashamir’s Villa · Animal Garden');
+const named = name => PLACES.findIndex(p => p.name === name);
+const STUDY = named('Mountain Bedroom'), HALL = named('Castle Hall'), BALLROOM = named('Royal Ballroom'), LIBRARY = named('Cashamir’s Villa · Library'),
+  DINING = named('Cashamir’s Villa · Dining Room'), GARDENS = named('Cashamir’s Villa · Gardens');
 const SEASONAL = {
   [VALLEY]: {
     spring: { img: 'backdrops/castle-valley-spring.jpg', ambient: 'petals',
@@ -313,11 +317,60 @@ const SEASONAL = {
         [.8, 'Shields and spears stand in racks beside the snowy stables.'], [.93, 'A white horse and a chestnut look out from their stable, with a wreath on the door.']],
       doors: { 0: ['Enter the fortress', 'Lanterns glow either side of the great golden doors, beneath a winter wreath.'] } },
   },
+  [STUDY]: {   // the treehouse's Mountain Bedroom: spring is the same as summer
+    fall: { img: 'backdrops/treehouse-study-fall.jpg', ambient: 'motes',
+      spots: [[.18, 'A big bed piled with quilts and a plaid throw, lit by an old lantern.'], [.52, 'A window seat looks out over golden aspens to the mountains.'],
+        [.83, 'A writing desk beneath a window full of red and orange leaves.'], [.03, 'Back through to the loft bedroom.']] },
+    winter: { img: 'backdrops/treehouse-study-winter.jpg', ambient: 'motes',
+      spots: [[.18, 'A big bed piled with soft blankets, lit by an old lantern.'], [.52, 'A window seat looks out on snowy pines and the mountains.'],
+        [.83, 'A writing desk beside a frosty window, with a sprig of winter greenery.'], [.03, 'Back through to the loft bedroom.']] },
+  },
+  [HALL]: {   // the castle hall: spring is the same as summer
+    fall: { img: 'backdrops/castle-hall-fall.jpg', ambient: 'motes',
+      spots: [[.03, 'The ballroom lies to the left, through the grand archway.'], [.25, 'Garlands of autumn leaves hang above the benches, with pumpkins at their feet.'],
+        [.5, 'Urns of orange flowers line the grand staircase beneath the great arched window.'], [.73, 'Polished armour stands guard beside the castle doors.']] },
+    winter: { img: 'backdrops/castle-hall-winter.jpg', ambient: 'motes',
+      spots: [[.03, 'The ballroom lies to the left, through the grand archway.'], [.25, 'Evergreen garlands and wreaths with golden bows hang above the benches.'],
+        [.5, 'Two glittering Christmas trees stand either side of the grand staircase.'], [.73, 'Polished armour stands guard beside the castle doors.']] },
+  },
+  [BALLROOM]: {   // spring is the same as summer
+    fall: { img: 'backdrops/castle-ballroom-fall.jpg', ambient: 'motes',
+      spots: [[.08, 'A fire crackles beside the grand piano.'], [.3, 'Crystal chandeliers scatter golden light across the marble.'],
+        [.5, 'Urns of autumn flowers line the wide dance floor beneath the dove banners.'], [.75, 'Tall windows look over red and gold trees to the lake.'],
+        [.96, 'The castle hall is through the archway on the right.']] },
+    winter: { img: 'backdrops/castle-ballroom-winter.jpg', ambient: 'motes',
+      spots: [[.08, 'A fire crackles beside the grand piano.'], [.3, 'Christmas trees glitter beneath the crystal chandeliers.'],
+        [.5, 'Evergreen garlands hang over the wide dance floor.'], [.75, 'Tall windows look out on snowy pines and the frozen lake.'],
+        [.96, 'The castle hall is through the archway on the right.']] },
+  },
+  [LIBRARY]: {   // Cashamir's villa library: only fall has its own picture so far
+    fall: { img: 'backdrops/byzantine-library-fall.jpg', ambient: 'motes',
+      spots: [[.12, 'Autumn leaves trail along the shelves beside the rolling ladder.'], [.27, 'An armchair with a russet throw, and pumpkins on the floor beside it.'],
+        [.4, 'A window seat looks out through golden trees to the mountains.'], [.68, 'A white grand piano stands open, with autumn flowers on its lid.'], [.9, 'More shelves climb to the ceiling, packed with books.']] },
+  },
+  [DINING]: {   // spring is the same as summer
+    fall: { img: 'backdrops/byzantine-dining-fall.jpg', ambient: 'motes',
+      spots: [[.12, 'A carved sideboard holds a bowl of apples and autumn flowers.'], [.35, 'Tall windows look out on red and gold trees by the lake.'],
+        [.5, 'The long table is set with candelabra, pumpkins and a great bowl of autumn blooms.'], [.86, 'Flame-red branches stand beside the crackling fireplace.'], [.95, 'Autumn garlands hang beneath the gilded mirror over the mantel.']] },
+    winter: { img: 'backdrops/byzantine-dining-winter.jpg', ambient: 'motes',
+      spots: [[.12, 'A carved sideboard with winter greenery and a bowl of fruit.'], [.35, 'Tall windows look out on snowy pines and the mountains.'],
+        [.5, 'The long table is set with candelabra and a great bowl of white flowers.'], [.86, 'A Christmas tree glitters beside the crackling fireplace.'], [.95, 'Evergreen garlands hang beneath the gilded mirror over the mantel.']] },
+  },
+  [GARDENS]: {   // spring is the same as summer
+    fall: { img: 'backdrops/byzantine-garden-fall.jpg', ambient: 'fall',
+      spots: [[.06, 'Carved stone urns overflow with autumn flowers.'], [.25, 'Clipped box hedges line beds of red and gold.'],
+        [.62, 'An old stone bridge arches over the far end of the garden lake.'], [.86, 'Tall cypresses stand among the flame-coloured trees.']],
+      doors: { 0: ['Have a picnic among the autumn trees', 'A lawn scattered with fallen leaves, with the garden lake beyond.'] } },
+    winter: { img: 'backdrops/byzantine-garden-winter.jpg', ambient: 'snow',
+      spots: [[.06, 'Snow caps the carved stone urns, with roses still peeping through.'], [.25, 'Clipped box hedges wear a coat of snow.'],
+        [.62, 'An old stone bridge arches over the far end of the icy garden lake.'], [.86, 'Snowy fir trees glitter with little lights.']],
+      doors: { 0: ['Have a snowy picnic among the roses', 'A snowy lawn between the rose beds, with the garden lake beyond. Wrap up warm!'] } },
+  },
 };
 // summer is the place as it was painted first, and so is any season without its own picture
 for (const i in SEASONAL) {
   const P = PLACES[i];
-  SEASONAL[i].summer = { img: P.img, ambient: P.ambient, spots: P.spots, doors: Object.fromEntries(P.doors.map((d, k) => [k, [d[3], d[4]]])) };
+  SEASONAL[i].summer = { img: P.img, ambient: P.ambient, spots: P.spots, doors: Object.fromEntries((P.doors || []).map((d, k) => [k, [d[3], d[4]]])) };
   for (const s in SEASONS) SEASONAL[i][s] = SEASONAL[i][s] || SEASONAL[i].summer;
 }
 const MONTH_SEASON = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
@@ -504,6 +557,7 @@ function openPlay(key, game) {
     duck: on => fadeMusic(on || !musicOn ? 0 : THEME_VOLUME),   // the theme hushes for the dancing and the piano
     onClose: () => $('doorBtn').hidden || $('doorBtn').focus({ preventScroll: true }),
     game,
+    season,   // a hub with seasonal pictures (the shoe shop) shows this season's
     title: SEASONAL[place]?.[season].titles?.[key],   // e.g. the Lilac Festival is the Winter Festival in the snow
     picnic: () => startPicnic([2, .3]),   // Evelynn's kitchen: carry the basket out to the lake in Emerald Forest
   });
