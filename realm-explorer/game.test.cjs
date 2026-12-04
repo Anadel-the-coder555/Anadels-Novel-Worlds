@@ -249,7 +249,7 @@ setImmediate(() => {
       at(month); await g.checkSeason(); settle();
       const want = expect[month];
       assert.equal(g.state().season, want, `month ${month + 1} is ${want}`);
-      for (const [i, picture, sameAsSummer] of [[0, 'castle-valley'], [1, 'lavender-fields', ['spring']], [2, 'aspen-meadow'], [7, 'lavender-village'], [3, 'treehouse-kitchen', ['spring']], [5, 'treehouse-loft', ['spring']], [6, 'treehouse-rose', ['spring']], [23, 'byzantine-foyer', ['spring']], [32, 'byzantine-animal-garden', ['spring']], [g.PLACES.findIndex(p => p.name === 'Petra Island · The Fortress'), 'petra-fortress', ['spring', 'fall']],
+      for (const [i, picture, sameAsSummer] of [[0, 'castle-valley'], [1, 'lavender-fields', ['spring']], [2, 'aspen-meadow'], [7, 'lavender-village'], [g.PLACES.findIndex(p => p.name === 'Lilac Fields Village · Inn Street'), 'lavender-village-inn'], [3, 'treehouse-kitchen', ['spring']], [5, 'treehouse-loft', ['spring']], [6, 'treehouse-rose', ['spring']], [23, 'byzantine-foyer', ['spring']], [32, 'byzantine-animal-garden', ['spring']], [g.PLACES.findIndex(p => p.name === 'Petra Island · The Fortress'), 'petra-fortress', ['spring', 'fall']],
           ...[['Mountain Bedroom', 'treehouse-study', ['spring']], ['Castle Hall', 'castle-hall', ['spring']], ['Royal Ballroom', 'castle-ballroom', ['spring']], ['Cashamir’s Villa · Library', 'byzantine-library', ['spring', 'winter']],
             ['Cashamir’s Villa · Dining Room', 'byzantine-dining', ['spring']], ['Cashamir’s Villa · Gardens', 'byzantine-garden', ['spring']]].map(([name, ...rest]) => [g.PLACES.findIndex(p => p.name === name), ...rest])]) {
         const S = g.SEASONAL[i][want], img = want === 'summer' || sameAsSummer?.includes(want) ? `backdrops/${picture}.jpg` : `backdrops/${picture}-${want}.jpg`;
@@ -268,6 +268,6 @@ setImmediate(() => {
       assert.equal(opened.at(-1).options.season, want, 'the scenes are told the season (the shoe shop has its own fall and winter pictures)');
     }
     sandbox.Date = RealDate;
-    console.log('Passed the seasons in DeVine Palace, the Lilac Fields, the village market square, Emerald Forest and the treehouse kitchen and bedrooms, the castle hall and ballroom, the villa foyer, library, dining room, gardens and animal garden, and Petra’s fortress: spring, summer, fall and winter follow the calendar.');
+    console.log('Passed the seasons in DeVine Palace, the Lilac Fields, the village market square and Inn Street, Emerald Forest and the treehouse kitchen and bedrooms, the castle hall and ballroom, the villa foyer, library, dining room, gardens and animal garden, and Petra’s fortress: spring, summer, fall and winter follow the calendar.');
   })().catch(e => { console.error(e); process.exit(1); });
 });

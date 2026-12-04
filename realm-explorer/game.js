@@ -231,7 +231,7 @@ const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;
 // through the air, the captions (`spots`) and some door words (`doors`: door number → [button, description]).
 const SEASONS = { spring: { icon: '🌸', name: 'Spring' }, summer: { icon: '☀️', name: 'Summer' }, fall: { icon: '🍁', name: 'Fall' }, winter: { icon: '❄️', name: 'Winter' } };
 const VALLEY = 0, LAVENDER = 1, ASPEN = 2, KITCHEN = 3, LOFT = 5, ROSE = 6;
-const VILLAGE = PLACES.findIndex(p => p.name === 'Lilac Fields Village');
+const VILLAGE = PLACES.findIndex(p => p.name === 'Lilac Fields Village'), INN = PLACES.findIndex(p => p.name === 'Lilac Fields Village · Inn Street');
 const FOYER = PLACES.findIndex(p => p.name === 'Cashamir’s Villa · Foyer'), ANIMALS = PLACES.findIndex(p => p.name === 'Cashamir’s Villa · Animal Garden');
 const named = name => PLACES.findIndex(p => p.name === name);
 const STUDY = named('Mountain Bedroom'), HALL = named('Castle Hall'), BALLROOM = named('Royal Ballroom'), LIBRARY = named('Cashamir’s Villa · Library'),
@@ -292,6 +292,32 @@ const SEASONAL = {
         [.93, 'The haberdasher has ribbons, buttons, spools of thread and hats for sale, all warm inside.']],
       doors: { 0: ['Return to Lilac Fields', 'The snowy path back to the Lilac Fields starts at the edge of the square.'],
         2: ['Star in a village play', 'A little stage stands beside the snowy fountain. The players are looking for a leading lady.'] } },
+  },
+  [INN]: {   // the village's Inn Street: summer is the sunny street of flower-covered balconies
+    spring: { img: 'backdrops/lavender-village-inn-spring.jpg', ambient: 'petals',
+      spots: [[.08, 'The shoemaker displays slippers and sturdy walking shoes, with blossom climbing the wall.'],
+        [.26, 'Wooden rocking horses and teddies fill the toy shop, and tulips line the doorstep.'],
+        [.42, 'Books spill onto tables outside the village bookshop.'],
+        [.64, 'The inn is wreathed in blossom, with seats outside in the spring sunshine.'],
+        [.83, 'The flower shop is bursting with tulips, hyacinths and fresh blossoms.'],
+        [.96, 'The café serves tea and pastries beside the cobbled street.']],
+      doors: { 0: ['Return to the market square', 'The blossoming market square is back along the street to the left.'] } },
+    fall: { img: 'backdrops/lavender-village-inn-fall.jpg', ambient: 'fall',
+      spots: [[.08, 'The shoemaker displays slippers and sturdy walking boots, with red leaves climbing the wall.'],
+        [.26, 'Wooden rocking horses and teddies fill the toy shop, with pumpkins on the doorstep.'],
+        [.42, 'Books spill onto tables outside the village bookshop.'],
+        [.64, 'The inn glows red and gold, with seats outside among the fallen leaves.'],
+        [.83, 'The flower shop is full of chrysanthemums and golden wheat.'],
+        [.96, 'The café serves spiced tea and pastries beside the leaf-strewn street.']],
+      doors: { 0: ['Return to the market square', 'The market square, hung with autumn leaves, is back along the street to the left.'] } },
+    winter: { img: 'backdrops/lavender-village-inn-winter.jpg', ambient: 'snow',
+      spots: [[.08, 'The shoemaker displays slippers and warm boots, with a wreath on the door.'],
+        [.26, 'Teddies and rocking horses fill the toy shop, and a red bow hangs over the door.'],
+        [.42, 'Books are stacked beside the snowy doorway of the village bookshop.'],
+        [.64, 'The inn is draped in garlands and fairy lights, warm and glowing in the snow.'],
+        [.83, 'The flower shop is sweet with lavender and holly beneath the snow.'],
+        [.96, 'The café serves hot chocolate and pastries beside the snowy street.']],
+      doors: { 0: ['Return to the market square', 'The snowy market square is back along the street to the left.'] } },
   },
   [ASPEN]: {
     spring: { img: 'backdrops/aspen-meadow-spring.jpg', ambient: 'petals',
