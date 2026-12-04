@@ -175,7 +175,7 @@ setImmediate(() => {
   const sceneSource = fs.readFileSync(path.join(__dirname, 'scenes.js'), 'utf8');
   for (const key of hubs) assert(new RegExp(`['\\s]${key}'?: \\{ title`).test(sceneSource), `hub ${key} exists in scenes.js`);
   const cast = opened.at(-1).options.cast;
-  assert.equal(cast.length, 4, 'the whole party joins the game'); assert.equal(cast[0].name, 'Ember'); assert.equal(cast[0].sheet.img, 'walk-blush.png');
+  assert.equal(cast.length, 5, 'the whole party joins the game'); assert.equal(cast[4].name, 'Brielle'); assert.equal(cast[0].name, 'Ember'); assert.equal(cast[0].sheet.img, 'walk-blush.png');
   console.log(`Passed ${playDoors.length} game doors across Celedonia and Byzantine, opening ${hubs.size} hubs without moving the party.`);
 
   const byz = g.LANDS.find(l => l.key === 'byzantine');

@@ -431,6 +431,8 @@ const WALKERS = [
   { name: 'Lila-Bella', img: 'lila-bella.png', frames: 4, fw: 282, fh: 356, ax: 152, h: 166, face: [176, 52, 84] },
   { name: 'Icy-Blue Prince', img: 'blue-prince.png', frames: 8, cycle: 210, fw: 253, fh: 420, ax: 123, h: 216, face: [133, 31, 61] },
   { name: 'Ivory & Gold Prince', img: 'ivory-prince.png', frames: 8, cycle: 185, fw: 231, fh: 420, ax: 113, h: 218, face: [122, 32, 61] },
+  // Brielle, from Forgotten Beginning, in her white-and-black dress
+  { name: 'Brielle', img: 'brielle.png', frames: 8, cycle: 165, fw: 272, fh: 420, ax: 138, h: 200, face: [134, 40, 72] },
 ];
 // Gown order matches the wardrobe. Keep Ember's height and stride while swapping
 // the sheet and its torso anchor, so her position in the party stays the same.
@@ -487,7 +489,7 @@ const keys = { left: false, right: false, hurry: false };
 const sizeAt = () => PLACES[place].scale || 1;
 function resetTrail(x, dir) {
   trail = [];
-  const n = Math.ceil(SPACING * sizeAt() * 3 / SAMPLE) + 2;
+  const n = Math.ceil(SPACING * sizeAt() * (WALKERS.length - 1) / SAMPLE) + 2;
   for (let k = n; k >= 0; k--) trail.push({ x: x - dir * k * SAMPLE, f: dir });
 }
 function pushTrail(x, dir) {
@@ -708,7 +710,7 @@ function blanketGeom() {
 }
 function onBlanket(G, u, v) { return { x: G.cx + u * lerp(G.hb, G.hf, v), y: lerp(G.yb, G.yf, v), k: G.s * (.86 + .14 * v) }; }
 // the party stands round the blanket: the leader and one friend at each end, the others a little further out
-const PICNIC_STAND = [[-305, 1], [305, -1], [-405, 1], [405, -1]];
+const PICNIC_STAND = [[-305, 1], [305, -1], [-405, 1], [405, -1], [-505, 1]];
 function placePartyForPicnic() {
   const s = sizeAt();
   party().forEach((wi, slot) => {
@@ -885,7 +887,7 @@ function drawPicnicThing(G, it) {
 }
 function drawPicnic() {
   const order = party();
-  [3, 2, 1, 0].forEach(slot => { if (order[slot] !== undefined) drawWalker(order[slot], slot > 1 ? 1 : 0); });
+  [4, 3, 2, 1, 0].forEach(slot => { if (order[slot] !== undefined) drawWalker(order[slot], slot > 1 ? 1 : 0); });
   const G = blanketGeom();
   drawBlanket(G);
   picnicDrawList().forEach(it => drawPicnicThing(G, it));

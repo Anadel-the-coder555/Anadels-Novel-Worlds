@@ -89,7 +89,7 @@ function makeActor(def, x, y, extra = {}) {
 function setupCast(g) {
   const cast = opts.cast || [];
   S.player = makeActor(cast[0] || { name: 'Ember' }, 300, 482, { speed: 275, isPlayer: true });
-  S.mates = cast.slice(1).map((c, i) => makeActor(c, 560 + i * 150, i % 2 ? 500 : 440));
+  S.mates = cast.slice(1).map((c, i) => makeActor(c, 520 + i * 115, i % 2 ? 500 : 440));
   S.mates.forEach(m => { m.facing = -1; });
   const hostKey = g ? g.host : hub.host;
   S.host = hostKey ? makeActor(npc(hostKey), 870, 430, { facing: -1, speed: 160 }) : null;
