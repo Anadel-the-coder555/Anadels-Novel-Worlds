@@ -92,7 +92,8 @@ const PLACES = [
     spots: [[.25, 'Pale green curtains drape the carved canopy bed.'], [.6, 'The writing desk looks out over the mountains and lake.'],
       [.78, 'A cushioned chaise and a gold-framed mirror catch the sunlight.']],
     doors: [[.08, 11, .12, 'Return to the left corridor', 'The bedroom door opens onto the left corridor.'],
-      [.9, 15, .08, 'Go next door to the nursery', 'The adjoining room is the royal children’s playroom.']] },
+      [.9, 15, .08, 'Go next door to the nursery', 'The adjoining room is the royal children’s playroom.'],
+      [.75, 'dress', null, 'Dress up Ember', "Lila-Bella has laid out Ember's gowns by the gold-framed mirror."]] },
   { name: 'Dark-Green Bedroom', inside: 0, area: 'upstairs · right wing', img: 'backdrops/castle-bedroom-dark.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'motes',
     spots: [[.25, 'Deep green velvet and golden embroidery cover the canopy bed.'], [.52, 'A writing desk stands beneath the great arched window.'],
       [.78, 'Books fill the alcove beside a sofa and a glowing fireplace.']],
@@ -702,10 +703,15 @@ try {
   const saved = Number(localStorage.getItem('realm-ember-gown'));
   if (Number.isInteger(saved) && saved >= 0 && saved < GOWNS.length) gown = prevGown = saved;
 } catch (_) { /* The wardrobe also works when storage is unavailable. */ }
+// Ember dresses up in whichever bedroom she's in: the Rose Bedroom in the treehouse, or the light-green bedroom she wakes in.
+// From anywhere else, she goes to her own bedroom if she's still in her nightgown, and to the Rose Bedroom otherwise.
+const LIGHT_BEDROOM = PLACES.findIndex(P => P.name === 'Light-Green Bedroom');
+const DRESS_AT = { 6: .57, [LIGHT_BEDROOM]: .75 };   // how far along each room the mirror view is centred
 function openDressUp() {
   if (picnic) return;
   fadeTo(() => {
-    if (place !== 6) enterPlace(6, .57);
+    const room = place in DRESS_AT ? place : nightgown ? LIGHT_BEDROOM : 6;
+    if (place !== room) enterPlace(room, DRESS_AT[room]);
     dressing = true; keys.left = keys.right = keys.hurry = false;
     document.body.classList.add('dressing');
     $('dressPanel').hidden = false;
@@ -723,7 +729,7 @@ function closeDressUp() {
     dressing = false; sparkles = [];
     document.body.classList.remove('dressing');
     $('dressPanel').hidden = true; $('speech').classList.remove('on');
-    $('placeNum').textContent = 'in the treehouse';
+    $('placeNum').textContent = placeLabel(PLACES[place]);
     $('dressStart').focus({ preventScroll: true });
   });
 }
@@ -1387,7 +1393,7 @@ function drawWalker(wi, depth) {
 const EMBER_X = 600, EMBER_H = 440, EMBER_FEET = 526;
 function renderDressUp() {
   const P = PLACES[place], bh = 780, bw = worldW * bh / BG_H;
-  ctx.drawImage(P.bgImg, -(.57 * bw - 470), -112, bw, bh);
+  ctx.drawImage(P.bgImg, -((DRESS_AT[place] ?? .57) * bw - 470), -112, bw, bh);
   const v = ctx.createRadialGradient(480, 300, 160, 480, 300, 620);
   v.addColorStop(0, 'rgba(40,20,8,0)'); v.addColorStop(1, 'rgba(40,20,8,.5)');
   ctx.fillStyle = v; ctx.fillRect(0, 0, VW, VH);
