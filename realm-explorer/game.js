@@ -630,10 +630,13 @@ const LANDS = [
   { key: 'celadonia', name: 'Celadonia', x: .79, y: .274, w: .19, h: .07, to: [0, .5], note: 'Ember’s home' },
   { key: 'azurea', name: 'Azurea', x: .069, y: .72, w: .15, h: .07, to: [19, .5], note: 'The blue land' },
   { key: 'xanthe', name: 'Xanthe', x: .1, y: .176, w: .16, h: .07 },
-  { key: 'byzantine', name: 'Byzantine', x: .13, y: .915, w: .17, h: .07, to: [VILLA, .85], note: 'Cashamir’s villa on the lake' },
+  { key: 'byzantine', name: 'Byzantine', x: .13, y: .915, w: .17, h: .07, to: [PALACE.grounds, .1], note: 'the Byzantine Palace', here: i => PLACES[i].name.startsWith('Byzantine Palace') },
+  { key: 'villa', name: 'Cashamir’s Villa', x: .755, y: .88, w: .15, h: .05, to: [VILLA, .85], note: 'Cashamir’s villa on the lake',   // a place of its own on the map, not a land
+    here: i => landOf(i) === 'byzantine' && !PLACES[i].name.startsWith('Byzantine Palace') },
   { key: 'sangria', name: 'Sangria', x: .925, y: .795, w: .14, h: .07 },
   { key: 'petra', name: 'Petra Island', x: .855, y: .556, w: .13, h: .05, to: [PETRA, .5], note: 'The training island and its white fortress' },
 ];
+const isHere = (L, i) => L.here ? L.here(i) : landOf(i) === L.key;
 const landOf = i => typeof PLACES[i].inside === 'string' ? PLACES[i].inside : 'celadonia';
 function buildAtlas() {
   LANDS.forEach(L => {
@@ -643,7 +646,7 @@ function buildAtlas() {
     b.innerHTML = `<span class="badge"></span>`;
     if (L.to) b.addEventListener('click', () => {
       $('mapDialog').close();
-      if (landOf(place) !== L.key) travel(...L.to);
+      if (!isHere(L, place)) travel(...L.to);
     });
     else b.setAttribute('aria-disabled', 'true');
     $('atlasFrame').appendChild(b);
@@ -670,12 +673,11 @@ function showSparks(n, bump) {
 function openMap() {
   if (dressing || picnic || fadeDir || $('mapDialog').open || playing()) return;
   keys.left = keys.right = keys.hurry = false;
-  const here = landOf(place);
   document.querySelectorAll('.land').forEach(b => {
-    const L = LANDS.find(l => l.key === b.dataset.land), isHere = L.key === here;
-    b.classList.toggle('here', isHere);
-    b.querySelector('.badge').textContent = isHere ? 'You are here' : L.to ? `Travel to ${L.name}` : 'Not yet explored';
-    b.setAttribute('aria-label', isHere ? `${L.name}, ${L.note}. You are here` : L.to ? `Travel to ${L.name}, ${L.note}` : `${L.name}, not yet explored`);
+    const L = LANDS.find(l => l.key === b.dataset.land), here = isHere(L, place);
+    b.classList.toggle('here', here);
+    b.querySelector('.badge').textContent = here ? 'You are here' : L.to ? `Travel to ${L.name}` : 'Not yet explored';
+    b.setAttribute('aria-label', here ? `${L.name}, ${L.note}. You are here` : L.to ? `Travel to ${L.name}, ${L.note}` : `${L.name}, not yet explored`);
   });
   $('mapDialog').showModal();
   document.querySelector('.land.here')?.focus();

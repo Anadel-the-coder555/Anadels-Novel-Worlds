@@ -178,8 +178,9 @@ setImmediate(() => {
   assert.equal(cast.length, 4, 'the whole party joins the game'); assert.equal(cast[0].name, 'Ember'); assert.equal(cast[0].sheet.img, 'walk-blush.png');
   console.log(`Passed ${playDoors.length} game doors across Celedonia and Byzantine, opening ${hubs.size} hubs without moving the party.`);
 
-  const byz = g.LANDS.find(l => l.key === 'byzantine');
-  assert.deepEqual([...byz.to], [g.VILLA, .85], 'Byzantine can be visited from the atlas');
+  const byz = g.LANDS.find(l => l.key === 'villa');
+  assert.deepEqual([...byz.to], [g.VILLA, .85], 'Cashamir’s villa can be visited from the atlas');
+  assert.equal(g.PLACES[g.LANDS.find(l => l.key === 'byzantine').to[0]].name, 'Byzantine Palace · Grounds', 'Byzantine itself leads to the palace');
   g.enterPlace(g.VILLA, .85); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Lakeside');
   assert.equal(get('placeNum').textContent, 'in Byzantine');
   g.render(); assert(draws.some(d => d[0].source === 'backdrops/byzantine-villa.jpg'));
