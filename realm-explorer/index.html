@@ -47,6 +47,11 @@
         <button class="title-go" id="begin" type="button" hidden aria-label="Enter the realm"><span class="long">Enter the realm</span><span class="short">Play</span> &#9654;</button>
       </div>
 
+      <div class="wake-screen" id="wake" hidden role="dialog" aria-label="Ember wakes up">
+        <video id="wakeVideo" muted playsinline preload="none" aria-label="Ember wakes up in the light-green bedroom, pushes the covers aside and sits up"></video>
+        <button class="wake-skip" id="wakeSkip" type="button">Skip &#9654;</button>
+      </div>
+
       <div class="touch" id="touch">
         <button class="tbtn" id="tLeft" type="button" aria-label="Walk left">&#9664;</button>
         <button class="tbtn" id="tRight" type="button" aria-label="Walk right">&#9654;</button>
@@ -131,6 +136,7 @@
     </div>
 
     <ul class="legend">
+      <li>A new game begins with Ember waking up in the light-green bedroom, in her nightgown. Press the Dress up Ember button, or visit the Rose Bedroom mirror, to change. Add <code>?wake=1</code> to the address to watch it again</li>
       <li><kbd>&larr;</kbd><kbd>&rarr;</kbd> walk</li>
       <li><kbd>&uarr;</kbd> go in, out, up or down at a door</li>
       <li>At the mirror in the Rose Bedroom, <kbd>&uarr;</kbd> to dress up Ember</li>

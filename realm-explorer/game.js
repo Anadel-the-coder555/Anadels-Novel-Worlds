@@ -499,6 +499,12 @@ const GOWN_WALKS = [
   { img: 'walk-ivory.png', frames: 4, fw: 285, fh: 357, ax: 174, h: 200 },
   { img: 'walk-blush.png', frames: 4, fw: 287, fh: 357, ax: 173, h: 200 },
 ];
+// Ember's nightgown: the walk she wakes up in. The sheet holds 6 walking frames, then a standing frame (`idle`).
+// She keeps it on until she dresses up (at the mirror, or with the Dress up button).
+const NIGHT_WALK = { img: 'walk-night.png', frames: 6, idle: 6, cycle: 160, fw: 212, fh: 407, ax: 100, h: 210 };
+let nightgown = false;
+try { nightgown = localStorage.getItem('realm-ember-night') === '1'; } catch (_) { /* works without storage too */ }
+const emberSheet = () => nightgown ? NIGHT_WALK : GOWN_WALKS[gown];
 
 const RESIDENTS = [
   { name: 'Evelynn', place: 3, x: .34, img: 'evelynn.png', h: 205, line: 0,
@@ -706,7 +712,9 @@ function openDressUp() {
     door = null; $('doorBtn').hidden = true; caption('');
     $('placeNum').textContent = 'dressing up';
     $('placard').textContent = 'Dress Up'; placardT = 1.8;
-    say(gown ? GOWNS[gown].line : "Ember, let's play dress-up! Which gown first?");
+    const wasNight = nightgown;
+    nightgown = false; try { localStorage.removeItem('realm-ember-night'); } catch (_) {}
+    say(wasNight ? "Good morning, sleepyhead! Time to change out of that nightgown. Which gown first?" : gown ? GOWNS[gown].line : "Ember, let's play dress-up! Which gown first?");
     $('gown-' + gown).focus({ preventScroll: true });
   });
 }
@@ -1133,8 +1141,50 @@ function begin() {
   if (!ready || $('title').hidden) return;
   $('title').hidden = true;
   if (musicOn) fadeMusic(THEME_VOLUME);
+  if (wakeDue()) playWake();
 }
+
+// ---- the opening: Ember wakes up in the light-green bedroom (played once; ?wake=1 plays it again, ?wake=0 skips it)
+const wakeParam = new URLSearchParams(location.search).get('wake');
+function wakeDue() {
+  if (wakeParam === '0') return false;
+  if (wakeParam === '1') return true;
+  if (reduceMotion) return false;
+  try { return !localStorage.getItem('realm-ember-woke'); } catch (_) { return false; }
+}
+let endWake = null;   // set while the wake-up video is up
+function playWake() {
+  const box = $('wake'), video = $('wakeVideo');
+  keys.left = keys.right = keys.hurry = false;
+  box.classList.remove('out'); box.hidden = false;
+  const finish = () => {
+    if (!endWake) return;
+    endWake = null;
+    video.pause();
+    try { localStorage.setItem('realm-ember-woke', '1'); localStorage.setItem('realm-ember-night', '1'); } catch (_) {}
+    nightgown = true;
+    const bedroom = PLACES.findIndex(P => P.name === 'Light-Green Bedroom');
+    if (bedroom >= 0) enterPlace(bedroom, .3);
+    box.classList.add('out');
+    setTimeout(() => { box.hidden = true; box.classList.remove('out'); }, reduceMotion ? 0 : 700);
+  };
+  endWake = finish;
+  video.addEventListener('ended', finish, { once: true });
+  video.addEventListener('error', finish, { once: true });
+  $('wakeSkip').onclick = finish;
+  video.currentTime = 0;
+  const started = video.play();
+  if (started && started.catch) started.catch(finish);   // if the browser won't play it, go straight to the morning
+  $('wakeSkip').focus({ preventScroll: true });
+}
+addEventListener('keydown', e => {
+  if (!endWake) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
+  e.stopImmediatePropagation(); e.preventDefault();   // the realm doesn't move behind the film
+  if (['Escape', 'Enter', ' '].includes(e.key) && !e.repeat) endWake();
+}, true);
 $('begin').addEventListener('click', begin);
+if (wakeDue()) { const v = $('wakeVideo'); v.src = '../ember-wakes/ember-wakes.mp4'; v.preload = 'auto'; }   // start fetching the film while the title is up
 addEventListener('keydown', e => {
   if ($('title').hidden) return;
   if (e.target.closest?.('a,select,input,button') || e.key === 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1322,10 +1372,10 @@ function drawStander(s) {
   ctx.strokeText(s.name, x, y - w.h * sizeAt() - 9); ctx.fillText(s.name, x, y - w.h * sizeAt() - 9); ctx.restore();
 }
 function drawWalker(wi, depth) {
-  const w = wi === 0 ? GOWN_WALKS[gown] : WALKERS[wi], s = walkerState[wi], P = PLACES[place];
+  const w = wi === 0 ? emberSheet() : WALKERS[wi], s = walkerState[wi], P = PLACES[place];
   const k = w.h / w.fh * sizeAt() * (1 - depth * .025), x = s.x - camX, y = P.ground - depth * 4;
   if (x < -200 || x > VW + 200) return;
-  const frame = s.moving ? Math.floor(s.dist / ((w.cycle || CYCLE) * sizeAt() / w.frames)) % w.frames : 0;
+  const frame = s.moving ? Math.floor(s.dist / ((w.cycle || CYCLE) * sizeAt() / w.frames)) % w.frames : (w.idle ?? 0);
   ctx.fillStyle = 'rgba(30,25,15,.26)';
   ctx.beginPath(); ctx.ellipse(x + s.facing * 4, y, w.fw * k * .36, 8, 0, 0, 7); ctx.fill();
   ctx.save(); ctx.translate(x, y); if (s.facing < 0) ctx.scale(-1, 1);
@@ -1419,6 +1469,7 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
     ...PLACES.map(async p => { p.bgImg = p.paint ? p.paint() : await loadImg(p.img); }),
     ...WALKERS.map(async w => { w.img_ = await loadImg(w.img); }),
     ...GOWN_WALKS.slice(1).map(async w => { w.img_ = await loadImg(w.img); }),
+    (async () => { NIGHT_WALK.img_ = await loadImg(NIGHT_WALK.img); })(),
     ...[...GOWNS, LILA_FRONT].map(async g => { g.img_ = await loadImg(g.img); }),
     ...[...PICNIC_BASKETS, ...PICNIC_FOOD, PICNIC_PLATE, PICNIC_CUP].map(async p => { try { p.img_ = await loadImg(p.img); } catch { p.img_ = null; } }),
   ]); } catch (error) {

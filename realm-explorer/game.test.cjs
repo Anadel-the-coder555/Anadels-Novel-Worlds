@@ -32,7 +32,7 @@ const sandbox = { Date: July, Math, Number, String, Promise, Error, URLSearchPar
   addEventListener: (name, handler) => handlers[name] = handler, requestAnimationFrame() {},
 };
 let source = fs.readFileSync(path.join(__dirname, 'game.js'), 'utf8');
-source = source.replace(/\}\)\(\);\s*$/, `globalThis.testGame = { enterPlace, walkOff, useDoor, update, render, drawWalker, pickGown,
+source = source.replace(/\}\)\(\);\s*$/, `globalThis.testGame = { enterPlace, walkOff, useDoor, update, render, drawWalker, pickGown, setNight: v => { nightgown = v; }, NIGHT_WALK,
   openMap, PLACES, LANDS, VILLA, checkSeason, SEASONS, SEASONAL, state: () => ({ season, place, leaderX, worldW, door, gown, dressing, picnic }), startPicnic, toggleFood, closePicnic }; })();`);
 vm.runInNewContext(source, sandbox);
 setImmediate(() => {
@@ -101,6 +101,16 @@ setImmediate(() => {
   assert.equal(get('placeName').textContent, 'Light-Green Bedroom');
   g.render(); assert(draws.some(d => d[0].source === 'backdrops/castle-bedroom-light.jpg'));
   g.drawWalker(0, 0); assert.equal(draws.at(-1)[0].source, 'walk-blush.png');
+  // Ember wakes up here in her nightgown: she stands and walks in it until she dresses up
+  const night = g.NIGHT_WALK, png = fs.readFileSync(path.join(__dirname, night.img));
+  assert.equal(png.readUInt32BE(16), (night.idle + 1) * night.fw, 'the nightgown sheet is the walking frames plus one standing frame');
+  assert.equal(png.readUInt32BE(20), night.fh);
+  g.setNight(true); g.drawWalker(0, 0);
+  assert.equal(draws.at(-1)[0].source, 'walk-night.png');
+  assert.equal(draws.at(-1)[1], night.idle * night.fw, 'standing still she shows the standing frame');
+  g.setNight(false); g.drawWalker(0, 0);
+  assert.equal(draws.at(-1)[0].source, 'walk-blush.png', 'dressed up, she wears her gown again');
+  console.log('Passed the nightgown: Ember stands and walks in it after waking, then her gown takes over.');
   doorAt(13, .08, 11); doorAt(11, .865, 10);
   doorAt(10, .85, 12); doorAt(12, .7, 14);
   assert.equal(get('placeName').textContent, 'Dark-Green Bedroom');

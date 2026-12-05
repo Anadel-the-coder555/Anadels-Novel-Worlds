@@ -107,6 +107,13 @@ button:disabled{opacity:.5;cursor:wait}
 .title-go:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 @keyframes titleGlow{50%{box-shadow:0 0 0 .5cqw rgba(216,164,70,.3),0 10px 30px -10px rgba(0,0,0,.6)}}
 .title-go .short{display:none}
+.wake-screen{position:absolute;inset:0;z-index:21;display:grid;place-items:center;background:radial-gradient(ellipse at center,#3a3123 0%,#17130d 100%);overflow:hidden;transition:opacity .7s ease}
+.wake-screen[hidden]{display:none}
+.wake-screen.out{opacity:0;pointer-events:none}
+.wake-screen video{height:100%;max-width:100%;object-fit:contain;display:block;box-shadow:0 0 60px rgba(0,0,0,.55)}
+.wake-skip{position:absolute;right:2.4cqw;bottom:2.6cqw;padding:.5em 1.1em;min-height:44px;border-radius:999px;border:1px solid rgba(216,164,70,.7);background:rgba(20,27,29,.72);color:var(--parchment);font:max(13px,1.7cqw) var(--display);cursor:pointer;backdrop-filter:blur(6px)}
+.wake-skip:hover{background:rgba(20,27,29,.9)}
+.wake-skip:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 @container (max-width:620px){.title-go .long{display:none}.title-go .short{display:inline}.title-go,.title-status{font-size:13px;right:10px;bottom:10px}}
 @media (prefers-reduced-motion:reduce){.title-go{animation:none}}
 @media (prefers-reduced-motion:reduce){.placard,.caption{transition:none}.speech.on{animation:none}.gown img{transition:none}}
