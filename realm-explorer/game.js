@@ -152,7 +152,8 @@ const PLACES = [
       [.97, 'High above the water, the golden villa looks out across the lake.']],
     doors: [[.775, 0, .1, 'Take the boat home', 'A little boat waits at the landing to carry the party back to DeVine Palace.'],
       [.86, 'play', 'boating', 'Go boating on the lake', 'A little sailboat is tied up at the villa landing.'],
-      [.945, 30, .95, 'Climb the steps to the villa', 'Stone steps wind up from the lake to the villa’s flowered terrace.']] },
+      [.945, 30, .95, 'Climb the steps to the villa', 'Stone steps wind up from the lake to the villa’s flowered terrace.'],
+      [.8, 'palace-grounds', .1, 'Walk to the Byzantine Palace', 'A meadow path leads along the shore to the cream-and-gold Byzantine Palace.']] },
   // ---- inside Cashamir's villa: the photographed rooms, entered from the villa terrace ----
   { name: 'Cashamir’s Villa · Foyer', inside: 'byzantine', area: 'inside the villa', img: 'backdrops/byzantine-foyer.jpg', yoff: -30, ground: 520, walk: [0, .64], scale: 1.15, ambient: 'motes',   // stops at the foot of the staircase
     spots: [[.08, 'A landscape painting and a vase of white lilies on a gilded console table.'], [.32, 'An olive tree in a stone urn, beside the arches.'],
@@ -217,11 +218,35 @@ const PLACES = [
     spots: [[.12, 'Spears and painted shields stand ready beside the archway.'], [.35, 'Green and gold banners hang between the lanterns.'],
       [.62, 'A golden star is set into the marble floor.'], [.88, 'Helmets and armour line the room beyond the arch.']],
     doors: [[.5, 'petra-fortress', .645, 'Back outside', 'The great golden doors lead back out to the fortress grounds.']] },
+  // ---- the Byzantine Palace: a cream-marble palace with imperial purple banners, up the path from the villa's lakeside ----
+  { name: 'Byzantine Palace · Grounds', inside: 'byzantine', area: 'in Byzantine', img: 'backdrops/palace-grounds.jpg', yoff: -30, ground: 515, scale: .8, ambient: 'birds',
+    spots: [[.17, 'Purple banners with a golden fleur-de-lis hang from the great round tower.'], [.45, 'Lilac and white hydrangeas bloom along the foot of the palace walls.'],
+      [.75, 'A long arcade with a stone balustrade runs off beside the palace.'], [.9, 'Wildflowers and lavender ripple through the long grass.']],
+    doors: [[.69, 'palace-hall', .5, 'Enter the palace', 'The tall wooden doors stand open onto the palace’s great hall.'],
+      [.04, 'palace-lakeside', .9, 'Back to the lakeside', 'The meadow path leads back down to the lake and Cashamir’s villa.']] },
+  { name: 'Byzantine Palace · Grand Hall', inside: 'byzantine', area: 'inside the palace', img: 'backdrops/palace-hall.jpg', yoff: -30, ground: 520, scale: 1.1, ambient: 'motes',
+    spots: [[.08, 'A gilded landscape painting hangs above white lilies on a golden console table.'], [.3, 'Tall windows look out on sunny gardens.'],
+      [.5, 'A golden fleur-de-lis is inlaid in the marble floor beneath the crystal chandelier.'], [.7, 'Twin staircases curve up to the gallery under purple banners.']],
+    doors: [[.5, 'palace-gallery', .5, 'Through the arches to the gallery', 'Beneath the curving stairs, an archway leads on to a long gallery of doors.'],
+      [.1, 'palace-grounds', .69, 'Back outside', 'The great doors lead back out to the palace grounds.']] },
+  { name: 'Byzantine Palace · Gallery', inside: 'byzantine', area: 'inside the palace', img: 'backdrops/palace-gallery.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'motes',
+    spots: [[.18, 'Candle sconces glow beside a carved and gilded double door.'], [.35, 'White lilies and lilac hydrangeas fill a porcelain vase on a gilded table.'],
+      [.62, 'A painting of a castle on a hill hangs between the pillars.'], [.78, 'A purple runner with golden crosses and lilies stretches down the polished marble floor.']],
+    doors: [[.09, 'palace-hall', .5, 'Back to the grand hall', 'The left-hand doors lead back to the grand hall.'],
+      [.9, 'palace-dining', .17, 'Into the banquet hall', 'The right-hand doors open onto the long banquet hall, set for a feast.']] },
+  { name: 'Byzantine Palace · Banquet Hall', inside: 'byzantine', area: 'inside the palace', img: 'backdrops/palace-dining.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'motes',
+    spots: [[.04, 'A gilded mirror hangs above a sideboard with a bowl of grapes.'], [.5, 'A great bouquet of lilies and hydrangeas stands among the candelabra.'],
+      [.55, 'A golden chandelier drips crystals above the long table.'], [.96, 'A tiered stand of little cakes waits on the sideboard.']],
+    doors: [[.17, 'palace-gallery', .9, 'Back to the gallery', 'The left-hand doors lead back to the gallery.']] },
 ];
+const named = name => PLACES.findIndex(p => p.name === name);
 const VILLA = PLACES.findIndex(p => p.name === 'Cashamir’s Villa · Lakeside');   // 22; the interior follows it, the terrace is 30
 // Petra's doors name each other: turn the names into place numbers
 const PETRA = PLACES.findIndex(p => p.name === 'Petra Island · The Fortress'), PETRA_HALL = PETRA + 1;
 PLACES[PETRA].doors[0][1] = PETRA_HALL; PLACES[PETRA_HALL].doors[0][1] = PETRA;
+// the Byzantine Palace's doors name each other too
+const PALACE = { grounds: named('Byzantine Palace · Grounds'), hall: named('Byzantine Palace · Grand Hall'), gallery: named('Byzantine Palace · Gallery'), dining: named('Byzantine Palace · Banquet Hall') };
+for (const p of PLACES) for (const d of p.doors || []) if (typeof d[1] === 'string' && d[1].startsWith('palace-')) d[1] = d[1] === 'palace-lakeside' ? VILLA : PALACE[d[1].slice(7)];
 const OUTDOORS = PLACES.filter(p => p.inside === undefined).length;
 // ---- seasons: DeVine Palace, the Lilac Fields, Emerald Forest, the treehouse kitchen and bedrooms, the castle hall and ballroom, the villa foyer, library (fall only),
 // dining room, gardens and animal garden, and Petra's fortress (winter only) follow the calendar; so does Leighton's shoe shop (scenes.js). Spring is March to May, summer June to August,
@@ -233,7 +258,6 @@ const SEASONS = { spring: { icon: '🌸', name: 'Spring' }, summer: { icon: '☀
 const VALLEY = 0, LAVENDER = 1, ASPEN = 2, KITCHEN = 3, LOFT = 5, ROSE = 6;
 const VILLAGE = PLACES.findIndex(p => p.name === 'Lilac Fields Village');
 const FOYER = PLACES.findIndex(p => p.name === 'Cashamir’s Villa · Foyer'), ANIMALS = PLACES.findIndex(p => p.name === 'Cashamir’s Villa · Animal Garden');
-const named = name => PLACES.findIndex(p => p.name === name);
 const STUDY = named('Mountain Bedroom'), HALL = named('Castle Hall'), BALLROOM = named('Royal Ballroom'), LIBRARY = named('Cashamir’s Villa · Library'),
   DINING = named('Cashamir’s Villa · Dining Room'), GARDENS = named('Cashamir’s Villa · Gardens');
 const SEASONAL = {
@@ -609,10 +633,13 @@ const LANDS = [
   { key: 'celadonia', name: 'Celadonia', x: .79, y: .274, w: .19, h: .07, to: [0, .5], note: 'Ember’s home' },
   { key: 'azurea', name: 'Azurea', x: .069, y: .72, w: .15, h: .07, to: [19, .5], note: 'The blue land' },
   { key: 'xanthe', name: 'Xanthe', x: .1, y: .176, w: .16, h: .07 },
-  { key: 'byzantine', name: 'Byzantine', x: .13, y: .915, w: .17, h: .07, to: [VILLA, .85], note: 'Cashamir’s villa on the lake' },
+  { key: 'byzantine', name: 'Byzantine', x: .13, y: .915, w: .17, h: .07, to: [PALACE.grounds, .1], note: 'the Byzantine Palace', here: i => PLACES[i].name.startsWith('Byzantine Palace') },
+  { key: 'villa', name: 'Cashamir’s Villa', x: .755, y: .88, w: .15, h: .05, to: [VILLA, .85], note: 'Cashamir’s villa on the lake',   // a place of its own on the map, not a land
+    here: i => landOf(i) === 'byzantine' && !PLACES[i].name.startsWith('Byzantine Palace') },
   { key: 'sangria', name: 'Sangria', x: .925, y: .795, w: .14, h: .07 },
   { key: 'petra', name: 'Petra Island', x: .855, y: .556, w: .13, h: .05, to: [PETRA, .5], note: 'The training island and its white fortress' },
 ];
+const isHere = (L, i) => L.here ? L.here(i) : landOf(i) === L.key;
 const landOf = i => typeof PLACES[i].inside === 'string' ? PLACES[i].inside : 'celadonia';
 function buildAtlas() {
   LANDS.forEach(L => {
@@ -622,7 +649,7 @@ function buildAtlas() {
     b.innerHTML = `<span class="badge"></span>`;
     if (L.to) b.addEventListener('click', () => {
       $('mapDialog').close();
-      if (landOf(place) !== L.key) travel(...L.to);
+      if (!isHere(L, place)) travel(...L.to);
     });
     else b.setAttribute('aria-disabled', 'true');
     $('atlasFrame').appendChild(b);
@@ -649,12 +676,11 @@ function showSparks(n, bump) {
 function openMap() {
   if (dressing || picnic || fadeDir || $('mapDialog').open || playing()) return;
   keys.left = keys.right = keys.hurry = false;
-  const here = landOf(place);
   document.querySelectorAll('.land').forEach(b => {
-    const L = LANDS.find(l => l.key === b.dataset.land), isHere = L.key === here;
-    b.classList.toggle('here', isHere);
-    b.querySelector('.badge').textContent = isHere ? 'You are here' : L.to ? `Travel to ${L.name}` : 'Not yet explored';
-    b.setAttribute('aria-label', isHere ? `${L.name}, ${L.note}. You are here` : L.to ? `Travel to ${L.name}, ${L.note}` : `${L.name}, not yet explored`);
+    const L = LANDS.find(l => l.key === b.dataset.land), here = isHere(L, place);
+    b.classList.toggle('here', here);
+    b.querySelector('.badge').textContent = here ? 'You are here' : L.to ? `Travel to ${L.name}` : 'Not yet explored';
+    b.setAttribute('aria-label', here ? `${L.name}, ${L.note}. You are here` : L.to ? `Travel to ${L.name}, ${L.note}` : `${L.name}, not yet explored`);
   });
   $('mapDialog').showModal();
   document.querySelector('.land.here')?.focus();

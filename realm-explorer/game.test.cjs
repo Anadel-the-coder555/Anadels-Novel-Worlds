@@ -178,8 +178,9 @@ setImmediate(() => {
   assert.equal(cast.length, 5, 'the whole party joins the game'); assert.equal(cast[4].name, 'Brielle'); assert.equal(cast[0].name, 'Ember'); assert.equal(cast[0].sheet.img, 'walk-blush.png');
   console.log(`Passed ${playDoors.length} game doors across Celedonia and Byzantine, opening ${hubs.size} hubs without moving the party.`);
 
-  const byz = g.LANDS.find(l => l.key === 'byzantine');
-  assert.deepEqual([...byz.to], [g.VILLA, .85], 'Byzantine can be visited from the atlas');
+  const byz = g.LANDS.find(l => l.key === 'villa');
+  assert.deepEqual([...byz.to], [g.VILLA, .85], 'Cashamir’s villa can be visited from the atlas');
+  assert.equal(g.PLACES[g.LANDS.find(l => l.key === 'byzantine').to[0]].name, 'Byzantine Palace · Grounds', 'Byzantine itself leads to the palace');
   g.enterPlace(g.VILLA, .85); assert.equal(get('placeName').textContent, 'Cashamir’s Villa · Lakeside');
   assert.equal(get('placeNum').textContent, 'in Byzantine');
   g.render(); assert(draws.some(d => d[0].source === 'backdrops/byzantine-villa.jpg'));
@@ -210,6 +211,15 @@ setImmediate(() => {
   g.walkOff('left'); settle(); assert.equal(g.state().place, 31);
   doorAt(31, .5, 30);
   console.log('Passed the villa gardens and the animal garden behind the terrace, and back.');
+  // the Byzantine Palace: from the villa lakeside, in through the grounds, hall and gallery to the banquet hall, and back
+  {
+    const at = n => g.PLACES.findIndex(p => p.name === 'Byzantine Palace · ' + n);
+    const [gr, hl, ga, di] = ['Grounds', 'Grand Hall', 'Gallery', 'Banquet Hall'].map(at);
+    [gr, hl, ga, di].forEach(i => assert(i > 0));
+    doorAt(22, .8, gr); doorAt(gr, .69, hl); doorAt(hl, .5, ga); doorAt(ga, .9, di); doorAt(di, .17, ga); doorAt(ga, .09, hl); doorAt(hl, .1, gr); doorAt(gr, .04, 22);
+    ['grounds', 'hall', 'gallery', 'dining'].forEach((n, k) => { g.enterPlace([gr, hl, ga, di][k], .5); g.render(); assert(draws.some(d => d[0].source === `backdrops/palace-${n}.jpg`), n); });
+    console.log('Passed the Byzantine Palace: grounds, grand hall, gallery and banquet hall, and back to the lakeside.');
+  }
   // Petra Island: the training island's fortress, from the atlas, and in through the great doors
   const petra = g.LANDS.find(l => l.key === 'petra'), fortress = g.PLACES.findIndex(p => p.name === 'Petra Island · The Fortress');
   assert.equal(petra.to[0], fortress, 'Petra Island can be visited from the atlas');
