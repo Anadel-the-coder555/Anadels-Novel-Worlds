@@ -108,7 +108,12 @@ setImmediate(() => {
   g.setNight(true); g.drawWalker(0, 0);
   assert.equal(draws.at(-1)[0].source, 'walk-night.png');
   assert.equal(draws.at(-1)[1], night.idle * night.fw, 'standing still she shows the standing frame');
-  g.setNight(false); g.drawWalker(0, 0);
+  draws.length = 0; g.render();
+  assert(draws.some(d => d[0].source === 'walk-night.png'), 'Ember is drawn in her nightgown');
+  assert(!draws.some(d => d[0].source === 'lila-bella.png' || d[0].source === 'brielle.png'), 'she wakes up alone: no one walks with her yet');
+  g.setNight(false); draws.length = 0; g.render();
+  assert(draws.some(d => d[0].source === 'lila-bella.png'), 'once dressed, her friends are back with her');
+  g.drawWalker(0, 0);
   assert.equal(draws.at(-1)[0].source, 'walk-blush.png', 'dressed up, she wears her gown again');
   console.log('Passed the nightgown: Ember stands and walks in it after waking, then her gown takes over.');
   doorAt(13, .08, 11); doorAt(11, .865, 10);

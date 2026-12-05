@@ -562,7 +562,7 @@ function pushTrail(x, dir) {
   if (trail.length > 600) trail.splice(0, trail.length - 600);
 }
 // who walks with you: the roster in party.js (everyone, when it isn't loaded), with the leader first
-function party() { const mem = window.EmberParty ? window.EmberParty.members() : WALKERS.map((_, i) => i); return [lead, ...mem.filter(i => i !== lead)]; }
+function party() { if (nightgown) return [0]; const mem = window.EmberParty ? window.EmberParty.members() : WALKERS.map((_, i) => i); return [lead, ...mem.filter(i => i !== lead)]; }
 const asLead = s => lead === 0 || typeof s !== 'string' ? s : s.replace(/\bEmber\b/g, WALKERS[lead].name);   // shopkeepers and neighbours greet whoever you are playing
 const LEAD_LINES = ['Ember: Let’s see what today brings.', 'Lila-Bella: Follow me, I know a shortcut!', 'Cashamir: This way, friends.', 'Zen: Stay close, everyone.'];
 
@@ -1106,7 +1106,7 @@ function buildControls() {
   });
 }
 function setLead(i, speak = false) {
-  if (i === lead) return;
+  if (i === lead || (nightgown && i !== 0)) return;   // waking up alone: nobody else leads, or walks along, until she's dressed
   // the new leader steps to the front; everyone keeps walking the same trail
   walkerState[i].dist = walkerState[lead].dist;
   lead = i;
@@ -1162,7 +1162,7 @@ function playWake() {
     endWake = null;
     video.pause();
     try { localStorage.setItem('realm-ember-woke', '1'); localStorage.setItem('realm-ember-night', '1'); } catch (_) {}
-    nightgown = true;
+    nightgown = true; setLead(0);   // she wakes up alone: the party joins once she's dressed
     const bedroom = PLACES.findIndex(P => P.name === 'Light-Green Bedroom');
     if (bedroom >= 0) enterPlace(bedroom, .3);
     box.classList.add('out');
