@@ -75,6 +75,7 @@ body.dressing .controls,body.dressing .legend,body.dressing .touch{display:none!
 .speech{position:absolute;left:25cqw;top:5cqw;max-width:31cqw;background:#fffaf0;color:var(--parchment-ink);font-family:var(--story);font-size:max(13px,2cqw);line-height:1.3;padding:.6em .95em;border-radius:14px;box-shadow:0 8px 22px -10px rgba(30,20,10,.7);opacity:0;pointer-events:none;text-wrap:balance}
 .speech::after{content:"";position:absolute;left:1.4em;bottom:-.7em;border:.45em solid transparent;border-top:.6em solid #fffaf0;border-left-color:#fffaf0;transform:skewX(-14deg)}
 .speech.on{opacity:1;animation:pop .32s ease-out}
+.speech.act{font-style:italic;color:#6b5a48}
 @keyframes pop{from{transform:scale(.85) translateY(6px);opacity:0}to{transform:none;opacity:1}}
 .dress{display:flex;flex-direction:column;gap:12px}
 .dress-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px}
