@@ -80,8 +80,8 @@
     '.atmos .l{opacity:0;transition:opacity 1.6s ease}',
     '.atmos .l-morning{background:linear-gradient(0deg,rgba(255,250,240,.16),rgba(255,250,240,0) 38%),linear-gradient(180deg,rgba(255,190,130,.34),rgba(255,224,185,.12) 60%,rgba(255,240,220,.04))}',
     '.atmos .l-sunny{background:radial-gradient(circle at 84% -8%,rgba(255,246,205,.6),rgba(255,236,170,.2) 34%,rgba(255,236,170,0) 66%);-webkit-backdrop-filter:saturate(1.12);backdrop-filter:saturate(1.12);mix-blend-mode:screen}',
-    '.atmos .l-cloudy{background:rgba(125,138,152,.2);-webkit-backdrop-filter:saturate(.72) brightness(.92);backdrop-filter:saturate(.72) brightness(.92)}',
-    '.atmos .l-rain{background:linear-gradient(180deg,rgba(60,75,98,.4),rgba(78,94,115,.24));-webkit-backdrop-filter:saturate(.55) brightness(.8);backdrop-filter:saturate(.55) brightness(.8)}',
+    '.atmos .l-cloudy{background:linear-gradient(180deg,rgba(138,150,164,.5),rgba(130,142,156,.22) 55%,rgba(125,138,152,.14));-webkit-backdrop-filter:saturate(.6) brightness(.9);backdrop-filter:saturate(.6) brightness(.9)}',
+    '.atmos .l-rain{background:linear-gradient(0deg,rgba(170,185,205,.2),rgba(170,185,205,0) 30%),linear-gradient(180deg,rgba(62,76,98,.72),rgba(72,88,110,.42) 55%,rgba(78,94,115,.3));-webkit-backdrop-filter:saturate(.4) brightness(.68);backdrop-filter:saturate(.4) brightness(.68)}',
     '.atmos .l-night{background:radial-gradient(ellipse at 50% 42%,#7f8cc6 0%,#4f5d98 62%,#2e3769 100%);mix-blend-mode:multiply}',
     '.atmos.t-morning .l-morning,.atmos.t-night .l-night,.atmos.w-cloudy .l-cloudy,.atmos.w-rain .l-rain{opacity:var(--k)}',
     '.atmos.w-sunny:not(.t-night) .l-sunny{opacity:var(--k)}',
@@ -121,7 +121,7 @@
 
     var rand = rng(20240607), W = 1, H = 1, scale = 1;
     var drops = [], clouds = [], stars = [], flies = [], ripples = [];
-    for (var i = 0; i < 260; i++) drops.push({ u: rand(), v: rand(), l: .6 + rand() * .8, s: .85 + rand() * .6 });
+    for (var i = 0; i < 520; i++) drops.push({ u: rand(), v: rand(), l: .6 + rand() * .8, s: .85 + rand() * .6 });
     for (i = 0; i < 8; i++) clouds.push({ u: rand() * 1.5 - .25, v: .02 + rand() * .3, s: .6 + rand() * .9, sp: .004 + rand() * .007 });
     for (i = 0; i < 80; i++) stars.push({ u: rand(), v: rand() * .5, r: .6 + rand() * 1.1, ph: rand() * 6.3 });
     for (i = 0; i < 16; i++) flies.push({ u: rand(), v: .45 + rand() * .5, ph: rand() * 6.3, sp: .5 + rand() });
@@ -211,17 +211,16 @@
       }
 
       // rain
-      if (wx === 'rain' && !reduced) {
-        var cnt = Math.min(drops.length, Math.max(70, Math.round(W * H / 7000))), ka = out ? 1 : .3;
-        if (!out) cnt = Math.round(cnt / 3);
-        g.lineWidth = Math.max(1, scale * 1.1); g.lineCap = 'round';
+      if (wx === 'rain' && out && !reduced) {
+        var cnt = Math.min(drops.length, Math.max(140, Math.round(W * H / 3200)));
+        g.lineWidth = Math.max(1.2, scale * 1.4); g.lineCap = 'round';
         for (var b = 0; b < 2; b++) {
-          g.strokeStyle = 'rgba(214,228,248,' + ((b ? .55 : .32) * ka) + ')'; g.beginPath();
+          g.strokeStyle = 'rgba(214,228,248,' + (b ? .7 : .42) + ')'; g.beginPath();
           for (i = b; i < cnt; i += 2) {
             var d = drops[i]; d.v += d.s * dt * 1.15; d.u -= d.s * dt * 1.15 * .16 * H / W;
-            if (d.v > 1) { d.v -= 1; if (out && rand() < .16) ripples.push({ u: rand(), v: .64 + rand() * .32, t: 0 }); }
+            if (d.v > 1) { d.v -= 1; if (rand() < .2) ripples.push({ u: rand(), v: .64 + rand() * .32, t: 0 }); }
             if (d.u < 0) d.u += 1;
-            var x = d.u * W, y = d.v * H, len = 16 * scale * d.l;
+            var x = d.u * W, y = d.v * H, len = 24 * scale * d.l;
             g.moveTo(x, y); g.lineTo(x - len * .16, y + len);
           }
           g.stroke();
