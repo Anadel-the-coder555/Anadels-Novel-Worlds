@@ -66,8 +66,10 @@
       return { v: auto };
     }
     var now = new Date();
+    var t = pick(TIMES, lockTime, q.get('time'), prefs.time, timeForHour(now.getHours()));
+    if (driven && !t.locked && TIMES.indexOf(q.get('time')) < 0) t = { v: driven, locked: true };   // a game with its own clock sets the time of day
     return {
-      time: pick(TIMES, lockTime, q.get('time'), prefs.time, timeForHour(now.getHours())),
+      time: t,
       weather: pick(WEATHERS, lockWeather, q.get('weather'), prefs.weather, weatherForDay(dayIndex(now)))
     };
   }
@@ -307,7 +309,7 @@
     return { chip: chip, btn: btn, pop: pop };
   }
 
-  var ui = null, lockT = '', lockW = '';
+  var ui = null, lockT = '', lockW = '', driven = '';
   function refresh() {
     if (!inst) return;
     var r = resolve(lockT, lockW);
@@ -335,6 +337,7 @@
     root.setInterval(refresh, 60000);
     root.Atmosphere.setScene = function (name) { var k = classifyScene(name); inst.set({ indoor: k.indoor, winter: k.winter }); };
     root.Atmosphere.state = function () { return inst.get(); };
+    root.Atmosphere.drive = function (time) { driven = TIMES.indexOf(time) >= 0 ? time : ''; refresh(); };   // a game with its own day: drive('night'), or drive('') to follow the clock again
   }
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();

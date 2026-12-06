@@ -518,6 +518,7 @@ let nearbyResident = null;
 function talkToResident() {
   if (!nearbyResident || dressing || picnic || fadeDir || playing()) return;
   const resident = nearbyResident;
+  if (resident.visitor) { dayTalk(resident.visitor); return; }   // one of today's visitors in the castle foyer
   if (resident.companion != null) { window.EmberParty.meet(resident.companion); return; }   // a friend who might join you
   say(asLead(`${resident.name}: ${resident.lines[resident.line]}`));
   resident.line = (resident.line + 1) % resident.lines.length;
@@ -563,8 +564,22 @@ function pushTrail(x, dir) {
   }
   if (trail.length > 600) trail.splice(0, trail.length - 600);
 }
+// ---- the day (day.js): 8 minutes from morning to bedtime; ?day=off turns it off and leaves the realm free to roam ----
+const DAY = window.EmberDay, DAY_KEY = 'realm-ember-day';
+const dayOn = !!DAY && new URLSearchParams(location.search).get('day') !== 'off';
+let dayN = 1, dayT = 0, dayStage = 'dress', dayGuests = [], dayPlan = null, dayShown = null, daySaved = 0, greetLine = 0, lilaEntry = null;   // stage: dress → greet → plan → free
+if (dayOn) {
+  try { const d = JSON.parse(localStorage.getItem(DAY_KEY)); if (d && d.n >= 1) { dayN = d.n; dayT = d.t || 0; dayStage = d.stage || 'dress'; dayGuests = d.guests || []; } } catch (_) { /* a fresh day */ }
+  dayPlan = DAY.planFor(dayN);
+}
 // who walks with you: the roster in party.js (everyone, when it isn't loaded), with the leader first
-function party() { if (nightgown) return [0]; const mem = window.EmberParty ? window.EmberParty.members() : WALKERS.map((_, i) => i); return [lead, ...mem.filter(i => i !== lead)]; }
+function party() {
+  if (nightgown) return lilaEntry ? [0, 1] : [0];   // waking up alone; Lila-Bella walks in when Ember asks to get dressed
+  const mem = window.EmberParty ? window.EmberParty.members() : WALKERS.map((_, i) => i);
+  const waiting = dayOn && dayStage === 'greet' ? dayPlan.guests.map(g => g.who) : [];   // today's visitors wait in the castle foyer until you've said hello
+  const along = dayOn ? dayGuests.filter(i => !mem.includes(i)) : [];                      // and then spend the day with you
+  return [lead, ...[...mem, ...along].filter(i => i !== lead && !waiting.includes(i))];
+}
 const asLead = s => lead === 0 || typeof s !== 'string' ? s : s.replace(/\bEmber\b/g, WALKERS[lead].name);   // shopkeepers and neighbours greet whoever you are playing
 const LEAD_LINES = ['Ember: Let’s see what today brings.', 'Lila-Bella: Follow me, I know a shortcut!', 'Cashamir: This way, friends.', 'Zen: Stay close, everyone.'];
 
@@ -592,6 +607,7 @@ function enterPlace(i, from) {
   hushChat(); chat.gap = Math.min(chat.gap, 3);
   window.EmberProgress?.visit(P.name, { quiet: !$('title').hidden });
   window.EmberParty?.visit(P.name, lead);   // a step of today's chapter, if this is the place it names   // the first time here pays a few Sparks
+  if (dayOn) dayArrive(P.name);
 }
 // where the party can walk: the whole painting, or a place's `walk` stretch (fractions of its width)
 const walkLo = () => PLACES[place].walk ? PLACES[place].walk[0] * worldW : 24;
@@ -626,6 +642,8 @@ function openPlay(key, game) {
   if (playing()) return;
   keys.left = keys.right = keys.hurry = false;
   if (!window.EmberScenes?.has(key)) return;
+  const shut = dayOn && !game && DAY.closedShop(dayPlan, key);   // a shopkeeper who is visiting the castle today isn't at their shop
+  if (shut) { say(`The sign on ${shut.shopName} says: “Closed today. ${shut.name} has gone up to the castle.”`); return; }
   // the games play on the stage with the whole party: the leader plays, the others join in
   door = null; $('doorBtn').hidden = $('talkBtn').hidden = true; caption(''); $('speech').classList.remove('on'); hushChat();
   window.EmberScenes.start(key, {
@@ -714,8 +732,9 @@ try {
 // From anywhere else, she goes to her own bedroom if she's still in her nightgown, and to the Rose Bedroom otherwise.
 const LIGHT_BEDROOM = PLACES.findIndex(P => P.name === 'Light-Green Bedroom');
 const DRESS_AT = { 6: .57, [LIGHT_BEDROOM]: .75 };   // how far along each room the mirror view is centred
-function openDressUp() {
-  if (picnic) return;
+function openDressUp(entered) {
+  if (picnic || lilaEntry) return;
+  if (dayOn && nightgown && entered !== true) { startLilaEntry(); return; }   // Lila-Bella comes in first, says good morning, and then the dressing begins
   fadeTo(() => {
     const room = place in DRESS_AT ? place : nightgown ? LIGHT_BEDROOM : 6;
     if (place !== room) enterPlace(room, DRESS_AT[room]);
@@ -738,6 +757,10 @@ function closeDressUp() {
     $('dressPanel').hidden = true; $('speech').classList.remove('on');
     $('placeNum').textContent = placeLabel(PLACES[place]);
     $('dressStart').focus({ preventScroll: true });
+    if (dayOn && dayStage === 'dress' && !nightgown) {   // dressed: on to whoever is waiting downstairs
+      dayStage = 'greet'; saveDay();
+      say(`Lila-Bella: Oh, Ember, you look lovely! ${DAY.guestNames(dayPlan, i => WALKERS[i].name).join(' and ')} ${dayPlan.guests.length > 1 ? 'are' : 'is'} waiting for you downstairs.`);
+    }
   });
 }
 function pickGown(i) {
@@ -1154,8 +1177,105 @@ function begin() {
   if (!ready || $('title').hidden) return;
   $('title').hidden = true;
   if (musicOn) fadeMusic(THEME_VOLUME);
+  if (dayOn) { beginDay(); return; }
   const due = routineNow();
   if (due) playRoutine(due);
+}
+
+// ---- the day: the clock, who is waiting, and what to do next ----
+const saveDay = () => { try { localStorage.setItem(DAY_KEY, JSON.stringify({ n: dayN, t: Math.floor(dayT), stage: dayStage, guests: dayGuests })); } catch (_) {} };
+const dayGoal = () => DAY.goalFor({ stage: dayStage, plan: dayPlan, phase: DAY.phaseAt(dayT), asleep: !!endWake }, i => WALKERS[i].name);
+const dayBusy = () => dressing || picnic || fadeDir || playing() || lilaEntry || endWake || window.EmberParty?.isMeeting() || $('mapDialog').open || window.EmberProgress?.isOpen();
+function updateDay(dt) {
+  if (!dayOn || !$('title').hidden || endWake) return;   // the day starts when you press Begin, and stands still while Ember sleeps
+  dayT += dt;
+  const phase = DAY.phaseAt(dayT);
+  if (phase !== dayShown) {
+    dayShown = phase;
+    window.Atmosphere?.drive?.(phase);   // the sky follows the day, not the clock on the wall
+    if (phase === 'night') window.EmberProgress?.toast('🌙 Night is falling', 4200);
+  }
+  if ((daySaved += dt) > 4) { daySaved = 0; saveDay(); }
+  if (dayT >= DAY.DAY_LEN && !dayBusy()) sleepNow();   // the day is over, whether or not Ember has found her bed
+}
+// bedtime that was not chosen: she goes to bed wherever she is
+function sleepNow() {
+  if (!reduceMotion) { playRoutine('bed'); return; }
+  fadeTo(() => { nightgown = true; try { localStorage.setItem('realm-ember-night', '1'); } catch (_) {} setLead(0); if (LIGHT_BEDROOM >= 0) enterPlace(LIGHT_BEDROOM, .3); newDay(); });
+}
+function newDay() {
+  dayN++; dayT = 0; dayStage = 'dress'; dayPlan = DAY.planFor(dayN); dayGuests = []; dayShown = null; greetLine = 0;
+  saveDay();
+  window.EmberProgress?.toast(`🌅 Day ${dayN}`, 3200);
+  if (!reduceMotion && wakeParam !== '0') setTimeout(() => { if (!endWake) playRoutine('wake'); }, 1400);
+}
+function beginDay() {
+  window.Atmosphere?.drive?.(DAY.phaseAt(dayT));
+  const forced = wakeParam === '1' || bedParam === '1';
+  if (forced) { const due = routineNow(); if (due) playRoutine(due); return; }
+  if (dayT < 1 && dayStage === 'dress' && !reduceMotion && wakeParam !== '0' && bedParam !== '0') { playRoutine('wake'); return; }
+  if (dayStage === 'dress') { nightgown = true; try { localStorage.setItem('realm-ember-night', '1'); } catch (_) {} setLead(0); if (LIGHT_BEDROOM >= 0) enterPlace(LIGHT_BEDROOM, .3); }
+}
+// getting to the place today's plan names finishes it
+function dayArrive(name) {
+  if (dayStage !== 'plan' || dayPlan.target !== name) return;
+  dayStage = 'free'; saveDay();
+  const pr = window.EmberProgress, reward = dayPlan.reward || 10;
+  setTimeout(() => {
+    say(dayPlan.arrive);
+    pr?.bonus(reward);
+    pr?.toast(`${pr.icon('star')} <b>${name}</b> <span>+${reward} ${pr.icon('spark')}</span>`, 4200);
+  }, 700);
+}
+// the visitors in the Castle Hall: everyone until you've said hello, and the shopkeepers for the rest of the day
+function visitorsHere() {
+  if (!dayOn || nightgown || dayStage === 'dress' || DAY.phaseAt(dayT) === 'night' || PLACES[place].name !== DAY.FOYER) return [];
+  return dayPlan.guests.filter(g => dayStage === 'greet' || g.shop).map((g, k) => ({ ...g, x: .5 + k * .08 }));
+}
+const standersHere = () => (window.EmberParty?.standers(PLACES[place].name) || []).filter(s => !(dayOn && dayPlan.guests.some(g => g.who === s.who)));   // today's visitor stands in for the friend who'd usually be here
+function dayTalk(v) {
+  const e = dayPlan;
+  if (dayStage !== 'greet') { say(e.done); return; }
+  say(e.intro[greetLine++]);
+  if (greetLine < e.intro.length) return;
+  greetLine = 0;
+  dayStage = e.target ? 'plan' : 'free';
+  if (e.stay) dayGuests = e.guests.filter(g => g.who != null).map(g => g.who);
+  saveDay();
+  window.EmberProgress?.toast(e.target ? `🧭 ${e.goal}` : `🌿 ${e.done}`, 5200);
+}
+function drawVisitor(v) {
+  if (v.who != null) { drawStander({ who: v.who, x: v.x, name: WALKERS[v.who].name }); return; }
+  if (!v.img_) return;
+  const P = PLACES[place], height = v.h * sizeAt(), width = v.img_.width * height / v.img_.height, x = v.x * worldW - camX;
+  ctx.save(); ctx.translate(x, 0);
+  ctx.fillStyle = 'rgba(30,25,15,.26)'; ctx.beginPath(); ctx.ellipse(0, P.ground, width * .3, 8, 0, 0, 7); ctx.fill();
+  if (leaderX < v.x * worldW) ctx.scale(-1, 1);
+  ctx.drawImage(v.img_, -width / 2, P.ground - height, width, height);
+  ctx.restore();
+  ctx.save(); ctx.font = '16px "Alegreya Sans", sans-serif'; ctx.textAlign = 'center';
+  ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#31443b'; ctx.lineWidth = 3;
+  ctx.strokeText(v.name, x, P.ground - height - 9); ctx.fillText(v.name, x, P.ground - height - 9); ctx.restore();
+}
+// "Get Ember dressed": Lila-Bella walks into the bedroom, says good morning in a speech bubble, and the dressing starts
+function startLilaEntry() {
+  const begin = () => {
+    keys.left = keys.right = keys.hurry = false; door = null; $('doorBtn').hidden = true;
+    facing = 1;
+    Object.assign(walkerState[1], { x: worldW - 40, facing: -1, moving: true, dist: 0 });
+    lilaEntry = { said: false, wait: reduceMotion ? 1.2 : 2.6 };
+  };
+  if (place === LIGHT_BEDROOM) begin(); else fadeTo(() => { enterPlace(LIGHT_BEDROOM, .5); begin(); });
+}
+function updateLilaEntry(dt) {
+  const s = walkerState[1], stop = leaderX + 120 * sizeAt();
+  walkerState[0].moving = false; walkerState[0].x = leaderX; walkerState[0].facing = 1;
+  if (!lilaEntry.said) {
+    const step = (reduceMotion ? 900 : 230) * dt;
+    s.x = Math.max(stop, s.x - step); s.dist += step; s.facing = -1; s.moving = s.x > stop;
+    if (s.x <= stop) { lilaEntry.said = true; s.moving = false; say("Lila-Bella: Good morning, sleepyhead! I’ve laid out all your gowns by the mirror. Come on, let’s get you dressed!"); }
+  } else if ((lilaEntry.wait -= dt) <= 0) { lilaEntry = null; openDressUp(true); }
+  camX += (clamp(leaderX - VW / 2 + 90, 0, worldW - VW) - camX) * Math.min(1, dt * 4);
 }
 
 // ---- the bedroom routines: Ember wakes up on mornings and goes to bed at night (?wake=1 / ?bed=1 force one, ?wake=0 skips them)
@@ -1184,6 +1304,7 @@ function playRoutine(kind) {
   const box = $('wake'), layers = [$('bedA'), $('bedB')];
   keys.left = keys.right = keys.hurry = false;
   door = null; $('doorBtn').hidden = true; caption('');
+  if (kind === 'bed') { nightgown = true; setLead(0); }   // every night Ember is in her nightgown when she goes to bed
   const order = kind === 'bed' ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
   const [text, textStep] = BED_TEXT[kind], cap = $('bedCap'), timers = [];
   box.setAttribute('aria-label', kind === 'bed' ? 'Ember goes to bed' : 'Ember wakes up');
@@ -1198,6 +1319,7 @@ function playRoutine(kind) {
     try { localStorage.setItem('realm-ember-night', '1'); } catch (_) {}
     nightgown = true; setLead(0);   // she's in her nightgown and alone: the party joins once she's dressed
     if (LIGHT_BEDROOM >= 0) enterPlace(LIGHT_BEDROOM, .3);
+    if (dayOn && kind === 'bed') newDay();   // asleep: the day is over
     box.classList.add('out');
     timers.push(setTimeout(() => { box.hidden = true; box.classList.remove('out'); }, reduceMotion ? 0 : 700));
   };
@@ -1302,6 +1424,8 @@ function update(dt) {
   }
   if (window.EmberScenes?.active()) { window.EmberScenes.update(dt); return; }
   if (picnic) { updatePicnic(dt); updateAmbient(dt, PLACES[place].ambient); return; }
+  updateDay(dt);
+  if (lilaEntry) { updateLilaEntry(dt); return; }
 
   const dir = fadeDir === 1 ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   moving = dir !== 0;
@@ -1334,19 +1458,20 @@ function update(dt) {
   let best = null, bestD = 150;
   P.spots.forEach(([fx, text]) => { const d = Math.abs(leaderX - fx * worldW); if (d < bestD) { bestD = d; best = text; } });
   let near = null, doorDistance = 90;
-  (P.doors || []).forEach(dr => { const d = Math.abs(leaderX - dr[0] * worldW); if (d < doorDistance) { doorDistance = d; best = dr[4]; near = dr; } });
+  (P.doors || []).forEach(dr => { const d = Math.abs(leaderX - dr[0] * worldW); if (d < doorDistance && (dr[1] !== 'bed' || timeOfDay() === 'night')) { doorDistance = d; best = dr[4]; near = dr; } });   // the bed is only for nights
   if (fadeDir) near = null;
   if (near !== door) {
     door = near;
     $('doorBtn').hidden = !door;
-    if (door) $('doorLabel').textContent = door[1] === 'bed' ? (timeOfDay() === 'morning' ? 'Wake up' : 'Go to bed') : door[3];
+    if (door) $('doorLabel').textContent = door[1] === 'bed' ? (timeOfDay() === 'morning' ? 'Wake up' : 'Go to bed') : door[1] === 'dress' && nightgown ? 'Get Ember dressed' : door[3];
   }
-  const friend = fadeDir ? null : (window.EmberParty?.standers(P.name) || []).find(s => Math.abs(leaderX - s.x * worldW) < 135);   // a friend waiting here, not yet with you
-  nearbyResident = fadeDir ? null : RESIDENTS.find(r => r.img_ && r.place === place && Math.abs(leaderX - r.x * worldW) < 135) || (friend && { name: friend.name, companion: friend.who, met: friend.met }) || null;
+  const visitor = fadeDir ? null : visitorsHere().find(v => Math.abs(leaderX - v.x * worldW) < 135);
+  const friend = fadeDir ? null : standersHere().find(s => Math.abs(leaderX - s.x * worldW) < 135);   // a friend waiting here, not yet with you
+  nearbyResident = fadeDir ? null : RESIDENTS.find(r => r.img_ && r.place === place && Math.abs(leaderX - r.x * worldW) < 135) || (visitor && { name: visitor.name, visitor }) || (friend && { name: friend.name, companion: friend.who, met: friend.met }) || null;
   $('talkBtn').hidden = !nearbyResident || !!window.EmberParty?.isMeeting();
   if (nearbyResident) $('talkLabel').textContent = nearbyResident.companion != null && !nearbyResident.met ? `Meet ${nearbyResident.name}` : `Talk to ${nearbyResident.name}`;
   if (!nearbyResident && !chat.on) $('speech').classList.remove('on');
-  caption(fadeDir ? '' : best || '');
+  caption(fadeDir || !dayOn || dressing || lilaEntry ? '' : dayGoal());   // the box at the bottom says only what to do next, never what is on the scenery
 
   updateAmbient(dt, P.ambient);
 }
@@ -1478,7 +1603,8 @@ function render() {
     ctx.strokeText(resident.name, x, P.ground - height - 9); ctx.fillText(resident.name, x, P.ground - height - 9); ctx.restore();
   }
 
-  for (const s of window.EmberParty?.standers(P.name) || []) drawStander(s);
+  for (const s of standersHere()) drawStander(s);
+  for (const v of visitorsHere()) drawVisitor(v);
   if (picnic) drawPicnic();
   else {
     // the party: last in line drawn first so the leader is in front
@@ -1508,6 +1634,7 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
   buildControls();
   try { await Promise.race([document.fonts.load('19px "IM Fell English"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
   try { await Promise.all([
+    ...(DAY ? DAY.EVENTS.flatMap(e => e.guests).filter(g => g.img) : []).map(async g => { try { g.img_ = await loadImg(g.img); } catch { g.img_ = null; } }),
     ...RESIDENTS.map(async r => { try { r.img_ = await loadImg(r.img); } catch { r.img_ = null; } }),
     ...PLACES.map(async p => { p.bgImg = p.paint ? p.paint() : await loadImg(p.img); }),
     ...WALKERS.map(async w => { w.img_ = await loadImg(w.img); }),
