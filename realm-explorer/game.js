@@ -614,7 +614,12 @@ function useDoor() {
   else if (door[1] === 'picnic') startPicnic();
   else travel(door[1], door[2]);
 }
-function travel(i, from) { fadeTo(() => enterPlace(i, from)); }
+function travel(i, from) {
+  fadeTo(() => {
+    enterPlace(i, from);
+    if (i === LIGHT_BEDROOM && timeOfDay() === 'night' && !reduceMotion && wakeParam !== '0' && bedParam !== '0') playRoutine('bed');   // walking into her own bedroom at night puts her to bed
+  });
+}
 // ---- games (scenes.js): baking with Evelynn, village shops, the royal gardens, Byzantine's villa… ----
 const playing = () => !!window.EmberScenes?.active();
 function openPlay(key, game) {
