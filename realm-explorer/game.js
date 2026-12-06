@@ -642,6 +642,7 @@ function openPlay(key, game) {
   if (playing()) return;
   keys.left = keys.right = keys.hurry = false;
   if (!window.EmberScenes?.has(key)) return;
+  if (dayOn && dayStage === 'do' && !game) { dayStage = 'free'; saveDay(); }   // they've started playing: the day's activity is done
   const shut = dayOn && !game && DAY.closedShop(dayPlan, key);   // a shopkeeper who is visiting the castle today isn't at their shop
   if (shut) { say(`The sign on ${shut.shopName} says: “Closed today. ${shut.name} has gone up to the castle.”`); return; }
   // the games play on the stage with the whole party: the leader plays, the others join in
@@ -1218,31 +1219,33 @@ function beginDay() {
 }
 // getting to the place today's plan names finishes it
 function dayArrive(name) {
+  if (dayStage === 'do' && dayPlan.target !== name) { dayStage = 'free'; saveDay(); return; }   // they've moved on from the day's activity
   if (dayStage !== 'plan' || dayPlan.target !== name) return;
-  dayStage = 'free'; saveDay();
+  dayStage = dayPlan.back ? 'return' : dayPlan.then ? 'do' : 'free'; saveDay();   // shopkeepers want to hear how it went; friends want a game; otherwise the day is yours
+  setTimeout(() => { say(dayPlan.arrive); if (!dayPlan.back) dayReward(name); }, 700);
+}
+function dayReward(what) {
   const pr = window.EmberProgress, reward = dayPlan.reward || 10;
-  setTimeout(() => {
-    say(dayPlan.arrive);
-    pr?.bonus(reward);
-    pr?.toast(`${pr.icon('star')} <b>${name}</b> <span>+${reward} ${pr.icon('spark')}</span>`, 4200);
-  }, 700);
+  pr?.bonus(reward);
+  pr?.toast(`${pr.icon('star')} <b>${what}</b> <span>+${reward} ${pr.icon('spark')}</span>`, 4200);
 }
 // the visitors in the Castle Hall: everyone until you've said hello, and the shopkeepers for the rest of the day
 function visitorsHere() {
   if (!dayOn || nightgown || dayStage === 'dress' || DAY.phaseAt(dayT) === 'night' || PLACES[place].name !== DAY.FOYER) return [];
-  return dayPlan.guests.filter(g => dayStage === 'greet' || g.shop).map((g, k) => ({ ...g, x: .5 + k * .08 }));
+  return dayPlan.guests.filter(g => dayStage === 'greet' || g.shop).map((g, k) => ({ ...g, name: g.name || WALKERS[g.who].name, x: .5 + k * .08 }));
 }
 const standersHere = () => (window.EmberParty?.standers(PLACES[place].name) || []).filter(s => !(dayOn && dayPlan.guests.some(g => g.who === s.who)));   // today's visitor stands in for the friend who'd usually be here
 function dayTalk(v) {
   const e = dayPlan;
-  if (dayStage !== 'greet') { say(e.done); return; }
+  if (dayStage === 'return') { say(e.thanks); dayStage = 'free'; saveDay(); dayReward('A good deed for ' + e.guests[0].name); return; }
+  if (dayStage !== 'greet') { say(dayStage === 'plan' && e.goal ? `${v.name}: ${e.goal}` : e.done); return; }
   say(e.intro[greetLine++]);
   if (greetLine < e.intro.length) return;
   greetLine = 0;
-  dayStage = e.target ? 'plan' : 'free';
+  dayStage = 'plan';
   if (e.stay) dayGuests = e.guests.filter(g => g.who != null).map(g => g.who);
   saveDay();
-  window.EmberProgress?.toast(e.target ? `🧭 ${e.goal}` : `🌿 ${e.done}`, 5200);
+  window.EmberProgress?.toast(`🧭 ${e.goal}`, 5200);
 }
 function drawVisitor(v) {
   if (v.who != null) { drawStander({ who: v.who, x: v.x, name: WALKERS[v.who].name }); return; }
