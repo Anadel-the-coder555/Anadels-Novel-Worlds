@@ -48,11 +48,6 @@
         <button class="title-go" id="begin" type="button" hidden aria-label="Enter the realm"><span class="long">Enter the realm</span><span class="short">Play</span> &#9654;</button>
       </div>
 
-      <div class="wake-screen" id="wake" hidden role="dialog" aria-label="Ember wakes up">
-        <video id="wakeVideo" muted playsinline preload="none" aria-label="Ember wakes up in the light-green bedroom, pushes the covers aside and sits up"></video>
-        <button class="wake-skip" id="wakeSkip" type="button">Skip &#9654;</button>
-      </div>
-
       <div class="touch" id="touch">
         <button class="tbtn" id="tLeft" type="button" aria-label="Walk left">&#9664;</button>
         <button class="tbtn" id="tRight" type="button" aria-label="Walk right">&#9654;</button>
@@ -137,7 +132,7 @@
     </div>
 
     <ul class="legend">
-      <li>A new game begins with Ember waking up in the light-green bedroom, in her nightgown. She wakes up alone: press the Dress up Ember button, or <kbd>&uarr;</kbd> at the gold-framed mirror, to change, and her friends join her. To watch it again, add ?wake=1 to the address</li>
+      <li>On mornings the game opens with Ember waking up in the light-green bedroom, and at night with her going to bed (the same pictures, backwards). Either way she is in her nightgown and alone: press the Dress up Ember button, or <kbd>&uarr;</kbd> at the gold-framed mirror, to change, and her friends join her. Press <kbd>&uarr;</kbd> at her canopy bed to wake up or go to bed whenever you like, or add ?wake=1 or ?bed=1 to the address</li>
       <li><kbd>&larr;</kbd><kbd>&rarr;</kbd> walk</li>
       <li><kbd>&uarr;</kbd> go in, out, up or down at a door</li>
       <li>At the mirror in the Rose Bedroom, <kbd>&uarr;</kbd> to dress up Ember</li>
@@ -161,6 +156,14 @@
   </div>
 
   <p class="legend"><a href="../forgotten-beginning/index.html" style="color:var(--gold)">Explore Forgotten Beginning — a separate world</a></p>
+  <!-- Ember wakes up on mornings and goes to bed at night: eight pictures that fill the whole screen -->
+  <div class="wake-screen" id="wake" hidden role="dialog" aria-modal="true" aria-label="Ember wakes up">
+    <div class="bed-layer" id="bedA"><img class="bg" alt="" draggable="false"><img class="fg" alt="Ember in the light-green canopy bed" draggable="false"></div>
+    <div class="bed-layer" id="bedB"><img class="bg" alt="" draggable="false"><img class="fg" alt="Ember in the light-green canopy bed" draggable="false"></div>
+    <p class="bed-cap" id="bedCap" role="status"></p>
+    <button class="wake-skip" id="wakeSkip" type="button">Skip &#9654;</button>
+  </div>
+
   <script src="progress.js"></script>
   <script src="party.js"></script>
   <script src="chatter.js"></script>

@@ -93,7 +93,8 @@ const PLACES = [
       [.78, 'A cushioned chaise and a gold-framed mirror catch the sunlight.']],
     doors: [[.08, 11, .12, 'Return to the left corridor', 'The bedroom door opens onto the left corridor.'],
       [.9, 15, .08, 'Go next door to the nursery', 'The adjoining room is the royal children’s playroom.'],
-      [.75, 'dress', null, 'Dress up Ember', "Lila-Bella has laid out Ember's gowns by the gold-framed mirror."]] },
+      [.75, 'dress', null, 'Dress up Ember', "Lila-Bella has laid out Ember's gowns by the gold-framed mirror."],
+      [.25, 'bed', null, 'Go to bed', 'The canopy bed is turned down, with its pale green curtains drawn back.']] },
   { name: 'Dark-Green Bedroom', inside: 0, area: 'upstairs · right wing', img: 'backdrops/castle-bedroom-dark.jpg', yoff: -30, ground: 520, scale: 1.15, ambient: 'motes',
     spots: [[.25, 'Deep green velvet and golden embroidery cover the canopy bed.'], [.52, 'A writing desk stands beneath the great arched window.'],
       [.78, 'Books fill the alcove beside a sofa and a glowing fireplace.']],
@@ -609,6 +610,7 @@ function useDoor() {
   if (!door || fadeDir) return;
   if (door[1] === 'dress') openDressUp();
   else if (door[1] === 'play') openPlay(door[2]);
+  else if (door[1] === 'bed') playRoutine(timeOfDay() === 'morning' ? 'wake' : 'bed');
   else if (door[1] === 'picnic') startPicnic();
   else travel(door[1], door[2]);
 }
@@ -1147,50 +1149,80 @@ function begin() {
   if (!ready || $('title').hidden) return;
   $('title').hidden = true;
   if (musicOn) fadeMusic(THEME_VOLUME);
-  if (wakeDue()) playWake();
+  const due = routineNow();
+  if (due) playRoutine(due);
 }
 
-// ---- the opening: Ember wakes up in the light-green bedroom (played once; ?wake=1 plays it again, ?wake=0 skips it)
-const wakeParam = new URLSearchParams(location.search).get('wake');
-function wakeDue() {
-  if (wakeParam === '0') return false;
-  if (wakeParam === '1') return true;
-  if (reduceMotion) return false;
-  try { return !localStorage.getItem('realm-ember-woke'); } catch (_) { return false; }
+// ---- the bedroom routines: Ember wakes up on mornings and goes to bed at night (?wake=1 / ?bed=1 force one, ?wake=0 skips them)
+// Eight pictures of Ember in the light-green bed. Waking up plays them first to last; going to bed plays the same pictures backwards.
+const BED_FRAMES = Array.from({ length: 8 }, (_, i) => `../ember-wakes/bed-${i + 1}.jpg`);
+const BED_HOLD = [1500, 1200, 1200, 1300, 1200, 1200, 1900, 1800];   // how long each picture stays up (ms)
+const BED_TEXT = { wake: ['Good morning, Ember', 4], bed: ['Goodnight, Ember', 5] };   // caption, and the step it appears on
+const wakeParam = new URLSearchParams(location.search).get('wake'), bedParam = new URLSearchParams(location.search).get('bed');
+// Which routine is due: mornings wake her, nights put her to bed, afternoons leave her be. Reduced motion never starts one by itself.
+function routineFor(time, wake, bed, reduce) {
+  if (wake === '0' || bed === '0') return null;
+  if (wake === '1') return 'wake';
+  if (bed === '1') return 'bed';
+  if (reduce) return null;
+  return time === 'morning' ? 'wake' : time === 'night' ? 'bed' : null;
 }
-let endWake = null;   // set while the wake-up video is up
-function playWake() {
-  const box = $('wake'), video = $('wakeVideo');
+const timeOfDay = () => window.Atmosphere?.state?.().time || (h => h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 18 ? 'afternoon' : 'night')(new Date().getHours());   // the same clock the sky follows
+const routineNow = () => routineFor(timeOfDay(), wakeParam, bedParam, reduceMotion);
+const bedPictures = {};
+function loadBed() {
+  return Promise.all(BED_FRAMES.map(src => bedPictures[src] || (bedPictures[src] = new Promise(done => { const im = new Image(); im.onload = im.onerror = () => done(im); im.src = src; }))));
+}
+let endWake = null;   // set while a routine is up
+function playRoutine(kind) {
+  if (endWake) return;
+  const box = $('wake'), layers = [$('bedA'), $('bedB')];
   keys.left = keys.right = keys.hurry = false;
+  door = null; $('doorBtn').hidden = true; caption('');
+  const order = kind === 'bed' ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+  const [text, textStep] = BED_TEXT[kind], cap = $('bedCap'), timers = [];
+  box.setAttribute('aria-label', kind === 'bed' ? 'Ember goes to bed' : 'Ember wakes up');
+  cap.textContent = ''; cap.classList.remove('on');
+  layers.forEach(l => l.classList.remove('on'));
   box.classList.remove('out'); box.hidden = false;
+  box.style.setProperty('--fade', reduceMotion ? '0s' : '.65s');
+  let over = false;
   const finish = () => {
-    if (!endWake) return;
-    endWake = null;
-    video.pause();
-    try { localStorage.setItem('realm-ember-woke', '1'); localStorage.setItem('realm-ember-night', '1'); } catch (_) {}
-    nightgown = true; setLead(0);   // she wakes up alone: the party joins once she's dressed
-    const bedroom = PLACES.findIndex(P => P.name === 'Light-Green Bedroom');
-    if (bedroom >= 0) enterPlace(bedroom, .3);
+    if (over) return;
+    over = true; endWake = null; timers.forEach(clearTimeout);
+    try { localStorage.setItem('realm-ember-night', '1'); } catch (_) {}
+    nightgown = true; setLead(0);   // she's in her nightgown and alone: the party joins once she's dressed
+    if (LIGHT_BEDROOM >= 0) enterPlace(LIGHT_BEDROOM, .3);
     box.classList.add('out');
-    setTimeout(() => { box.hidden = true; box.classList.remove('out'); }, reduceMotion ? 0 : 700);
+    timers.push(setTimeout(() => { box.hidden = true; box.classList.remove('out'); }, reduceMotion ? 0 : 700));
   };
   endWake = finish;
-  video.addEventListener('ended', finish, { once: true });
-  video.addEventListener('error', finish, { once: true });
   $('wakeSkip').onclick = finish;
-  video.currentTime = 0;
-  const started = video.play();
-  if (started && started.catch) started.catch(finish);   // if the browser won't play it, go straight to the morning
   $('wakeSkip').focus({ preventScroll: true });
+  let side = 0;
+  const show = i => {
+    const to = layers[side ^ 1], from = layers[side];
+    to.querySelectorAll('img').forEach(im => { im.src = BED_FRAMES[i]; });
+    to.classList.add('on'); from.classList.remove('on'); side ^= 1;
+  };
+  const step = n => {
+    if (over) return;
+    show(order[n]);
+    if (n === textStep) { cap.textContent = text; cap.classList.add('on'); }
+    const last = n === order.length - 1;
+    timers.push(setTimeout(last ? finish : () => step(n + 1), (last ? 2200 : BED_HOLD[order[n]]) * (reduceMotion ? 1.4 : 1)));
+  };
+  loadBed().then(() => step(0));   // every picture is in before the first one shows, so it never stutters
+  timers.push(setTimeout(() => { if (!layers.some(l => l.classList.contains('on'))) step(0); }, 5000));   // a slow connection doesn't hold her in bed forever
 }
 addEventListener('keydown', e => {
   if (!endWake) return;
   if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
-  e.stopImmediatePropagation(); e.preventDefault();   // the realm doesn't move behind the film
+  e.stopImmediatePropagation(); e.preventDefault();   // the realm doesn't move behind the pictures
   if (['Escape', 'Enter', ' '].includes(e.key) && !e.repeat) endWake();
 }, true);
 $('begin').addEventListener('click', begin);
-if (wakeDue()) { const v = $('wakeVideo'); v.src = '../ember-wakes/ember-wakes.mp4'; v.preload = 'auto'; }   // start fetching the film while the title is up
+if (routineNow()) loadBed();   // start fetching the pictures while the title is up
 addEventListener('keydown', e => {
   if ($('title').hidden) return;
   if (e.target.closest?.('a,select,input,button') || e.key === 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1302,7 +1334,7 @@ function update(dt) {
   if (near !== door) {
     door = near;
     $('doorBtn').hidden = !door;
-    if (door) $('doorLabel').textContent = door[3];
+    if (door) $('doorLabel').textContent = door[1] === 'bed' ? (timeOfDay() === 'morning' ? 'Wake up' : 'Go to bed') : door[3];
   }
   const friend = fadeDir ? null : (window.EmberParty?.standers(P.name) || []).find(s => Math.abs(leaderX - s.x * worldW) < 135);   // a friend waiting here, not yet with you
   nearbyResident = fadeDir ? null : RESIDENTS.find(r => r.img_ && r.place === place && Math.abs(leaderX - r.x * worldW) < 135) || (friend && { name: friend.name, companion: friend.who, met: friend.met }) || null;

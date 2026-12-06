@@ -174,6 +174,13 @@ function build() {
     <div class="book-tabs" role="tablist" aria-label="Sections"></div>
     <div class="book-body" role="tabpanel" tabindex="0"></div>`;
   dlg.querySelector('.atlas-close').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('keydown', e => {   // arrows, Page Up/Down, Home and End scroll the book from the tabs or the close button too, never the page behind
+    const body = dlg.querySelector('.book-body');
+    if (e.target === body || e.ctrlKey || e.metaKey || e.altKey) return;
+    const page = body.clientHeight * .9, by = { ArrowDown: 70, ArrowUp: -70, PageDown: page, PageUp: -page }[e.key];
+    if (by !== undefined) body.scrollBy({ top: by }); else if (e.key === 'Home') body.scrollTo({ top: 0 }); else if (e.key === 'End') body.scrollTo({ top: body.scrollHeight }); else return;
+    e.preventDefault();
+  });
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   document.body.appendChild(dlg);
 }
@@ -184,11 +191,11 @@ function buildTabs() {   // Games, Places, Stickers, then whatever else was adde
   tabs.forEach(([id, label]) => {
     const b = document.createElement('button');
     b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.tab = id; b.textContent = label;
-    b.addEventListener('click', () => { tab = id; render(); });
+    b.addEventListener('click', () => { tab = id; render(); dlg.querySelector('.book-body').scrollTop = 0; });
     b.addEventListener('keydown', e => {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
       const order = tabs.map(t => t[0]), i = order.indexOf(tab);
-      tab = order[(i + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length]; render(); dlg.querySelector(`[data-tab=${tab}]`).focus();
+      tab = order[(i + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length]; render(); dlg.querySelector('.book-body').scrollTop = 0; dlg.querySelector(`[data-tab=${tab}]`).focus();
       e.stopPropagation(); e.preventDefault();
     });
     bar.appendChild(b);

@@ -32,7 +32,7 @@ const sandbox = { Date: July, Math, Number, String, Promise, Error, URLSearchPar
   addEventListener: (name, handler) => handlers[name] = handler, requestAnimationFrame() {},
 };
 let source = fs.readFileSync(path.join(__dirname, 'game.js'), 'utf8');
-source = source.replace(/\}\)\(\);\s*$/, `globalThis.testGame = { enterPlace, walkOff, useDoor, update, render, drawWalker, pickGown, setNight: v => { nightgown = v; }, NIGHT_WALK,
+source = source.replace(/\}\)\(\);\s*$/, `globalThis.testGame = { routineFor, BED_FRAMES, enterPlace, walkOff, useDoor, update, render, drawWalker, pickGown, setNight: v => { nightgown = v; }, NIGHT_WALK,
   openMap, PLACES, LANDS, VILLA, checkSeason, SEASONS, SEASONAL, state: () => ({ season, place, leaderX, worldW, door, gown, dressing, picnic }), startPicnic, toggleFood, closePicnic }; })();`);
 vm.runInNewContext(source, sandbox);
 setImmediate(() => {
@@ -115,6 +115,16 @@ setImmediate(() => {
   assert(draws.some(d => d[0].source === 'lila-bella.png'), 'once dressed, her friends are back with her');
   g.drawWalker(0, 0);
   assert.equal(draws.at(-1)[0].source, 'walk-blush.png', 'dressed up, she wears her gown again');
+  // the bedroom routines: mornings wake her, nights put her to bed, afternoons leave her be
+  assert.equal(g.routineFor('morning', null, null, false), 'wake');
+  assert.equal(g.routineFor('night', null, null, false), 'bed');
+  assert.equal(g.routineFor('afternoon', null, null, false), null);
+  assert.equal(g.routineFor('morning', '0', null, false), null, '?wake=0 skips it');
+  assert.equal(g.routineFor('afternoon', '1', null, false), 'wake', '?wake=1 forces the wake-up');
+  assert.equal(g.routineFor('afternoon', null, '1', false), 'bed', '?bed=1 forces bedtime');
+  assert.equal(g.routineFor('morning', null, null, true), null, 'reduced motion never starts one by itself');
+  assert.equal(g.BED_FRAMES.length, 8);
+  g.BED_FRAMES.forEach(f => assert(fs.existsSync(path.join(__dirname, f)), f + ' exists'));
   console.log('Passed the nightgown: Ember stands and walks in it after waking, then her gown takes over.');
   doorAt(13, .08, 11); doorAt(11, .865, 10);
   doorAt(10, .85, 12); doorAt(12, .7, 14);

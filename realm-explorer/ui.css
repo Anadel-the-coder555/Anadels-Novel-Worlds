@@ -108,7 +108,7 @@
 @keyframes toastIn{from{opacity:0;transform:translateY(-14px) scale(.9)}to{opacity:1;transform:none}}
 
 /* ---- the Realm Book ---- */
-.book{width:min(94vw,820px);max-height:92vh;padding:0;border:0;border-radius:12px;color:var(--parchment-ink);overflow:hidden;font-family:var(--ui)}
+.book{width:min(96vw,860px);height:min(92vh,780px);height:min(92dvh,780px);max-height:none;overscroll-behavior:contain;padding:0;border:0;border-radius:12px;color:var(--parchment-ink);overflow:hidden;font-family:var(--ui)}
 .book[open]{display:flex;flex-direction:column}
 .book::backdrop{background:rgba(10,14,16,.74)}
 .book-head{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:20px 64px 6px 30px}
@@ -122,12 +122,20 @@
 .book-pct b{color:var(--parchment-ink);font-size:1.25em}
 .book-bar{flex:1;height:12px;border-radius:99px;background:rgba(120,90,45,.2);box-shadow:inset 0 1px 2px rgba(80,50,20,.35);overflow:hidden}
 .book-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(180deg,#f7d78a,#d9962a);box-shadow:inset 0 1px 0 rgba(255,255,255,.6);transition:width .6s ease-out}
-.book-tabs{display:flex;gap:6px;padding:0 30px;border-bottom:2px solid rgba(185,138,55,.5)}
-.book-tabs button{min-height:44px;padding:6px 20px;border:1px solid rgba(139,106,34,.4);border-bottom:0;border-radius:8px 8px 0 0;background:rgba(120,90,45,.12);color:var(--ink-soft);font:400 18px var(--display);cursor:pointer;margin-bottom:-2px}
+.book-tabs{display:flex;flex:none;gap:6px;padding:0 30px;border-bottom:2px solid rgba(185,138,55,.5);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.book-tabs::-webkit-scrollbar{display:none}
+.book-tabs button{flex:0 0 auto;min-height:44px;padding:6px 20px;border:1px solid rgba(139,106,34,.4);border-bottom:0;border-radius:8px 8px 0 0;background:rgba(120,90,45,.12);color:var(--ink-soft);font:400 18px var(--display);cursor:pointer;margin-bottom:-2px}
 .book-tabs button:hover{background:rgba(255,250,235,.6)}
 .book-tabs button[aria-selected=true]{background:var(--paper-hi);color:var(--parchment-ink);border-color:var(--rule);box-shadow:0 -2px 0 var(--gold) inset}
 .book button:focus-visible,.book-body:focus-visible{outline:3px solid var(--gold-deep);outline-offset:2px}
-.book-body{flex:1;overflow:auto;padding:14px 30px 26px}
+.book-head,.book-prog{flex:none}
+/* the body is the one thing that scrolls: it keeps touch/wheel scrolling to itself and the page behind stays put */
+.book-body{flex:1 1 0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:14px 30px calc(34px + env(safe-area-inset-bottom));scrollbar-width:auto;scrollbar-color:#c4902f rgba(120,90,45,.18)}
+.book-body::-webkit-scrollbar{width:12px}
+.book-body::-webkit-scrollbar-track{background:rgba(120,90,45,.15);border-radius:8px}
+.book-body::-webkit-scrollbar-thumb{background:#c4902f;border:2px solid #f3e8cd;border-radius:8px;min-height:48px}
+.book[open]::after{content:"";position:absolute;left:14px;right:14px;bottom:8px;height:26px;pointer-events:none;background:linear-gradient(rgba(246,235,208,0),rgba(246,235,208,.96) 80%)}   /* a soft fade says there is more below */
+html:has(.book[open]),body:has(.book[open]){overflow:hidden;overscroll-behavior:none}
 .book-count{margin:0 0 12px;font:italic 17px var(--story);color:var(--ink-soft)}
 .book h3{margin:16px 0 8px;font:400 19px var(--display);color:var(--parchment-ink);border-bottom:1px dotted rgba(139,106,34,.5);padding-bottom:3px}
 .book-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
@@ -158,6 +166,37 @@
 @container (max-width:560px){
   .res-stars{font-size:30px}
   .scene-panel{padding:14px 16px}
+}
+
+/* ---- the Realm Book on phones and short screens: nearly full screen, everything fits and scrolls ---- */
+@media (max-width:640px){
+  .book{width:calc(100vw - 10px);height:calc(100vh - 10px);height:calc(100dvh - 10px);border-radius:10px}
+  .book-head{padding:12px 54px 2px 18px;gap:0 12px}
+  .book h2{font-size:24px}
+  .book-sparks{margin-left:0;font-size:15px}
+  .book .atlas-close{top:8px;right:10px}
+  .book-prog{padding:0 18px 8px;gap:10px;font-size:14px}
+  .book-tabs{padding:0 12px;gap:4px}
+  .book-tabs button{flex:1 1 0;padding:6px 4px;font-size:16px}
+  .book-body{padding:10px 14px calc(34px + env(safe-area-inset-bottom))}
+  .book-count{font-size:16px;margin-bottom:8px}
+  .book-grid,.book-grid.places{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .entry{padding:6px 8px;column-gap:8px}
+  .entry-ico{width:32px;height:32px;font-size:18px}
+  .entry-name{font-size:13.5px;overflow-wrap:anywhere}
+  .entry-sub{font-size:12px}
+  .entry-stars{font-size:14px}
+  .book-stickers{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .sticker{padding:10px 6px}
+  .days{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-height:520px){
+  .book{height:calc(100vh - 8px);height:calc(100dvh - 8px)}
+  .book-head{padding-top:8px;padding-bottom:0}
+  .book h2{font-size:21px}
+  .book-prog{padding-bottom:4px}
+  .book-tabs button{min-height:40px;padding-top:3px;padding-bottom:3px}
+  .book-body{padding-top:8px}
 }
 
 /* ---- the party: day pill, the "Coming along" boxes, the meeting card and the Days tab ---- */
