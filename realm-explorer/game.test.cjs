@@ -26,7 +26,7 @@ const sandbox = { Date: July, Math, Number, String, Promise, Error, URLSearchPar
   document: { getElementById: get, createElement: () => element(''), body: element('body'),
     querySelector: q => { if (q !== '.title-art' && q !== '.title-blur') return null; const n = get(q); n.src = n.src || 'title.jpg'; return n; },
     querySelectorAll: q => q === '#places .place' ? nodes.filter(n => n.dataset.place !== undefined) : [],
-    fonts: { load: async () => {} } }, window: { devicePixelRatio: 1, EmberScenes: scenes },
+    fonts: { load: async () => {} } }, window: { devicePixelRatio: 1, EmberScenes: scenes, Atmosphere: { state: () => ({ time: 'afternoon' }) } },
   localStorage: { getItem: () => savedGown, setItem: (_, value) => savedGown = value },
   Image: class { set src(v) { this.source = v; this.width = 2172; this.height = 724; this.onload(); } },
   addEventListener: (name, handler) => handlers[name] = handler, requestAnimationFrame() {},
