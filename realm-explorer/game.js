@@ -1188,22 +1188,21 @@ function begin() {
 // at a gallop (sleigh.png: 4 across, 2 down) play while it runs; on arrival the sleigh stops on one still frame (still).
 const SLEIGH = { img: 'sleigh.png', cols: 4, frames: 8, fw: 542, fh: 277, w: 500, still: 0, fps: 12 };
 const SLEIGH_STOPS = { 0: [.5, 'DeVine Palace'], 1: [.38, 'the Lilac Fields'], 2: [.44, 'the Emerald Forest'], 7: [.27, 'the village market square'] };   // place → where the sleigh waits, and what the button calls it
-const SEATS = [.09, .185, .265];   // where the friends' heads sit, as a fraction of the sleigh's width (the driver has the front seat)
+const SEATS = [.045, .1, .165, .225];   // where the friends' heads sit, as a fraction of the sleigh's width: two to a seat, behind the driver
 const sleighDoors = () => season === 'winter' && SLEIGH.img_ && SLEIGH_STOPS[place] && !nightgown ? [[SLEIGH_STOPS[place][0], 'sleigh', null, 'Take the sleigh', '']] : [];
 let sleigh = null, sleighMenu = null;
 const RIDE = { slide: .8, run: 6.4, stop: 7.4, end: 9.6 };   // seconds: the sleigh drives in, runs, slows to a stop, and waits a moment
 // the sleigh at (x, y) with its friends in the seats: they sit behind the seat backs, so only heads and shoulders show above them
-function drawSleighAt(c, x, y, w, frame) {
+function drawSleighAt(c, x, y, w, frame, moving = true) {
   const k = w / SLEIGH.fw, h = SLEIGH.fh * k;
-  c.drawImage(SLEIGH.img_, (frame % SLEIGH.cols) * SLEIGH.fw, Math.floor(frame / SLEIGH.cols) * SLEIGH.fh, SLEIGH.fw, SLEIGH.fh, x, y - h, w, h);
-  c.save(); c.beginPath(); c.rect(x, y - h, w * .4, h * .55); c.clip();   // sitting in front of the seat backs, hidden from the waist down by the side of the sleigh
-  party().slice(0, SEATS.length).forEach((wi, n) => {
+  const riders = party().slice(0, SEATS.length);
+  riders.forEach((wi, n) => {   // seated low behind the seat backs, so just their heads and necks show above them; they sway a little with the gallop
     const sh = wi === 0 ? emberSheet() : WALKERS[wi];
     if (!sh.img_) return;
-    const kk = h * .56 * (sh.h / 200) / sh.fh, keep = sh.fh * .6, seat = SEATS[n];
-    c.drawImage(sh.img_, (sh.idle ?? 0) * sh.fw, 0, sh.fw, keep, x + seat * w - sh.ax * kk, y - h * .78, sh.fw * kk, keep * kk);
+    const kk = h * .56 * (sh.h / 200) / sh.fh, keep = sh.fh * .45, sway = moving ? Math.sin(frame * .9 + n * 2) * 2 * k : 0;
+    c.drawImage(sh.img_, (sh.idle ?? 0) * sh.fw, 0, sh.fw, keep, x + SEATS[n] * w - sh.ax * kk, y - h * .83 + sway, sh.fw * kk, keep * kk);
   });
-  c.restore();
+  c.drawImage(SLEIGH.img_, (frame % SLEIGH.cols) * SLEIGH.fw, Math.floor(frame / SLEIGH.cols) * SLEIGH.fh, SLEIGH.fw, SLEIGH.fh, x, y - h, w, h);
 }
 function closeSleighMenu() { if (sleighMenu) sleighMenu.hidden = true; $('stage').focus?.({ preventScroll: true }); }
 function openSleighMenu() {
@@ -1274,7 +1273,7 @@ function renderSleigh() {
   const moving = !reduceMotion && run < RIDE.stop - .25, frame = moving ? Math.floor(run * SLEIGH.fps) % SLEIGH.frames : SLEIGH.still;
   const bob = moving ? Math.sin(run * 11) * 3 * speed : 0, y = 505 + bob;
   ctx.fillStyle = 'rgba(30,40,70,.18)'; ctx.beginPath(); ctx.ellipse(sx + w * .45, y + 4, w * .42, 9, 0, 0, 7); ctx.fill();
-  drawSleighAt(ctx, sx, y, w, frame);
+  drawSleighAt(ctx, sx, y, w, frame, moving);
   drawAmbient('snow');
 }
 
