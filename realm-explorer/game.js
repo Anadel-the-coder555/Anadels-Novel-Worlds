@@ -575,10 +575,9 @@ if (dayOn) {
 // who walks with you: the roster in party.js (everyone, when it isn't loaded), with the leader first
 function party() {
   if (nightgown) return lilaEntry ? [0, 1] : [0];   // waking up alone; Lila-Bella walks in when Ember asks to get dressed
+  if (dayOn) return [lead, ...[0, ...dayGuests].filter(i => i !== lead)];   // each day it is Ember, and only the friend who came to visit her in the castle foyer (once she's said hello)
   const mem = window.EmberParty ? window.EmberParty.members() : WALKERS.map((_, i) => i);
-  const waiting = dayOn && dayStage === 'greet' ? dayPlan.guests.map(g => g.who) : [];   // today's visitors wait in the castle foyer until you've said hello
-  const along = dayOn ? dayGuests.filter(i => !mem.includes(i)) : [];                      // and then spend the day with you
-  return [lead, ...[...mem, ...along].filter(i => i !== lead && !waiting.includes(i))];
+  return [lead, ...mem.filter(i => i !== lead)];
 }
 const asLead = s => lead === 0 || typeof s !== 'string' ? s : s.replace(/\bEmber\b/g, WALKERS[lead].name);   // shopkeepers and neighbours greet whoever you are playing
 const LEAD_LINES = ['Ember: Let’s see what today brings.', 'Lila-Bella: Follow me, I know a shortcut!', 'Cashamir: This way, friends.', 'Zen: Stay close, everyone.'];
@@ -1077,13 +1076,13 @@ function buildRoster() {
 function syncRoster() {
   const EP = window.EmberParty;
   if (!EP) return;
-  const mem = EP.members();
+  const mem = dayOn ? party() : EP.members();
   document.querySelectorAll('.walker').forEach((b, i) => { b.hidden = !mem.includes(i); });
   document.querySelectorAll('#along .toggle').forEach(l => {
     const i = +l.dataset.i, input = l.querySelector('input');
     l.hidden = !EP.isMet(i); input.checked = mem.includes(i); input.disabled = i === lead;   // whoever is leading can't be sent home
   });
-  $('alongGroup').hidden = ![1, 2, 3, 4].some(i => EP.isMet(i) && WALKERS[i]);
+  $('alongGroup').hidden = dayOn || ![1, 2, 3, 4].some(i => EP.isMet(i) && WALKERS[i]);   // on a day, today's visitor is who comes along
   const a = EP.active(), pill = $('dayPill');
   pill.hidden = !a;
   if (a) pill.innerHTML = `<b>${a.title}</b><span>${a.done} of ${a.total}${a.next ? ` · ${a.next}` : ''}${lead !== a.who ? ` · press ${a.who + 1} to lead as ${a.name}` : ''}</span>`;
@@ -1196,13 +1195,15 @@ const RIDE = { slide: .8, run: 6.4, stop: 7.4, end: 9.6 };   // seconds: the sle
 // the sleigh at (x, y) with its friends in the seats: they sit behind the seat backs, so only heads and shoulders show above them
 function drawSleighAt(c, x, y, w, frame) {
   const k = w / SLEIGH.fw, h = SLEIGH.fh * k;
+  c.drawImage(SLEIGH.img_, (frame % SLEIGH.cols) * SLEIGH.fw, Math.floor(frame / SLEIGH.cols) * SLEIGH.fh, SLEIGH.fw, SLEIGH.fh, x, y - h, w, h);
+  c.save(); c.beginPath(); c.rect(x, y - h, w * .4, h * .55); c.clip();   // sitting in front of the seat backs, hidden from the waist down by the side of the sleigh
   party().slice(0, SEATS.length).forEach((wi, n) => {
     const sh = wi === 0 ? emberSheet() : WALKERS[wi];
     if (!sh.img_) return;
-    const kk = h * .6 * (sh.h / 200) / sh.fh, keep = sh.fh * .5;
-    c.drawImage(sh.img_, (sh.idle ?? 0) * sh.fw, 0, sh.fw, keep, x + SEATS[n] * w - sh.ax * kk, y - h * .8, sh.fw * kk, keep * kk);
+    const kk = h * .56 * (sh.h / 200) / sh.fh, keep = sh.fh * .6, seat = SEATS[n];
+    c.drawImage(sh.img_, (sh.idle ?? 0) * sh.fw, 0, sh.fw, keep, x + seat * w - sh.ax * kk, y - h * .78, sh.fw * kk, keep * kk);
   });
-  c.drawImage(SLEIGH.img_, (frame % SLEIGH.cols) * SLEIGH.fw, Math.floor(frame / SLEIGH.cols) * SLEIGH.fh, SLEIGH.fw, SLEIGH.fh, x, y - h, w, h);
+  c.restore();
 }
 function closeSleighMenu() { if (sleighMenu) sleighMenu.hidden = true; $('stage').focus?.({ preventScroll: true }); }
 function openSleighMenu() {
@@ -1300,7 +1301,7 @@ function sleepNow() {
 }
 function newDay() {
   dayN++; dayT = 0; dayStage = 'dress'; dayPlan = DAY.planFor(dayN); dayGuests = []; dayShown = null; greetLine = 0;
-  saveDay();
+  saveDay(); syncRoster();
   window.EmberProgress?.toast(`🌅 Day ${dayN}`, 3200);
   if (!reduceMotion && wakeParam !== '0') setTimeout(() => { if (!endWake) playRoutine('wake'); }, 1400);
 }
@@ -1328,7 +1329,7 @@ function visitorsHere() {
   if (!dayOn || nightgown || dayStage === 'dress' || DAY.phaseAt(dayT) === 'night' || PLACES[place].name !== DAY.FOYER) return [];
   return dayPlan.guests.filter(g => dayStage === 'greet' || g.shop).map((g, k) => ({ ...g, name: g.name || WALKERS[g.who].name, x: .5 + k * .08 }));
 }
-const standersHere = () => (window.EmberParty?.standers(PLACES[place].name) || []).filter(s => !(dayOn && dayPlan.guests.some(g => g.who === s.who)));   // today's visitor stands in for the friend who'd usually be here
+const standersHere = () => dayOn ? [] : window.EmberParty?.standers(PLACES[place].name) || [];   // on a day, friends come to the foyer to visit you instead of waiting at home
 function dayTalk(v) {
   const e = dayPlan;
   if (dayStage === 'return') { say(e.thanks); dayStage = 'free'; saveDay(); dayReward('A good deed for ' + e.guests[0].name); return; }
@@ -1338,7 +1339,9 @@ function dayTalk(v) {
   greetLine = 0;
   dayStage = 'plan';
   if (e.stay) dayGuests = e.guests.filter(g => g.who != null).map(g => g.who);
-  saveDay();
+  saveDay(); syncRoster();
+  const pr = window.EmberProgress;   // meeting a friend for the first time still earns their sticker
+  e.guests.forEach(g => { const k = g.who != null && pr?.grant('met-' + WALKERS[g.who].name.toLowerCase()); if (k) pr.toast(`${pr.icon(k.sym)} Sticker: <b>${k.name}</b>`, 4200); });
   window.EmberProgress?.toast(`🧭 ${e.goal}`, 5200);
 }
 function drawVisitor(v) {
@@ -1486,7 +1489,7 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
   else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
   else if (e.key === 'Shift') { keys.hurry = true; return; }
-  else if (e.key >= '1' && e.key <= String(WALKERS.length)) { if (!window.EmberParty || window.EmberParty.inParty(+e.key - 1)) setLead(+e.key - 1, true); return; }
+  else if (e.key >= '1' && e.key <= String(WALKERS.length)) { if (dayOn ? party().includes(+e.key - 1) : !window.EmberParty || window.EmberParty.inParty(+e.key - 1)) setLead(+e.key - 1, true); return; }
   else if (e.key === 'e' || e.key === 'E') { if (!e.repeat) talkToResident(); e.preventDefault(); return; }
   else if (e.key === 't' || e.key === 'T') { together = !together; $('together').checked = together; return; }
   else if (['ArrowUp', 'ArrowDown', 'w', 'W', 's', 'S'].includes(e.key)) { if (!e.repeat) useDoor(); }
