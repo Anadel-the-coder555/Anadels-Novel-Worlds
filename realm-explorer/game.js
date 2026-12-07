@@ -626,6 +626,7 @@ function useDoor() {
   if (!door || fadeDir) return;
   if (door[1] === 'dress') openDressUp();
   else if (door[1] === 'play') openPlay(door[2]);
+  else if (door[1] === 'sleigh') startSleigh(door[2]);
   else if (door[1] === 'bed') playRoutine(timeOfDay() === 'morning' ? 'wake' : 'bed');
   else if (door[1] === 'picnic') startPicnic();
   else travel(door[1], door[2]);
@@ -1183,10 +1184,59 @@ function begin() {
   if (due) playRoutine(due);
 }
 
+// ---- the winter sleigh ride: in the snow, a sleigh takes Ember from DeVine Palace to the Lilac Fields and back ----
+// Eight frames of the reindeer at a gallop (sleigh.png: 4 across, 2 down). While it runs they play in turn over a scrolling
+// winter picture; on arrival the sleigh stops on one still frame (STILL).
+const SLEIGH = { img: 'sleigh.png', cols: 4, frames: 8, fw: 542, fh: 277, w: 500, still: 0, fps: 12 };
+const SLEIGH_STOPS = { 0: [.5, 1, 'Take the sleigh to the Lilac Fields'], 1: [.38, 0, 'Take the sleigh back to DeVine Palace'] };   // place → door position, destination, button
+const sleighDoors = () => season === 'winter' && SLEIGH.img_ && SLEIGH_STOPS[place] && !nightgown ? [[SLEIGH_STOPS[place][0], 'sleigh', SLEIGH_STOPS[place][1], SLEIGH_STOPS[place][2], '']] : [];
+let sleigh = null;
+const RIDE = { slide: .8, run: 6.4, stop: 7.4, end: 9.6 };   // seconds: the sleigh drives in, runs, slows to a stop, and waits a moment
+function startSleigh(dest) {
+  if (sleigh || picnic || dressing || fadeDir || playing() || lilaEntry || endWake || !SLEIGH.img_) return;
+  keys.left = keys.right = keys.hurry = false; door = null; $('doorBtn').hidden = $('talkBtn').hidden = true; caption(''); $('speech').classList.remove('on'); hushChat();
+  const total = reduceMotion ? 2.2 : RIDE.end;
+  sleigh = { t: 0, from: place, dest, total, said: false, ending: false };
+  ambient = [];
+}
+function endSleigh() {
+  if (!sleigh || sleigh.ending) return;
+  sleigh.ending = true;
+  const dest = sleigh.dest;
+  fadeTo(() => { sleigh = null; enterPlace(dest, .12); say('Ember: Brrr! What a ride. Let’s see what the snow has in store.'); });
+}
+function updateSleigh(dt) {
+  sleigh.t += dt;
+  if (!sleigh.said && sleigh.t > (reduceMotion ? 0 : RIDE.stop)) { sleigh.said = true; say('Ember: Whoa, whoa! Easy, my beauties.'); }
+  if (sleigh.t >= sleigh.total) endSleigh();
+  camX = 0; updateAmbient(dt, 'snow');   // the snow drifts by
+}
+function renderSleigh() {
+  const S = sleigh, run = reduceMotion ? 0 : S.t;
+  const ease = x => x * x * (3 - 2 * x), prog = clamp(run / RIDE.stop, 0, 1);   // 0 to 1 over the whole run
+  const speed = ease(clamp(run / RIDE.slide, 0, 1)) * (1 - ease(clamp((run - RIDE.run) / (RIDE.stop - RIDE.run), 0, 1)));   // 0 at the start and the end
+  const drawBg = (P, u, alpha) => {
+    if (!P.bgImg || alpha <= 0) return;
+    const bw = P.bgImg.width * BG_H * (P.zoom || 1) / P.bgImg.height, scroll = (bw - VW) * u;
+    ctx.globalAlpha = alpha; ctx.drawImage(P.bgImg, -scroll, P.yoff, bw, BG_H * (P.zoom || 1)); ctx.globalAlpha = 1;
+  };
+  const mix = ease(clamp((prog - .42) / .2, 0, 1));   // the picture changes over from here to there halfway
+  drawBg(PLACES[S.from], clamp(prog / .62, 0, 1) * .85, 1);
+  drawBg(PLACES[S.dest], .15 + clamp((prog - .38) / .62, 0, 1) * .85, mix);
+  // the sleigh drives in from the left, gallops, then settles on its still picture
+  const k = SLEIGH.w / SLEIGH.fw, w = SLEIGH.fw * k, h = SLEIGH.fh * k;
+  const sx = reduceMotion ? 230 : -w + (clamp(run / RIDE.slide, 0, 1) < 1 ? ease(run / RIDE.slide) : 1) * (w + 250) + ease(clamp((run - RIDE.run) / (RIDE.stop - RIDE.run), 0, 1)) * 40;
+  const moving = !reduceMotion && run < RIDE.stop - .25, frame = moving ? Math.floor(run * SLEIGH.fps) % SLEIGH.frames : SLEIGH.still;
+  const bob = moving ? Math.sin(run * 11) * 3 * speed : 0, y = 505 + bob;
+  ctx.fillStyle = 'rgba(30,40,70,.18)'; ctx.beginPath(); ctx.ellipse(sx + w * .45, y + 4, w * .42, 9, 0, 0, 7); ctx.fill();
+  ctx.drawImage(SLEIGH.img_, (frame % SLEIGH.cols) * SLEIGH.fw, Math.floor(frame / SLEIGH.cols) * SLEIGH.fh, SLEIGH.fw, SLEIGH.fh, sx, y - h, w, h);
+  drawAmbient('snow');
+}
+
 // ---- the day: the clock, who is waiting, and what to do next ----
 const saveDay = () => { try { localStorage.setItem(DAY_KEY, JSON.stringify({ n: dayN, t: Math.floor(dayT), stage: dayStage, guests: dayGuests })); } catch (_) {} };
 const dayGoal = () => DAY.goalFor({ stage: dayStage, plan: dayPlan, phase: DAY.phaseAt(dayT), asleep: !!endWake }, i => WALKERS[i].name);
-const dayBusy = () => dressing || picnic || fadeDir || playing() || lilaEntry || endWake || window.EmberParty?.isMeeting() || $('mapDialog').open || window.EmberProgress?.isOpen();
+const dayBusy = () => sleigh || dressing || picnic || fadeDir || playing() || lilaEntry || endWake || window.EmberParty?.isMeeting() || $('mapDialog').open || window.EmberProgress?.isOpen();
 function updateDay(dt) {
   if (!dayOn || !$('title').hidden || endWake) return;   // the day starts when you press Begin, and stands still while Ember sleeps
   dayT += dt;
@@ -1366,6 +1416,7 @@ addEventListener('keydown', e => {
 }));
 
 addEventListener('keydown', e => {
+  if (sleigh) { if (['Escape', 'Enter', ' '].includes(e.key) && !e.repeat) endSleigh(); e.preventDefault(); return; }   // Esc skips the ride
   if (playing()) return;   // the games dialog has its own keys
   if (window.EmberParty?.isMeeting()) { keys.left = keys.right = keys.hurry = false; if (e.key === 'Escape' && !e.repeat) window.EmberParty.cancelMeeting(); return; }   // a meeting card has its own buttons
   if (window.EmberProgress?.isOpen()) { if ((e.key === 'b' || e.key === 'B') && !e.repeat) window.EmberProgress.close(); return; }   // the Realm Book takes the keys while open
@@ -1428,6 +1479,7 @@ function update(dt) {
   if (window.EmberScenes?.active()) { window.EmberScenes.update(dt); return; }
   if (picnic) { updatePicnic(dt); updateAmbient(dt, PLACES[place].ambient); return; }
   updateDay(dt);
+  if (sleigh) { updateSleigh(dt); return; }
   if (lilaEntry) { updateLilaEntry(dt); return; }
 
   const dir = fadeDir === 1 ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
@@ -1461,7 +1513,7 @@ function update(dt) {
   let best = null, bestD = 150;
   P.spots.forEach(([fx, text]) => { const d = Math.abs(leaderX - fx * worldW); if (d < bestD) { bestD = d; best = text; } });
   let near = null, doorDistance = 90;
-  (P.doors || []).forEach(dr => { const d = Math.abs(leaderX - dr[0] * worldW); if (d < doorDistance && (dr[1] !== 'bed' || timeOfDay() === 'night')) { doorDistance = d; best = dr[4]; near = dr; } });   // the bed is only for nights
+  (P.doors || []).concat(sleighDoors()).forEach(dr => { const d = Math.abs(leaderX - dr[0] * worldW); if (d < doorDistance && (dr[1] !== 'bed' || timeOfDay() === 'night')) { doorDistance = d; best = dr[4]; near = dr; } });   // the bed is only for nights
   if (fadeDir) near = null;
   if (near !== door) {
     door = near;
@@ -1593,6 +1645,7 @@ function render() {
   ctx.imageSmoothingQuality = 'high';
   if (dressing) { renderDressUp(); drawFade(); return; }
   if (window.EmberScenes?.active()) { window.EmberScenes.render(ctx); drawFade(); return; }
+  if (sleigh) { renderSleigh(); drawFade(); return; }
   const P = PLACES[place];
   ctx.drawImage(P.bgImg, -camX, P.yoff, worldW, BG_H * (P.zoom || 1));
   if (P.ambient === 'birds') drawAmbient('birds');
@@ -1643,6 +1696,7 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
     ...WALKERS.map(async w => { w.img_ = await loadImg(w.img); }),
     ...GOWN_WALKS.slice(1).map(async w => { w.img_ = await loadImg(w.img); }),
     (async () => { NIGHT_WALK.img_ = await loadImg(NIGHT_WALK.img); })(),
+    (async () => { try { SLEIGH.img_ = await loadImg(SLEIGH.img); } catch { SLEIGH.img_ = null; } })(),
     ...[...GOWNS, LILA_FRONT].map(async g => { g.img_ = await loadImg(g.img); }),
     ...[...PICNIC_BASKETS, ...PICNIC_FOOD, PICNIC_PLATE, PICNIC_CUP].map(async p => { try { p.img_ = await loadImg(p.img); } catch { p.img_ = null; } }),
   ]); } catch (error) {
