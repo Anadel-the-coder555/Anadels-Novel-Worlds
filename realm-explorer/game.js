@@ -626,7 +626,7 @@ function useDoor() {
   if (!door || fadeDir) return;
   if (door[1] === 'dress') openDressUp();
   else if (door[1] === 'play') openPlay(door[2]);
-  else if (door[1] === 'sleigh') startSleigh(door[2]);
+  else if (door[1] === 'sleigh') openSleighMenu();
   else if (door[1] === 'bed') playRoutine(timeOfDay() === 'morning' ? 'wake' : 'bed');
   else if (door[1] === 'picnic') startPicnic();
   else travel(door[1], door[2]);
@@ -1184,35 +1184,79 @@ function begin() {
   if (due) playRoutine(due);
 }
 
-// ---- the winter sleigh ride: in the snow, a sleigh takes Ember from DeVine Palace to the Lilac Fields and back ----
-// Eight frames of the reindeer at a gallop (sleigh.png: 4 across, 2 down). While it runs they play in turn over a scrolling
-// winter picture; on arrival the sleigh stops on one still frame (STILL).
+// ---- the winter sleigh: in the snow a sleigh takes the party to places around the area, and sometimes the driver spots a shortcut ----
+// Ember does not drive: the driver does, and Ember, Lila-Bella, Cashamir, Zen and the rest ride in the seats. Eight frames of the reindeer
+// at a gallop (sleigh.png: 4 across, 2 down) play while it runs; on arrival the sleigh stops on one still frame (still).
 const SLEIGH = { img: 'sleigh.png', cols: 4, frames: 8, fw: 542, fh: 277, w: 500, still: 0, fps: 12 };
-const SLEIGH_STOPS = { 0: [.5, 1, 'Take the sleigh to the Lilac Fields'], 1: [.38, 0, 'Take the sleigh back to DeVine Palace'] };   // place → door position, destination, button
-const sleighDoors = () => season === 'winter' && SLEIGH.img_ && SLEIGH_STOPS[place] && !nightgown ? [[SLEIGH_STOPS[place][0], 'sleigh', SLEIGH_STOPS[place][1], SLEIGH_STOPS[place][2], '']] : [];
-let sleigh = null;
+const SLEIGH_STOPS = { 0: [.5, 'DeVine Palace'], 1: [.38, 'the Lilac Fields'], 2: [.44, 'the Emerald Forest'], 7: [.27, 'the village market square'] };   // place → where the sleigh waits, and what the button calls it
+const SEATS = [.09, .185, .265];   // where the friends' heads sit, as a fraction of the sleigh's width (the driver has the front seat)
+const sleighDoors = () => season === 'winter' && SLEIGH.img_ && SLEIGH_STOPS[place] && !nightgown ? [[SLEIGH_STOPS[place][0], 'sleigh', null, 'Take the sleigh', '']] : [];
+let sleigh = null, sleighMenu = null;
 const RIDE = { slide: .8, run: 6.4, stop: 7.4, end: 9.6 };   // seconds: the sleigh drives in, runs, slows to a stop, and waits a moment
-function startSleigh(dest) {
+// the sleigh at (x, y) with its friends in the seats: they sit behind the seat backs, so only heads and shoulders show above them
+function drawSleighAt(c, x, y, w, frame) {
+  const k = w / SLEIGH.fw, h = SLEIGH.fh * k;
+  party().slice(0, SEATS.length).forEach((wi, n) => {
+    const sh = wi === 0 ? emberSheet() : WALKERS[wi];
+    if (!sh.img_) return;
+    const kk = h * .6 * (sh.h / 200) / sh.fh, keep = sh.fh * .5;
+    c.drawImage(sh.img_, (sh.idle ?? 0) * sh.fw, 0, sh.fw, keep, x + SEATS[n] * w - sh.ax * kk, y - h * .8, sh.fw * kk, keep * kk);
+  });
+  c.drawImage(SLEIGH.img_, (frame % SLEIGH.cols) * SLEIGH.fw, Math.floor(frame / SLEIGH.cols) * SLEIGH.fh, SLEIGH.fw, SLEIGH.fh, x, y - h, w, h);
+}
+function closeSleighMenu() { if (sleighMenu) sleighMenu.hidden = true; $('stage').focus?.({ preventScroll: true }); }
+function openSleighMenu() {
+  if (sleigh || sleighMenu && !sleighMenu.hidden || picnic || dressing || fadeDir || playing() || lilaEntry || endWake) return;
+  keys.left = keys.right = keys.hurry = false; door = null; $('doorBtn').hidden = $('talkBtn').hidden = true;
+  if (!sleighMenu) { sleighMenu = document.createElement('div'); sleighMenu.className = 'meet'; sleighMenu.setAttribute('role', 'dialog'); sleighMenu.setAttribute('aria-label', 'Where to?'); $('stage').appendChild(sleighMenu); }
+  const go = Object.keys(SLEIGH_STOPS).map(Number).filter(i => i !== place).map(i => `<button type="button" data-go="${i}">${SLEIGH_STOPS[i][1].replace(/^the /, '').replace(/^./, c => c.toUpperCase())}</button>`).join('');
+  sleighMenu.innerHTML = `<p class="meet-line">Hop in, everyone, and wrap up warm. Where to?</p><div class="meet-actions">${go}<button type="button" class="meet-yes" data-go="ride">Off-road ride</button><button type="button" data-go="no">Not now</button></div>`;
+  sleighMenu.hidden = false;
+  sleighMenu.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const to = b.dataset.go; closeSleighMenu();
+    if (to === 'ride') startSleigh(place, true); else if (to !== 'no') startSleigh(+to);
+  };
+  sleighMenu.querySelector('button').focus({ preventScroll: true });
+}
+function startSleigh(dest, offroad) {
   if (sleigh || picnic || dressing || fadeDir || playing() || lilaEntry || endWake || !SLEIGH.img_) return;
   keys.left = keys.right = keys.hurry = false; door = null; $('doorBtn').hidden = $('talkBtn').hidden = true; caption(''); $('speech').classList.remove('on'); hushChat();
-  const total = reduceMotion ? 2.2 : RIDE.end;
-  sleigh = { t: 0, from: place, dest, total, said: false, ending: false };
+  const total = reduceMotion ? 2.2 : RIDE.end, canGame = !!window.EmberOffroad && !reduceMotion;
+  sleigh = { t: 0, from: place, dest, total, said: false, ending: false, game: canGame && (offroad || Math.random() < .3) ? (offroad ? 1.2 : 2.8) : 0 };   // when the shortcut turns up
   ambient = [];
 }
 function endSleigh() {
   if (!sleigh || sleigh.ending) return;
   sleigh.ending = true;
-  const dest = sleigh.dest;
-  fadeTo(() => { sleigh = null; enterPlace(dest, .12); say('Ember: Brrr! What a ride. Let’s see what the snow has in store.'); });
+  const dest = sleigh.dest, mate = party().find(i => i !== 0);
+  fadeTo(() => { sleigh = null; enterPlace(dest, (SLEIGH_STOPS[dest]?.[0] ?? .3) + .03); say(mate ? ['', 'Lila-Bella: Again, again! That was wonderful.', 'Cashamir: A fine ride. Thank you, driver.', 'Zen: My cheeks are frozen, and I loved it!', 'Brielle: The reindeer were so fast!'][mate] || 'Ember: Brrr! What a ride.' : 'Ember: Brrr! What a ride.'); });
+}
+function startOffroad() {
+  const g = sleigh; g.game = 0; g.racing = true;
+  window.EmberOffroad.start({
+    bg: PLACES[g.from === 0 ? 1 : 0].bgImg || PLACES[g.from].bgImg,   // a different winter view from the road
+    drawSleigh: (c, x, y, w, frame) => drawSleighAt(c, x, y, w, frame), say: t => say(t),
+    onEnd: r => {
+      g.racing = false; g.t = g.total - .4;   // the shortcut rejoins the road: on to where they were going
+      const pr = window.EmberProgress;
+      if (pr) { const res = pr.award({ key: 'sleigh', name: 'The off-road sleigh ride', icon: '🛷', stars: r.stars, season }); pr.toast(`${pr.icon('star')} <b>Off-road ride</b> <span>${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)} +${res.sparks} ${pr.icon('spark')}</span>`, 4200); }
+    },
+  });
 }
 function updateSleigh(dt) {
-  sleigh.t += dt;
-  if (!sleigh.said && sleigh.t > (reduceMotion ? 0 : RIDE.stop)) { sleigh.said = true; say('Ember: Whoa, whoa! Easy, my beauties.'); }
-  if (sleigh.t >= sleigh.total) endSleigh();
+  const S = sleigh;
+  if (S.racing) { window.EmberOffroad.update(dt); updateAmbient(dt, 'snow'); return; }
+  S.t += dt;
+  if (S.game && S.t >= S.game) { startOffroad(); return; }
+  if (!S.said && S.t > (reduceMotion ? 0 : RIDE.stop)) { S.said = true; say('Driver: Whoa, whoa! Easy now, my beauties.'); }
+  if (S.t >= S.total) endSleigh();
   camX = 0; updateAmbient(dt, 'snow');   // the snow drifts by
 }
 function renderSleigh() {
-  const S = sleigh, run = reduceMotion ? 0 : S.t;
+  const S = sleigh;
+  if (S.racing) { window.EmberOffroad.render(ctx); drawAmbient('snow'); return; }
+  const run = reduceMotion ? 0 : S.t;
   const ease = x => x * x * (3 - 2 * x), prog = clamp(run / RIDE.stop, 0, 1);   // 0 to 1 over the whole run
   const speed = ease(clamp(run / RIDE.slide, 0, 1)) * (1 - ease(clamp((run - RIDE.run) / (RIDE.stop - RIDE.run), 0, 1)));   // 0 at the start and the end
   const drawBg = (P, u, alpha) => {
@@ -1229,14 +1273,14 @@ function renderSleigh() {
   const moving = !reduceMotion && run < RIDE.stop - .25, frame = moving ? Math.floor(run * SLEIGH.fps) % SLEIGH.frames : SLEIGH.still;
   const bob = moving ? Math.sin(run * 11) * 3 * speed : 0, y = 505 + bob;
   ctx.fillStyle = 'rgba(30,40,70,.18)'; ctx.beginPath(); ctx.ellipse(sx + w * .45, y + 4, w * .42, 9, 0, 0, 7); ctx.fill();
-  ctx.drawImage(SLEIGH.img_, (frame % SLEIGH.cols) * SLEIGH.fw, Math.floor(frame / SLEIGH.cols) * SLEIGH.fh, SLEIGH.fw, SLEIGH.fh, sx, y - h, w, h);
+  drawSleighAt(ctx, sx, y, w, frame);
   drawAmbient('snow');
 }
 
 // ---- the day: the clock, who is waiting, and what to do next ----
 const saveDay = () => { try { localStorage.setItem(DAY_KEY, JSON.stringify({ n: dayN, t: Math.floor(dayT), stage: dayStage, guests: dayGuests })); } catch (_) {} };
 const dayGoal = () => DAY.goalFor({ stage: dayStage, plan: dayPlan, phase: DAY.phaseAt(dayT), asleep: !!endWake }, i => WALKERS[i].name);
-const dayBusy = () => sleigh || dressing || picnic || fadeDir || playing() || lilaEntry || endWake || window.EmberParty?.isMeeting() || $('mapDialog').open || window.EmberProgress?.isOpen();
+const dayBusy = () => sleigh || sleighMenu && !sleighMenu.hidden || dressing || picnic || fadeDir || playing() || lilaEntry || endWake || window.EmberParty?.isMeeting() || $('mapDialog').open || window.EmberProgress?.isOpen();
 function updateDay(dt) {
   if (!dayOn || !$('title').hidden || endWake) return;   // the day starts when you press Begin, and stands still while Ember sleeps
   dayT += dt;
@@ -1416,6 +1460,11 @@ addEventListener('keydown', e => {
 }));
 
 addEventListener('keydown', e => {
+  if (sleighMenu && !sleighMenu.hidden) { if (e.key === 'Escape' && !e.repeat) { closeSleighMenu(); e.preventDefault(); } return; }   // the "where to?" card has its own buttons
+  if (sleigh?.racing) {   // off-road: ↑ ↓ point the way, Esc ends the game
+    if (['ArrowUp', 'w', 'W'].includes(e.key)) window.EmberOffroad.nudge(-1); else if (['ArrowDown', 's', 'S'].includes(e.key)) window.EmberOffroad.nudge(1); else if (e.key === 'Escape' && !e.repeat) window.EmberOffroad.skip();
+    e.preventDefault(); return;
+  }
   if (sleigh) { if (['Escape', 'Enter', ' '].includes(e.key) && !e.repeat) endSleigh(); e.preventDefault(); return; }   // Esc skips the ride
   if (playing()) return;   // the games dialog has its own keys
   if (window.EmberParty?.isMeeting()) { keys.left = keys.right = keys.hurry = false; if (e.key === 'Escape' && !e.repeat) window.EmberParty.cancelMeeting(); return; }   // a meeting card has its own buttons
@@ -1456,6 +1505,11 @@ function hold(id, on, off) {
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => el.addEventListener(ev, () => { el.classList.remove('held'); off(); }));
 }
 $('talkBtn').addEventListener('click', talkToResident);
+canvas.addEventListener('pointerdown', e => {   // off-road: tap above or below the sleigh to point the way
+  if (!sleigh?.racing) return;
+  const r = canvas.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * VH, d = window.EmberOffroad.laneOf(y);
+  if (d) window.EmberOffroad.nudge(d);
+});
 hold('tLeft', () => keys.left = true, () => keys.left = false);
 hold('tRight', () => keys.right = true, () => keys.right = false);
 
