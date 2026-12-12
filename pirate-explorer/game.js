@@ -230,7 +230,7 @@ const keys = { left: false, right: false, up: false, down: false, hurry: false }
 const roomScale = () => mode === 'story' && intro() && room === 'upper' ? .85 : ROOMS[room].scale || 1;
 const gap = () => SPACING * roomScale();      // followers keep a bigger gap when people are drawn bigger
 function party() {
-  if (mode === 'story') return SCENES[storyStep].party || (!intro() ? ['ruby'] : storyStep < 3 ? ['ruby', 'marietta'] : ['ruby']);
+  if (mode === 'story') return SCENES[storyStep].party || (!intro() ? ['ruby'] : ['ruby']);
   if (ROOMS[room]?.couple || ROOMS[pending?.to]?.couple) return [lead, ...CAPTAINS.filter(k => k !== lead)];   // just the two of them
   return [lead, ...CAPTAINS.filter(k => k !== lead && st[k]?.room !== 'hidden')]; }   // the crew go about their own business
 
@@ -390,7 +390,7 @@ function update(dt) {
   }
   const L = st[lead], RM = ROOMS[room];
   let dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), dy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
-  if (fadeDir === 1 || (mode === 'story' && intro() && storyStep === 0) || (ep && ep.stage !== 'walk')) dx = dy = 0;   // in an episode, Ruby stays put while people talk
+  if (fadeDir === 1 || (mode === 'story' && intro() && CHAPTER[storyStep].cutaway) || (ep && ep.stage !== 'walk')) dx = dy = 0;   // in an episode, Ruby stays put while people talk
   const sp = (keys.hurry ? HURRY : WALK) * roomScale();
   if (dx || dy) {
     const n = Math.hypot(dx, dy);
@@ -558,7 +558,7 @@ function drawPirate(key) {
 
 function storyViewRoom() {
   // Cut to the main deck for Scarlett and Tempest without moving Ruby from the helm.
-  return mode === 'story' && intro() && storyStep === 0 ? 'deck' : room;
+  return mode === 'story' && intro() && CHAPTER[storyStep].cutaway ? 'deck' : room;
 }
 function render() {
   const savedView = { room, worldW, camX };
@@ -587,15 +587,15 @@ function render() {
     const g = ctx.createLinearGradient(0, R0.yoff, 0, R0.yoff + 60); g.addColorStop(0, R0.sky[1]); g.addColorStop(1, 'rgba(61,141,207,0)');
     ctx.fillStyle = g; ctx.fillRect(0, R0.yoff, VW, 60);
   }
-  if (mode === 'story' && intro() && room === 'upper' && storyStep === 2) {
+  if (mode === 'story' && intro() && room === 'upper' && CHAPTER[storyStep].distantShip) {
     // far off on the water between the shrouds; the keel is cut at the waterline so the hull sits in the sea
     const w = 130, h = w * distantShip.height / distantShip.width, keep = .9, bob = reduceMotion ? 0 : Math.sin(t * .8) * 1.5;
     ctx.drawImage(distantShip, 0, 0, distantShip.width, distantShip.height * keep, 1340 - camX - w / 2, 152 - h * keep + bob, w, h * keep);
   }
-  if (mode === 'story' && intro() && room === 'rivalCabin' && storyStep < 9) {
+  if (mode === 'story' && intro() && room === 'rivalCabin' && CHAPTER[storyStep].dark) {
     ctx.fillStyle = 'rgba(4,10,20,.52)'; ctx.fillRect(0, 0, VW, VH);
   }
-  if (mode === 'story' && intro() && ['deck', 'upper'].includes(room) && storyStep <= 3) {
+  if (mode === 'story' && intro() && ['deck', 'upper'].includes(room) && CHAPTER[storyStep].fog) {
     const mist = ctx.createLinearGradient(0, 0, 0, 390);
     mist.addColorStop(0, 'rgba(190,205,213,.48)'); mist.addColorStop(1, 'rgba(190,205,213,.08)');
     ctx.fillStyle = mist; ctx.fillRect(0, 0, VW, VH);
@@ -665,10 +665,7 @@ function resetAdventure(nextMode, startAt = 0) {
     [...CREW, ...VILLAINS].filter(k => !STORY_CREW.includes(k)).forEach(k => st[k].room = 'hidden');
     st.arabella.room = 'hidden';   // up in the crow’s nest until the crew gathers to board
   }
-  arrive({ to: mode === 'story' ? 'upper' : 'deck', at: .36 });
-  if (mode === 'story') {
-    st.marietta.x = st.ruby.x + 100; keepOnFloor(ROOMS.upper, st.marietta);
-  }
+  arrive({ to: mode === 'story' ? (CHAPTER[0].room || 'upper') : 'deck', at: mode === 'story' ? (CHAPTER[0].at ?? .36) : .36 });
   updateControls();
   document.querySelector('[data-key="cutlass"]').disabled = mode === 'story';
   document.querySelector('.controls').hidden = mode === 'story';
@@ -680,7 +677,7 @@ function resetAdventure(nextMode, startAt = 0) {
   quest.setActive(mode === 'free');
   $('tourText').textContent = 'Explore at your own pace, or let Ruby show you around.';
   $('tourNext').textContent = 'Start the ship tour';
-  if (mode === 'story') { if (startAt) enterStoryStep(startAt); else showStory(); }
+  if (mode === 'story') enterStoryStep(startAt || 0);
 }
 function storyButton(label, fn, cls) {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
@@ -711,7 +708,7 @@ function enterStoryStep(next) {
   });
   if (scene.cast?.ruby) { const L = st.ruby; trail = []; for (let d = party().length * gap() + 6; d >= 0; d -= SAMPLE) trail.push({ x: L.x - L.facing * d, y: L.y }); }
   slideFrom = Object.fromEntries(Object.keys(scene.slide || {}).map(k => [k, st[k].x]));
-  if (intro() && storyStep === 3) {
+  if (intro() && scene.gather) {
     STORY_CREW.forEach((key, i) => Object.assign(st[key], { room: 'deck', x: st.ruby.x + 100 + i * 70, y: 470 + i * 8, moving: false }));
   }
   if (ep) ep.stage = scene.walk !== undefined ? 'walk' : afterWalkStage(scene);
