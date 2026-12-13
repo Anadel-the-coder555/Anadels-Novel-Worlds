@@ -66,9 +66,8 @@ window.SOULMATES_QUEST = {
       ],
       ends: [[0, 'Goldtooth’s gang is back in their boats, soaked to the skin. But they left something behind: a lot of questions.']] },
 
-    { id: 'crispin', lead: 'Crispin was only on the dock because he’d been invited to a society wedding. The groom is a pirate called Goldtooth, and nobody knows who the bride is.', clue: 'Captain, there’s thumping below decks again. The boys say it’s barrels. Barrels don’t knock.', level: 0, kind: 'heart', title: 'A Lord Below Decks', unlock: 'crispin', after: 1, goto: 'hall', bg: 'hall',
+    { id: 'crispin', lead: 'Crispin was only on the dock because he’d been invited to a society wedding. The groom is a pirate called Goldtooth, and nobody knows who the bride is.', clue: 'Captain, there’s thumping below decks again. The boys say it’s barrels. Barrels don’t knock.', level: 0, kind: 'heart', title: 'A Lord Below Decks', unlock: 'crispin', after: 1, bg: 'hall',
       hook: 'Thump. Thump. Something below decks keeps knocking, and Cutlass’s boys keep saying it’s “just the barrels.”',
-      gotoHint: 'Follow the thumping down to the Cabin Hall below decks.',
       cast: ['ruby', 'cutlass', 'absalom'],
       beats: [
         { place: { absalom: .84 }, approach: 'absalom', goal: 'The thumping comes from the end of the hall. Walk down to Absalom, who is leaning on a cabin door.',
@@ -97,9 +96,9 @@ window.SOULMATES_QUEST = {
       ],
       ends: [[0, 'Lord Crispin is aboard. He hates everything about sailing and pirates. But well… he’ll change his mind soon enough.']] },
 
-    { id: 'ball', level: 0, kind: 'crew', from: 'arabella', title: 'A Ball Aboard', goto: 'dining', bg: 'dining', cast: ['ruby', 'cutlass', 'arabella', 'jade', 'hazel'],
+    { id: 'ball', level: 0, kind: 'crew', from: 'arabella', title: 'A Ball Aboard', bg: 'dining', cast: ['ruby', 'cutlass', 'arabella', 'jade', 'hazel'],
       hook: 'Captain! Let’s throw a ball, right here on the ship. Candles, music, the good tablecloth. And then a little chaos.',
-      gotoHint: 'Arabella is setting up the ball in the dining salon, through the captain’s quarters.', accept: 'Let’s dance',
+      accept: 'Let’s dance',
       beats: [
         { text: 'Arabella has strung lanterns across the dining salon. Odessa has made tiny cakes. Jade is wearing a cravat.',
           lines: ['Arabella: “Everybody dresses up, everybody dances, and somebody is in charge of chaos.”', 'Cutlass: “I volunteer.”', 'Ruby: “Of course you do.”'],
@@ -129,9 +128,9 @@ window.SOULMATES_QUEST = {
       ends: [[0, 'Two weeks later the ship comes back. The crews line the rail, grinning. Ruby has a great many chores to hand out.'],
              [6, 'Two weeks later the ship comes back. Ruby and Cutlass are sitting very close by the fire, and pretend they weren’t. Both crews cheer.']] },
 
-    { id: 'cooking', level: 0, kind: 'crew', from: 'odessa', title: 'Odessa’s Cooking Show', goto: 'dining', bg: 'galley', cast: ['ruby', 'odessa', 'cutlass'],
-      hook: 'Captain! I’m doing a cooking show in the dining salon, and I need a helper who can stir AND be charming.',
-      gotoHint: 'Odessa is waiting in the dining salon, through the captain’s quarters.', accept: 'I’ll help',
+    { id: 'cooking', level: 0, kind: 'crew', from: 'odessa', title: 'Odessa’s Cooking Show', bg: 'galley', cast: ['ruby', 'odessa', 'cutlass'],
+      hook: 'Captain! I’m doing a cooking show right here, and I need a helper who can stir AND be charming.',
+      accept: 'I’ll help',
       beats: [
         { place: { odessa: .62 }, approach: 'odessa', goal: 'Odessa is at the head of the table with an apron for you. Go and join her.',
           text: 'The whole crew squeezes into the dining salon. Odessa ties an apron on Ruby with a flourish.',
@@ -253,9 +252,9 @@ window.SOULMATES_QUEST = {
       ends: [[0, 'The wedding is wrecked beyond repair. Ruby holds up the Sun Compass, and both crews cheer from the rigging, throwing tomatoes at Goldtooth instead.']] },
 
     // ================= LEVEL 1 · EVANGELINE =================
-    { id: 'mystery', lead: 'Coral, the “new deckhand”, was a spy for Captain Evangeline. She stole Ruby’s chart, the only one that shows where the second treasure lies.', clue: 'Someone’s been in the captain’s study. The window latch is open, and it smells of rosewater.', level: 1, kind: 'plot', title: 'Crispinlock Holmes', goto: 'study', bg: 'study', pass: 3, cast: ['crispin', 'monsoon', 'jade', 'ruby'],
+    { id: 'mystery', lead: 'Coral, the “new deckhand”, was a spy for Captain Evangeline. She stole Ruby’s chart, the only one that shows where the second treasure lies.', clue: 'Someone’s been in the captain’s study. The window latch is open, and it smells of rosewater.', level: 1, kind: 'plot', title: 'Crispinlock Holmes', bg: 'study', pass: 3, cast: ['crispin', 'monsoon', 'jade', 'ruby'],
       hook: 'Ruby’s chart, the only one showing where the second treasure lies, has vanished from the study. Crispin has put on a deerstalker hat.',
-      gotoHint: 'Meet Crispin in the captain’s study, past the dining salon.', accept: 'Investigate',
+      accept: 'Investigate',
       beats: [
         { place: { crispin: .55, monsoon: .7, jade: .84 }, approach: 'crispin', goal: 'Crispin is pacing by the desk in a deerstalker hat. Go and hear what he’s found.',
           text: 'Crispin paces the study with a magnifying glass.',

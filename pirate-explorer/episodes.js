@@ -5,7 +5,7 @@
 'use strict';
 const Q = window.SOULMATES_QUEST;
 const SAVE_KEY = 'soulmates-quest-v1';
-const FIRST_WAIT = 25, GAP = 40, LATER = 30;   // seconds of exploring before the first event, between events, after "later"
+const FIRST_WAIT = 6, GAP = 14, LATER = 18;   // seconds of exploring before the first event, between events, after "later"
 const $ = id => document.getElementById(id);
 const VILLAIN = ['Goldtooth', 'Evangeline', 'the Pirate King'];   // whose trail the clues in each level follow
 const byId = Object.fromEntries(Q.events.map(e => [e.id, e]));
@@ -51,7 +51,7 @@ window.createSoulmatesQuest = api => {
     if (heading) { if (api.room() === heading.goto) startEpisode(heading); return; }
     if (hook) return;
     clock += dt;
-    if (clock >= nextAt) { const e = pickNext(); if (e) showHook(e); else nextAt = clock + 15; }
+    if (clock >= nextAt) { const e = pickNext(); if (e) showHook(e); else nextAt = clock + 8; }
   }
   function lookForTrouble() {
     if (ep || hook) return;
@@ -174,7 +174,7 @@ window.createSoulmatesQuest = api => {
     save.lastKind = e.kind === 'crew' ? 'crew' : 'plot';
     persist();
     nextAt = clock + GAP;
-    if (e.item !== undefined) nextAt = clock + 20;   // the next villain's rumour arrives soon after
+    if (e.item !== undefined) nextAt = clock + 6;   // the next villain's rumour arrives soon after
     if (e.lead) $('logBtn').classList.add('news');
     updateHud();
   }
@@ -255,7 +255,7 @@ window.createSoulmatesQuest = api => {
     if (!save.pending) return;
     const e = byId[save.pending]; save.pending = null; persist();
     if (e?.back) api.caption(e.back + (e.lead ? ' 🔎 New clue in the ship’s log.' : ''), 8);
-    nextAt = Math.min(nextAt, clock + 20);
+    nextAt = Math.min(nextAt, clock + 6);
   }
 
   updateHud();
