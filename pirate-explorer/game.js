@@ -763,7 +763,7 @@ function autoplay(dt) {
   const b = document.createElement('button');
   b.type = 'button'; b.id = 'autoToggle'; b.className = 'quiet';
   const label = () => { b.textContent = `Auto-play: ${autoOn ? 'on' : 'off'}`; b.setAttribute('aria-pressed', autoOn ? 'true' : 'false'); };
-  b.addEventListener('click', () => { autoOn = !autoOn; autoT = 0; try { localStorage.setItem('soulmates-autoplay', autoOn ? '1' : '0'); } catch (e) {} label(); b.blur(); });
+  b.addEventListener('click', () => { autoOn = !autoOn; autoT = 0; try { localStorage.setItem('soulmates-autoplay', autoOn ? '1' : '0'); } catch (e) {} label(); b.blur(); if (mode === 'story' && intro()) showStory(); });
   label(); $('storyPanel').appendChild(b);
 }
 // Story staging that plays out over a scene: the deck's lean, slides, and people walking in or off.
@@ -851,12 +851,19 @@ function positionStorySpeech() {
   const viewCamera = view === room || !intro() ? camX : clamp((st.scarlett.x + st.tempest.x) / 2 - VW / 2, 0, ROOMS[view].w - VW);
   const heads = Object.values(st).filter(s => s.room === view && s.x - viewCamera > -100 && s.x - viewCamera < VW + 100);
   // Keep the entire bubble above the tallest visible character, including the ship's sway.
-  const bottom = Math.max(30, Math.min(...heads.map(s => s.headY || s.y - 250)) - 18);
+  const bottom = Math.max(160, Math.min(...heads.map(s => s.headY || s.y - 250)) - 18);
   const x = clamp((speaker?.room === view ? speaker.x - viewCamera : VW / 2), 300, VW - 300);
   const el = $('storySpeech');
   el.style.left = `${x / VW * 100}%`;
   el.style.top = `${bottom / VH * 100}%`;
   el.style.maxHeight = `${Math.max(12, bottom - 8) / VH * 100}%`;
+  // never scroll: shrink the text until the whole line fits in the bubble (re-fit only when the line or the room for it changes)
+  const fitKey = `${line?.speaker}|${line?.text}|${Math.round(bottom)}|${el.clientWidth}`;
+  if (el.dataset.fit !== fitKey) {
+    el.dataset.fit = fitKey; el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollHeight > el.clientHeight + 1 && size > 9) { size -= .5; el.style.fontSize = size + 'px'; }
+  }
   $('speechLocation').textContent = speaker && ROOMS[speaker.room]
     ? (speaker.room === view ? ROOMS[view].name : `From ${ROOMS[speaker.room].name.toLowerCase()}`)
     : '';
@@ -875,13 +882,14 @@ function showStory() {
   $('speechText').textContent = line?.text || '';
   $('speechNext').textContent = dialogueIndex < lines.length - 1 ? 'Next line →' : (scene.button ? 'Continue →' : 'Explore the ship →');
   $('speechNext').disabled = dialogueIndex >= lines.length - 1 && scene.button && !storyReady && scene.walk !== undefined;
+  $('speechNext').hidden = autoOn && !scene.duel && storyStep < CHAPTER.length - 1;   // auto-play turns the lines by itself
   $('storyDialogue').textContent = '';
   positionStorySpeech();
   $('storyGoal').textContent = scene.goal || '';
   $('storyActions').replaceChildren();
   if (dialogueIndex < lines.length - 1) {
-    if (!line) storyButton('Next line →', action);   // a speech bubble has its own button
-  } else if (scene.button && (storyReady || scene.walk === undefined)) {
+    if (!line && !autoOn) storyButton('Next line →', action);   // a speech bubble has its own button
+  } else if (scene.button && (storyReady || scene.walk === undefined) && !autoOn) {
     storyButton(scene.button, action);
   }
   if (scene.ending && dialogueIndex >= lines.length - 1) $('storyGoal').textContent = scene.ending;
