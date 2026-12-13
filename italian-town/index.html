@@ -47,6 +47,33 @@
   .s2 img{animation-delay:-1.7s}.s3 img{animation-delay:-3.1s}.s5 img{animation-delay:-2.4s}
   @keyframes bob{0%,100%{transform:translateY(0) rotate(-.6deg)}50%{transform:translateY(-1.2%) rotate(.6deg)}}
   @keyframes drift{from{transform:translateX(-4%)}to{transform:translateX(4%)}}
+  /* Weather */
+  .weather,.views{position:fixed;z-index:5;bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:6px}
+  .weather{right:max(14px,env(safe-area-inset-right))}
+  .views{left:50%;transform:translateX(-50%)}
+  .weather[hidden],.views[hidden]{display:none}
+  .chip{background:rgba(40,22,8,.82);color:#ffe9b5;border:1px solid rgba(255,226,160,.5);border-radius:999px;padding:.5em 1em;font:inherit;font-size:15px;cursor:pointer}
+  .chip[aria-pressed=true]{background:#ffe9b5;color:#3a2410}
+  .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+  body.w-storm .flash{animation:flash 9s linear infinite}
+  @keyframes flash{0%,91%,95%,100%{opacity:0}92%{opacity:.55}93%{opacity:.05}94%{opacity:.4}}
+  body.w-storm .ship img{animation-name:bobstorm;animation-duration:2.8s}
+  body.w-fog .ship img{filter:drop-shadow(0 8px 6px rgba(0,30,70,.2)) saturate(.8) brightness(1.05) contrast(.9)}
+  body.w-storm .ship img{filter:drop-shadow(0 8px 6px rgba(0,0,0,.45)) saturate(.8) brightness(.78)}
+  @keyframes bobstorm{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-2.5%) rotate(2deg)}}
+  .boardable{cursor:pointer}
+  .boardable .label{opacity:1!important;animation:pulse 1.9s ease-in-out infinite}
+  /* Ruby's ship: weather behind the cut-out deck */
+  .rbg{position:absolute;inset:0;background:#10151c no-repeat}
+  body.w-clear .rbg{background-image:url(open_sea.png);background-size:cover;background-position:center top}
+  body.w-storm .rbg{background-image:url(harbor_storm.png);background-size:auto 130%;background-position:center -40vh}
+  body.w-fog .rbg{background-image:url(harbor_fog.png);background-size:auto 130%;background-position:center -40vh}
+  .rdeck{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom}
+  body.w-storm .rdeck{animation:rock 3.4s ease-in-out infinite;transform-origin:50% 100%}
+  body.w-clear .rdeck,body.w-fog .rdeck{animation:rock 7s ease-in-out infinite;transform-origin:50% 100%}
+  @keyframes rock{0%,100%{transform:rotate(-.25deg) scale(1.03)}50%{transform:rotate(.25deg) scale(1.03)}}
+  body.w-storm .rdeck{animation-name:rockstorm}
+  @keyframes rockstorm{0%,100%{transform:rotate(-.9deg) scale(1.03)}50%{transform:rotate(.9deg) scale(1.03)}}
 </style>
 </head>
 <body>
@@ -102,14 +129,30 @@
 <!-- Harbor -->
 <section class="scene" id="harbor" aria-label="The harbor">
   <div class="sea"><div class="seastage">
-    <img class="seabg" src="harbor_sea.png" alt="Calm blue sea with green hills across the bay">
+    <img class="seabg" id="seabg" src="harbor_sea.png" alt="Calm blue sea with green hills across the bay">
     <div class="ship s1" tabindex="0"><img src="ship_clement.png" alt="Clement's ship, a blue and gold galleon"><span class="label">Clement's ship</span></div>
-    <div class="ship s2" tabindex="0"><img src="ship_ruby.png" alt="Ruby's ship, a navy and gold galleon"><span class="label">Ruby's ship</span></div>
+    <div class="ship s2 boardable" id="rubyShip" tabindex="0" role="button" aria-label="Board Ruby's ship"><img src="ship_ruby.png" alt="Ruby's ship, a navy and gold galleon"><span class="label">Ruby's ship · tap to board</span></div>
     <div class="ship s5" tabindex="0"><img src="ship_pirate_king.png" alt="The Pirate King's ship, red sails with gold dragon prow"><span class="label">The Pirate King's ship</span></div>
     <div class="ship s3" tabindex="0"><img src="ship_jargo.png" alt="Jargo's ship, a dark wooden galleon with cream sails"><span class="label">Jargo's ship</span></div>
     <div class="ship s4" tabindex="0"><img src="ship_evangeline.png" alt="Evangeline Corsair's ship, black sails with crimson trim"><span class="label">Evangeline Corsair's ship</span></div>
   </div></div>
 </section>
+
+<!-- Aboard Ruby's ship -->
+<section class="scene" id="ruby" aria-label="Aboard Ruby's ship">
+  <div class="rbg"></div><div class="flash"></div>
+  <img class="rdeck" id="rdeck" src="ruby_deck.png" alt="The deck of Ruby's ship">
+</section>
+
+<div class="views" id="views" hidden>
+  <button class="chip" type="button" data-view="ruby_deck.png" aria-pressed="true">Main deck</button>
+  <button class="chip" type="button" data-view="ruby_stern.png" aria-pressed="false">Stern deck</button>
+</div>
+<div class="weather" id="weather" hidden role="group" aria-label="Weather">
+  <button class="chip" type="button" data-w="clear" aria-pressed="true">☀ Clear</button>
+  <button class="chip" type="button" data-w="storm" aria-pressed="false">⛈ Storm</button>
+  <button class="chip" type="button" data-w="fog" aria-pressed="false">🌫 Fog</button>
+</div>
 
 <button class="back" id="back" type="button" hidden>← Back to the street</button>
 <button class="arrow" id="goL" type="button" aria-label="Walk left">‹</button>
@@ -117,7 +160,7 @@
 
 <script>
 (function(){
-  var ids=['street','shop','fitting','tailor','tailorFit','harbor'];
+  var ids=['street','shop','fitting','tailor','tailorFit','harbor','ruby'];
   var scenes={};ids.forEach(function(i){scenes[i]=document.getElementById(i)});
   var back=document.getElementById('back'),title=document.getElementById('title'),hint=document.getElementById('hint');
   var goL=document.getElementById('goL'),goR=document.getElementById('goR');
@@ -127,7 +170,8 @@
     fitting:{t:'The Fitting Room',b:['← Back to the shop','shop']},
     tailor:{t:'The Tailor Shop',b:['← Back to the street','street']},
     tailorFit:{t:'The Tailor\u2019s Fitting Room',b:['← Back to the tailor shop','tailor']},
-    harbor:{t:'The Harbor',b:['← Back to the market','street']}
+    harbor:{t:'The Harbor',b:['← Back to the market','street']},
+    ruby:{t:'Aboard Ruby\u2019s Ship',b:['← Back to the harbor','harbor']}
   };
   var street=scenes.street,pan=document.getElementById('pan');
   function arrows(){
@@ -147,8 +191,25 @@
     var b=info[name].b;back.hidden=!b;
     if(b){back.textContent=b[0];back.dataset.to=b[1];}
     if(name==='street'){ if(lastStreetX!==null) street.scrollLeft=lastStreetX; }
+    document.getElementById('weather').hidden=!(name==='harbor'||name==='ruby');
+    document.getElementById('views').hidden=name!=='ruby';
     arrows();
   }
+  var seaSrc={clear:'harbor_sea.png',storm:'harbor_storm.png',fog:'harbor_fog.png'};
+  function setWeather(w){
+    document.body.classList.remove('w-clear','w-storm','w-fog');document.body.classList.add('w-'+w);
+    document.getElementById('seabg').src=seaSrc[w];
+    Array.prototype.forEach.call(document.querySelectorAll('#weather .chip'),function(c){c.setAttribute('aria-pressed',c.dataset.w===w)});
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#weather .chip'),function(c){c.addEventListener('click',function(){setWeather(c.dataset.w)})});
+  Array.prototype.forEach.call(document.querySelectorAll('#views .chip'),function(c){c.addEventListener('click',function(){
+    document.getElementById('rdeck').src=c.dataset.view;
+    Array.prototype.forEach.call(document.querySelectorAll('#views .chip'),function(d){d.setAttribute('aria-pressed',d===c)});
+  })});
+  var rs=document.getElementById('rubyShip');
+  rs.addEventListener('click',function(){go('ruby')});
+  rs.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();go('ruby')}});
+  setWeather('clear');
   function bind(id,to){document.getElementById(id).addEventListener('click',function(){
     if(to==='harborFromStreet') lastStreetX=null; go(to)})}
   bind('shopDoor','shop');bind('curtains','fitting');
