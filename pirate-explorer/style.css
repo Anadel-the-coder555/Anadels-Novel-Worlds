@@ -92,7 +92,7 @@ dialog button b{display:block;font:400 27px var(--display);margin-bottom:6px}dia
 .story-dialogue{white-space:pre-line;font-family:var(--story);color:var(--sailcloth);border-left:2px solid var(--brass);padding-left:14px}
 .story-dialogue:empty{display:none}
 
-.story-speech{position:absolute;z-index:2;width:60%;max-width:440px;overflow:auto;transform:translate(-50%,-100%);padding:8px 12px;border:2px solid var(--brass);border-radius:16px;background:#fff8ea;color:var(--sailcloth-ink);box-shadow:0 5px 20px #0005;user-select:text;font-size:clamp(11px,1.6cqw,17px)}
+.story-speech{position:absolute;z-index:2;width:72%;max-width:620px;overflow:hidden;transform:translate(-50%,-100%);padding:8px 12px;border:2px solid var(--brass);border-radius:16px;background:#fff8ea;color:var(--sailcloth-ink);box-shadow:0 5px 20px #0005;user-select:text;font-size:clamp(11px,1.6cqw,17px)}
 .story-speech b{display:block;font:400 1.25em var(--display)}
 .story-speech small{display:block;color:#806239;font-size:.8em}
 .story-speech p{font-family:var(--story);line-height:1.35;margin:6px 0 10px}
