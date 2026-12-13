@@ -12,7 +12,7 @@
   .scene.active{opacity:1;visibility:visible}
   /* Street: scrolls sideways, image fills the screen height */
   #street{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
-  .pan{position:relative;height:100%;aspect-ratio:4214/724;min-width:100%}
+  .pan{position:relative;height:100%;aspect-ratio:6386/724;min-width:100%}
   .pan img,.room img{display:block;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
   .room{position:absolute;inset:0;background:#1b1209}
   .room img{object-fit:contain}
@@ -28,6 +28,23 @@
   .back:hover{background:rgba(70,40,14,.95)}
   .title{position:fixed;z-index:4;top:14px;left:50%;transform:translateX(-50%);background:rgba(40,22,8,.78);padding:.4em 1.1em;border-radius:999px;font-size:clamp(14px,2vw,20px);pointer-events:none;white-space:nowrap}
   .hint{position:fixed;z-index:4;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:rgba(40,22,8,.78);padding:.4em 1em;border-radius:999px;font-size:14px;pointer-events:none;white-space:nowrap}
+  .arrow{position:fixed;z-index:5;top:50%;left:10px;transform:translateY(-50%);width:48px;height:64px;border:1px solid rgba(255,226,160,.6);border-radius:14px;background:rgba(40,22,8,.7);color:#ffe9b5;font-size:40px;line-height:1;cursor:pointer}
+  .arrow.r{left:auto;right:10px}
+  .arrow:hover{background:rgba(70,40,14,.95)}
+  .arrow.off{display:none}
+  .sea{position:absolute;inset:0;overflow:hidden;background:#2f7fc4}
+  .seastage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:3;width:max(100vw,calc(100vh*3))}
+  .seabg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+  .ship{position:absolute;outline:none}
+  .ship img{width:100%;display:block;filter:drop-shadow(0 8px 6px rgba(0,30,70,.35));animation:bob 5s ease-in-out infinite}
+  .ship .label{bottom:100%;opacity:0;transition:opacity .25s}
+  .ship:hover .label,.ship:focus .label{opacity:1}
+  .s1{left:27%;bottom:27%;width:17%;animation:drift 38s ease-in-out infinite alternate}
+  .s2{left:50%;bottom:25%;width:13%;animation:drift 30s ease-in-out -9s infinite alternate-reverse}
+  .s3{left:62%;bottom:28%;width:17%;animation:drift 44s ease-in-out -17s infinite alternate}
+  .s2 img{animation-delay:-1.7s}.s3 img{animation-delay:-3.1s}
+  @keyframes bob{0%,100%{transform:translateY(0) rotate(-.6deg)}50%{transform:translateY(-1.2%) rotate(.6deg)}}
+  @keyframes drift{from{transform:translateX(-4%)}to{transform:translateX(4%)}}
 </style>
 </head>
 <body>
@@ -36,15 +53,17 @@
 <!-- 1. The street -->
 <main class="scene active" id="street" aria-label="The village street">
   <div class="pan" id="pan">
-    <img src="italian_town_panorama.png" alt="A sunny Italian village street with shops and balconies">
+    <img src="italian_street.png" alt="A sunny Italian village street with shops and balconies">
     <button class="hot" id="shopDoor" type="button" aria-label="Enter the dress shop"
-      style="left:25.9%;top:67.5%;width:4.8%;height:20%">
-      <span class="label">Dress shop</span>
-    </button>
+      style="left:17.1%;top:67.5%;width:3.15%;height:20%"><span class="label">Dress shop</span></button>
+    <button class="hot" id="tailorDoor" type="button" aria-label="Enter the tailor shop"
+      style="left:53.1%;top:60.8%;width:4.5%;height:27%"><span class="label">Tailor</span></button>
+    <button class="hot" id="harborGo" type="button" aria-label="Go to the harbor"
+      style="left:95.2%;top:56%;width:4.8%;height:24%"><span class="label">Harbor</span></button>
   </div>
 </main>
 <div class="title" id="title">The Village Street</div>
-<div class="hint" id="hint">Scroll sideways to look around · tap the glowing dress shop</div>
+<div class="hint" id="hint">Use the arrows to walk along the street · tap a glowing door</div>
 
 <!-- 2. Inside the shop -->
 <section class="scene" id="shop" aria-label="Inside the dress shop">
@@ -64,38 +83,85 @@
   </div></div>
 </section>
 
+<!-- Tailor shop -->
+<section class="scene" id="tailor" aria-label="Inside the tailor shop">
+  <div class="room"><div class="stage" style="--ar:2172/724">
+    <img src="tailor_shop_interior.png" alt="The tailor shop: bolts of fabric, coats on mannequins and a cutting table">
+    <button class="hot" id="tailorCurtains" type="button" aria-label="Go through the curtains to the tailor's fitting room"
+      style="left:76%;top:17%;width:13%;height:61%"><span class="label">Fitting room</span></button>
+  </div></div>
+</section>
+<section class="scene" id="tailorFit" aria-label="The tailor's fitting room">
+  <div class="room"><div class="stage" style="--ar:1448/1086">
+    <img src="tailor_fitting_room.png" alt="A fitting nook with a curtain, a stool and a tall mirror">
+  </div></div>
+</section>
+
+<!-- Harbor -->
+<section class="scene" id="harbor" aria-label="The harbor">
+  <div class="sea"><div class="seastage">
+    <img class="seabg" src="harbor_sea.png" alt="Calm blue sea with green hills across the bay">
+    <div class="ship s1" tabindex="0"><img src="ship_blue.png" alt="The blue galleon"><span class="label">The Blue Galleon</span></div>
+    <div class="ship s2" tabindex="0"><img src="ship_green.png" alt="The green sloop"><span class="label">The Green Sloop</span></div>
+    <div class="ship s3" tabindex="0"><img src="ship_red.png" alt="The crimson frigate"><span class="label">The Crimson Frigate</span></div>
+  </div></div>
+</section>
+
 <button class="back" id="back" type="button" hidden>← Back to the street</button>
+<button class="arrow" id="goL" type="button" aria-label="Walk left">‹</button>
+<button class="arrow r" id="goR" type="button" aria-label="Walk right">›</button>
 
 <script>
 (function(){
-  var scenes={street:document.getElementById('street'),shop:document.getElementById('shop'),fitting:document.getElementById('fitting')};
+  var ids=['street','shop','fitting','tailor','tailorFit','harbor'];
+  var scenes={};ids.forEach(function(i){scenes[i]=document.getElementById(i)});
   var back=document.getElementById('back'),title=document.getElementById('title'),hint=document.getElementById('hint');
+  var goL=document.getElementById('goL'),goR=document.getElementById('goR');
   var info={
     street:{t:'The Village Street',b:null,h:true},
-    shop:{t:'The Dress Shop',b:['← Back to the street','street'],h:false},
-    fitting:{t:'The Fitting Room',b:['← Back to the shop','shop'],h:false}
+    shop:{t:'The Dress Shop',b:['← Back to the street','street']},
+    fitting:{t:'The Fitting Room',b:['← Back to the shop','shop']},
+    tailor:{t:'The Tailor Shop',b:['← Back to the street','street']},
+    tailorFit:{t:'The Tailor\u2019s Fitting Room',b:['← Back to the tailor shop','tailor']},
+    harbor:{t:'The Harbor',b:['← Back to the market','street']}
   };
+  var street=scenes.street,pan=document.getElementById('pan');
+  function arrows(){
+    var on=current==='street',max=street.scrollWidth-street.clientWidth;
+    goL.classList.toggle('off',!on||street.scrollLeft<8);
+    goR.classList.toggle('off',!on||street.scrollLeft>max-8);
+  }
   var current='street';
+  function centerOn(frac){street.scrollLeft=pan.scrollWidth*frac-street.clientWidth/2;arrows()}
+  var lastStreetX=null;
   function go(name){
+    if(current==='street') lastStreetX=street.scrollLeft;
     current=name;
     for(var k in scenes) scenes[k].classList.toggle('active',k===name);
     title.textContent=info[name].t;
     hint.style.display=info[name].h?'':'none';
-    var b=info[name].b;
-    back.hidden=!b;
+    var b=info[name].b;back.hidden=!b;
     if(b){back.textContent=b[0];back.dataset.to=b[1];}
-    if(name==='street') centerShop();
+    if(name==='street'){ if(lastStreetX!==null) street.scrollLeft=lastStreetX; }
+    arrows();
   }
-  function centerShop(){
-    var s=scenes.street,pan=document.getElementById('pan');
-    s.scrollLeft=pan.scrollWidth*0.283-s.clientWidth/2;
-  }
-  document.getElementById('shopDoor').addEventListener('click',function(){go('shop')});
-  document.getElementById('curtains').addEventListener('click',function(){go('fitting')});
+  function bind(id,to){document.getElementById(id).addEventListener('click',function(){
+    if(to==='harborFromStreet') lastStreetX=null; go(to)})}
+  bind('shopDoor','shop');bind('curtains','fitting');
+  bind('tailorDoor','tailor');bind('tailorCurtains','tailorFit');bind('harborGo','harbor');
   back.addEventListener('click',function(){go(back.dataset.to)});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!back.hidden)go(back.dataset.to)});
-  window.addEventListener('load',centerShop);
-  centerShop();
+  goL.addEventListener('click',function(){street.scrollBy({left:-street.clientWidth*.6,behavior:'smooth'})});
+  goR.addEventListener('click',function(){street.scrollBy({left:street.clientWidth*.6,behavior:'smooth'})});
+  street.addEventListener('scroll',arrows);
+  street.addEventListener('wheel',function(e){if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){street.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&!back.hidden)go(back.dataset.to);
+    if(current==='street'&&e.key==='ArrowRight')street.scrollBy({left:200,behavior:'smooth'});
+    if(current==='street'&&e.key==='ArrowLeft')street.scrollBy({left:-200,behavior:'smooth'});
+  });
+  window.addEventListener('resize',arrows);
+  window.addEventListener('load',function(){centerOn(0.18)});
+  centerOn(0.18);
 })();
 </script>
 </body>
