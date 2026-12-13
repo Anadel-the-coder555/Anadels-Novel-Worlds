@@ -215,6 +215,7 @@ ROOMS.rival = { name: 'The Stranded Ship · Broken Deck', img: 'story-broken-dec
 
 // night-time harbour street for the opening: the Harbor Tavern, and the dark docks Ruby runs along
 ROOMS.tavern = { name: 'The Harbor Tavern', img: 'tavern-night.jpg', yBack: 505, yFront: 535, outside: true, scale: .95, doors: [], spots: [[.5, 'The Harbor Tavern glows with lantern light.']] };
+ROOMS.tavernInside = { name: 'The Harbor Tavern', img: 'tavern-inside.jpg', yBack: 450, yFront: 530, scale: 1.4, doors: [], spots: [[.5, 'A crackling fire, a crowded bar and lantern light on every table.']] };
 ROOMS.nightDocks = { name: 'The Eastern Dock', img: 'harbour-night.jpg', yBack: 505, yFront: 535, outside: true, scale: .95, doors: [], spots: [[.5, 'Shuttered shops and a moonlit harbour.']] };
 ROOMS.rivalCabin = { name: 'The Stranger’s Cabin', img: 'story-cabin.png', yBack: 450, yFront: 510, scale: 1.3, doors: [], spots: [] };
 let distantShip, swordDuel = null, duelFinished = false, duelWon = false, duelHome = 0;   // duelHome: where Ruby stands as each duel opens
