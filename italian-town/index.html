@@ -68,15 +68,24 @@
   body.w-clear .rbg{background-image:url(open_sea.png);background-size:cover;background-position:center top}
   body.w-storm .rbg{background-image:url(harbor_storm.png);background-size:auto 130%;background-position:center -40vh}
   body.w-fog .rbg{background-image:url(harbor_fog.png);background-size:auto 130%;background-position:center -40vh}
-  .rdeck{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom}
-  body.w-storm .rdeck{animation:rock 3.4s ease-in-out infinite;transform-origin:50% 100%}
-  body.w-clear .rdeck,body.w-fog .rdeck{animation:rock 7s ease-in-out infinite;transform-origin:50% 100%}
+  .rship,.rchars{position:absolute;inset:0}
+  .rchars{pointer-events:none}
+  .rdeck{display:block;width:100%;height:100%;object-fit:cover;object-position:center bottom}
+  /* Weather tint is applied to the ship layer only; .rchars sits above it, untouched */
+  body.w-storm .rdeck{filter:url(#fx-storm)}
+  body.w-fog .rdeck{filter:url(#fx-fog)}
+  .rship{animation:rock 7s ease-in-out infinite;transform-origin:50% 100%}
+  body.w-storm .rship{animation:rockstorm 3.4s ease-in-out infinite,shipflash 9s linear infinite}
   @keyframes rock{0%,100%{transform:rotate(-.25deg) scale(1.03)}50%{transform:rotate(.25deg) scale(1.03)}}
-  body.w-storm .rdeck{animation-name:rockstorm}
   @keyframes rockstorm{0%,100%{transform:rotate(-.9deg) scale(1.03)}50%{transform:rotate(.9deg) scale(1.03)}}
+  @keyframes shipflash{0%,91%,95%,100%{filter:brightness(1)}92%{filter:brightness(2.6)}93%{filter:brightness(1.1)}94%{filter:brightness(2)}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="fx-storm" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.33 0.14 0.05 0 -0.02  0.09 0.42 0.10 0 -0.01  0.06 0.15 0.56 0 0.03  0 0 0 1 0"/></filter>
+  <filter id="fx-fog" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.62 0.20 0.06 0 0.13  0.14 0.62 0.10 0 0.15  0.10 0.20 0.62 0 0.19  0 0 0 1 0"/></filter>
+</defs></svg>
 <nav class="realm-home-nav" aria-label="Home"><a href="../index.html">← All realms</a></nav>
 
 <!-- 1. The street -->
@@ -141,7 +150,8 @@
 <!-- Aboard Ruby's ship -->
 <section class="scene" id="ruby" aria-label="Aboard Ruby's ship">
   <div class="rbg"></div><div class="flash"></div>
-  <img class="rdeck" id="rdeck" src="ruby_deck.png" alt="The deck of Ruby's ship">
+  <div class="rship"><img class="rdeck" id="rdeck" src="ruby_deck.png" alt="The deck of Ruby's ship"></div>
+  <div class="rchars" id="rchars"></div><!-- characters go here: drawn above the ship, so the weather tint never touches them -->
 </section>
 
 <div class="views" id="views" hidden>
