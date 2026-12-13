@@ -331,7 +331,7 @@ GAMES.cooking = k => {
 GAMES.wagon = k => {
   k.setControls(['up', 'down'], '');
   const pop = popups(k);
-  const LANES = [250, 318, 386];
+  const LANES = [292, 338, 384];   // all on the street picture's own cobblestones
   let lane = 1, ly = LANES[1], gap = 1, time = 55, obs = [], spawn = 1, speed = 380, slow = 0, oranges = 0, hits = 0, scroll = 0;
   return {
     update(dt) {
@@ -362,30 +362,17 @@ GAMES.wagon = k => {
     },
     draw() {
       const g = k.g, street = k.roomImage('town');
-      // the town scrolling behind: the painted street (every other copy mirrored, so the joins match), or simple houses
-      if (street) {   // a plain strip of sky on top, so the bands above the field don't smear the rooftops
-        g.fillStyle = '#a9cfe6'; g.fillRect(0, 0, W, 12);
-        const h = 206, w = street.width * h / street.height, off = (scroll * .3) % (w * 2);
-        for (let i = 0, x = -off; x < W; i++, x += w) { g.save(); if (i % 2) { g.translate(x + w, 0); g.scale(-1, 1); g.drawImage(street, 0, 10, w, h); } else g.drawImage(street, x, 10, w, h); g.restore(); }
-      } else k.backdrop('town');
-      if (!street) for (let i = -1; i < 7; i++) { const x = ((i * 170 - scroll * .3) % (170 * 7) + 170 * 7) % (170 * 7) - 170; g.fillStyle = ['#d8b48a', '#c99f7a', '#e3caa0'][(i + 7) % 3]; g.fillRect(x, 70, 150, 150); g.fillStyle = '#8a4b3a'; g.beginPath(); g.moveTo(x - 10, 70); g.lineTo(x + 75, 20); g.lineTo(x + 160, 70); g.fill(); g.fillStyle = '#5d7d9a'; g.fillRect(x + 25, 110, 30, 34); g.fillRect(x + 95, 110, 30, 34); }
       if (street) {
-        // the road is the street picture's own painted cobblestones, carried down under the lanes
-        // (alternate rows flipped so the joins match), moving at road speed
-        // rows get taller toward the viewer (perspective), and slide a little faster
-        const sy = street.height * .923, sh = street.height - sy;
-        let y0 = 216;
-        [24, 28, 32, 36, 40, 44].forEach((rowH, r) => {
-          const tw = street.width * rowH / sh, off = (scroll * rowH / 38) % (tw * 2), flip = r % 2 === 0;
-          for (let i = 0, x = -off; x < W; i++, x += tw) {
-            g.save(); g.translate(i % 2 ? x + tw : x, flip ? y0 + rowH : y0); g.scale(i % 2 ? -1 : 1, flip ? -1 : 1);
-            g.drawImage(street, 0, sy, street.width, sh, 0, 0, tw, rowH); g.restore();
-          }
-          y0 += rowH;
-        });
-        const sh2 = g.createLinearGradient(0, 216, 0, H); sh2.addColorStop(0, 'rgba(60,40,25,0)'); sh2.addColorStop(1, 'rgba(60,40,25,.28)');
-        g.fillStyle = sh2; g.fillRect(0, 216, W, H - 216);
+        // the Italian street picture, and nothing else: zoomed in so its own cobbled road fills the lanes, scrolling past
+        // (every other copy mirrored so the joins match)
+        const S = 2.6, w = street.width * S, h = street.height * S, off = scroll % (w * 2);
+        for (let i = 0, x = -off; x < W; i++, x += w) {
+          g.save();
+          if (i % 2) { g.translate(x + w, H - h); g.scale(-1, 1); g.drawImage(street, 0, 0, w, h); } else g.drawImage(street, x, H - h, w, h);
+          g.restore();
+        }
       } else {
+        k.backdrop('town');
         g.fillStyle = '#b89b72'; g.fillRect(0, 214, W, H); g.fillStyle = 'rgba(0,0,0,.08)'; LANES.forEach(y => g.fillRect(0, y + 28, W, 3));
       }
       // the getaway cart, ahead
