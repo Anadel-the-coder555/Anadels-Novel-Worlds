@@ -389,7 +389,7 @@ function update(dt) {
   if (questPaused) return;
   captionHold = Math.max(0, captionHold - dt);
   if (mode === 'free' && !fadeDir) quest.tick(dt);
-  if (mode === 'story') updateScene(dt);
+  if (mode === 'story') { updateScene(dt); autoplay(dt); }
   if (fadeDir) {
     fade = clamp(fade + fadeDir * dt / .3, 0, 1);
     if (fadeDir === 1 && fade === 1) { arrive(pending); pending = null; fadeDir = -1; }
@@ -397,6 +397,7 @@ function update(dt) {
   }
   const L = st[lead], RM = ROOMS[room];
   let dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), dy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+  if (!dx && autoWalk()) dx = autoWalk();   // auto-play: Ruby walks on her own unless the scene needs you to steer
   if (fadeDir === 1 || (mode === 'story' && intro() && CHAPTER[storyStep].cutaway) || (ep && ep.stage !== 'walk')) dx = dy = 0;   // in an episode, Ruby stays put while people talk
   const sp = (keys.hurry ? HURRY : WALK) * roomScale();
   if (dx || dy) {
@@ -730,6 +731,40 @@ function enterStoryStep(next) {
   if (scene.reveal) Object.assign(st.cutlass, { room: 'rivalCabin', x: st.ruby.x + 160, y: st.ruby.y });
   showStory();
   if (scene.duel) { duelHome = st.ruby.x; startStoryDuel(); }
+}
+// ---- auto-play: speech bubbles and scenes move on by themselves, so nobody has to keep pressing Continue ----
+// Scenes flagged `manual` (exploring, searching, running down a street to find something) and the duel wait for the player.
+let autoOn = true, autoKey = '', autoT = 0;
+try { autoOn = localStorage.getItem('soulmates-autoplay') !== '0'; } catch (e) {}
+const readTime = (text, base, cps, lo, hi) => clamp(base + (text || '').length / cps, lo, hi);
+function autoWalk() {
+  if (!autoOn || mode !== 'story' || !intro() || fadeDir || storyReady || swordDuel) return 0;
+  const scene = CHAPTER[storyStep];
+  if (scene.walk === undefined || scene.manual || scene.duel || dialogueIndex < storyLines().length - 1) return 0;   // talk first, then walk
+  return scene.direction === 'left' ? -1 : 1;
+}
+function autoplay(dt) {
+  if (!autoOn || mode !== 'story' || !intro() || fadeDir || swordDuel || pending) return;
+  const scene = CHAPTER[storyStep];
+  if (scene.duel) return;
+  const key = storyStep + ':' + dialogueIndex;
+  if (key !== autoKey) { autoKey = key; autoT = 0; }
+  autoT += dt;
+  const lines = storyLines(), line = lines[dialogueIndex];
+  if (dialogueIndex < lines.length - 1) {
+    if (autoT >= readTime(line?.text, 1.6, 17, 2.6, 9)) { dialogueIndex++; showStory(); }
+    return;
+  }
+  if (storyStep === CHAPTER.length - 1 || !scene.button) return;              // the last scene waits for "Set sail"
+  if (scene.walk !== undefined && !storyReady) return;                         // still walking to the goal
+  if (autoT >= readTime(line?.text, 1.6, 17, 2.6, 9) && sceneT >= readTime(scene.text, 2, 22, 4, 16)) enterStoryStep(storyStep + 1);
+}
+{
+  const b = document.createElement('button');
+  b.type = 'button'; b.id = 'autoToggle'; b.className = 'quiet';
+  const label = () => { b.textContent = `Auto-play: ${autoOn ? 'on' : 'off'}`; b.setAttribute('aria-pressed', autoOn ? 'true' : 'false'); };
+  b.addEventListener('click', () => { autoOn = !autoOn; autoT = 0; try { localStorage.setItem('soulmates-autoplay', autoOn ? '1' : '0'); } catch (e) {} label(); b.blur(); });
+  label(); $('storyPanel').appendChild(b);
 }
 // Story staging that plays out over a scene: the deck's lean, slides, and people walking in or off.
 function updateScene(dt) {

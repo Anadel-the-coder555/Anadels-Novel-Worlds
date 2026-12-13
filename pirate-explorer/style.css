@@ -161,6 +161,7 @@ dialog button b{display:block;font:400 27px var(--display);margin-bottom:6px}dia
 /* choices and game buttons, on the stage under the game (a mini-game leaves a strip there) */
 .stage-actions{position:absolute;z-index:5;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:.8cqw;padding:0 1.6cqw 1.4cqw;pointer-events:none}
 .stage-actions>*{pointer-events:auto}
+#autoToggle{margin-top:.6em;border:1px solid rgba(243,230,204,.3);border-radius:5px;background:rgba(36,26,15,.78);color:var(--sailcloth);padding:.35em .8em;font:500 .8em var(--ui);cursor:pointer}
 #storyActions{display:flex;flex-wrap:wrap;justify-content:center;gap:.8cqw;max-width:100%}
 #storyActions:empty{display:none}
 #storyActions button{border:1px solid var(--brass);border-radius:5px;background:rgba(36,26,15,.92);color:var(--sailcloth);padding:.55em 1.1em;font:700 clamp(12px,1.6cqw,16px) var(--ui);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45)}
