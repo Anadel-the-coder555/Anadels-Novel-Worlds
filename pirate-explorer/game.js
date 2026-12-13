@@ -213,6 +213,9 @@ const STORY_CREW = ['scarlett', 'tempest', 'marietta', 'arabella', 'odessa'];   
 // cropped by `yoff`) to bring the boards down to where people stand.
 ROOMS.rival = { name: 'The Stranded Ship · Broken Deck', img: 'story-broken-deck.png', zoom: 1.6, yoff: -231, yBack: 444, yFront: 520, outside: true, doors: [], spots: [[.5, 'Bootsteps echo on the mysterious ship.']] };
 
+// night-time harbour street for the opening: the Harbor Tavern, and the dark docks Ruby runs along
+ROOMS.tavern = { name: 'The Harbor Tavern', img: 'tavern-night.jpg', yBack: 505, yFront: 535, outside: true, scale: .95, doors: [], spots: [[.5, 'The Harbor Tavern glows with lantern light.']] };
+ROOMS.nightDocks = { name: 'The Eastern Dock', img: 'harbour-night.jpg', yBack: 505, yFront: 535, outside: true, scale: .95, doors: [], spots: [[.5, 'Shuttered shops and a moonlit harbour.']] };
 ROOMS.rivalCabin = { name: 'The Stranger’s Cabin', img: 'story-cabin.png', yBack: 450, yFront: 510, scale: 1.3, doors: [], spots: [] };
 let distantShip, swordDuel = null, duelFinished = false, duelWon = false, duelHome = 0;   // duelHome: where Ruby stands as each duel opens
 let sceneT = 0, storyTilt = 0, shakeT = 0, slideFrom = {};   // story staging: time in scene, deck lean, cannon jolt, slide start x

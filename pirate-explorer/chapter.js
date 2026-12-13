@@ -9,10 +9,10 @@
 //   1.4 s), walkTo { key: [x fraction, hide on arrival?, wait for the last line?] }.
 window.SOULMATES_CHAPTER = [
   // ---- Chapter One: saving Tempest ----
-  { title: 'A tavern at midnight', room: 'galley', at: .18, label: 'The Dockside Tavern', party: ['ruby'], cast: { tempest: null, scarlett: null, marietta: null, odessa: null, clement: null },
+  { title: 'A tavern at midnight', room: 'tavern', at: .5, label: 'The Harbor Tavern', party: ['ruby'], cast: { tempest: null, scarlett: null, marietta: null, odessa: null, clement: null },
     text: 'Lady Ruby Marina Faro pushes a sailor’s hat low over her brows. Being alone in a tavern at this hour is a dangerous idea for a woman of her stature, but she has her trusty blade, handcrafted by a friend of her father’s in Genoa, and this manly disguise. She traces a finger around an empty mug. Ruby does not drink; it is the number one rule aboard her ship. Every now and then she pours water from her flask so she looks sort of normal.',
     dialogue: 'Ruby (thinking): Men laugh at the notion of ladies becoming wealthy captains. You have to be a little manly to survive in this world.\nRuby (thinking): The men I need are late. Wait. The door.',
-    goal: 'Walk right to the table where the informants have sat down.', walk: .55, button: 'Pay for the secret' },
+    goal: 'Walk right to the shadowed table by the tavern doors.', walk: .62, button: 'Pay for the secret' },
   { title: 'Captain Jargo’s secrets', text: 'Two sailors drop into the seats across from her, gold at their wrists and necks. One has a mop of blond hair swept across his forehead, a velvet vest and a coat that looks put on inside out. The other, far taller, has a gold loop in his ear and a scar along his jaw. Ruby slides her Italian coins across the table.',
     dialogue: 'Mop Hair: “Italian, I see. Captain Jargo is docked in this very town. Not stayin’ long, aye. He’s on a revenge mission.”\nRuby: “Revenge against whom?”\nMop Hair: “Against a captain. But I won’t tell you unless you give—”\nRuby: “I want to know.”\nMop Hair: “Captain Cutlass. You sure you haven’t heard of him?”',
     button: 'Ask about Captain Cutlass' },
@@ -26,11 +26,11 @@ window.SOULMATES_CHAPTER = [
     dialogue: 'Ruby: “You thought I’d split it with you? Have you perhaps heard of Captain Ruby Faro? I hear she’s famous around these ports.”\nMop Hair: “You, traitor! You wicked bounty hunter!”',
     button: 'Duck the blade' },
   { title: 'The chase begins', text: 'He is on the table before the mugs stop rattling, cutlass raised. Ruby is unfazed; she has had this exact reaction more than a hundred times. She ducks under his blade, flies onto the table, knocks his weapon away in one swing, and sprints for the door with both men at her heels. Good, she thinks. Just as I planned.',
-    goal: 'Run right and out the tavern door.', walk: .85, auto: true },
-  { title: 'The dark docks', room: 'town', at: .08, label: 'The Eastern Dock', party: ['ruby'], cast: { tempest: null },
+    goal: 'Run right along the street, away from the tavern.', walk: .85, auto: true },
+  { title: 'The dark docks', room: 'nightDocks', at: .08, label: 'The Eastern Dock', party: ['ruby'], cast: { tempest: null },
     text: 'Ruby runs across the dark docks, her heart thundering to the pace of her boots. The man with the gold loop fires at her with his pistol; she swings around a corner before the bullet can find her. They are gaining. Eastern Dock, she reminds herself. Come on, you can make it in one piece.',
     goal: 'Run right toward Jargo’s ship.', walk: .78, auto: true },
-  { title: 'Tied up by their own side', room: 'town', at: .78, text: 'Jargo’s ship is a faint outline in the distance, his crewmates hauling crates and barrels aboard. Ruby dodges them. Her two pursuers are not so lucky; they are caught behind the line of loaders. Ruby hides behind a shop corner and watches Jargo’s crew bind the traitors.',
+  { title: 'Tied up by their own side', room: 'nightDocks', at: .78, text: 'Jargo’s ship is a faint outline in the distance, his crewmates hauling crates and barrels aboard. Ruby dodges them. Her two pursuers are not so lucky; they are caught behind the line of loaders. Ruby hides behind a shop corner and watches Jargo’s crew bind the traitors.',
     dialogue: 'A dockhand: “Aye, you two! What you doing here, you traitors!”\nRuby (thinking): Now to slip aboard while they’re busy.', button: 'Sneak aboard' },
   { title: 'Below decks', room: 'below', at: .18, label: 'Captain Jargo’s Brig', party: ['ruby'], cast: { clement: null },
     text: 'Ruby ties her hair back up, pulls her hat over her eyes, climbs aboard, and slips below decks. In the brig, two guards playing cards leap up in alarm. She shoots each of them in the arm before they can fight, and they hit the planks with a clunk. She steps over them and searches the cells. Every one of them is empty. There are no women at all.',
