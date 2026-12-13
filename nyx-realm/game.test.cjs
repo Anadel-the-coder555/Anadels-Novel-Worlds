@@ -16,8 +16,8 @@ async function run(reduced) {
     window: { devicePixelRatio: 1 }, matchMedia: () => ({ matches: reduced }),
     ResizeObserver: class { observe() {} }, addEventListener: (type, fn) => handlers[type] = fn,
     requestAnimationFrame() {}, Image: class {
-      set src(value) { this.source = value; this.width = value === 'skycity.jpg' ? 2172 : 1792;
-        this.height = value === 'skycity.jpg' ? 724 : 420; this.onload(); }
+      set src(value) { this.source = value; this.width = value === 'backgrounds/skycity.jpg' ? 2172 : 1792;
+        this.height = value === 'backgrounds/skycity.jpg' ? 724 : 420; this.onload(); }
     } };
   const source = fs.readFileSync(path.join(__dirname, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
     globalThis.game = { update, render, enterPlace, state: () => ({ x, camera, facing, distance, worldWidth, moving, place }) }; })();`);
@@ -26,7 +26,7 @@ async function run(reduced) {
   const g = sandbox.game, key = (value, up = false) => handlers[up ? 'keyup' : 'keydown']({ key: value, target: {}, preventDefault() {} });
   assert.equal(get('loading').hidden, true); assert.equal(get('reset').disabled, false);
   assert.equal(g.state().worldWidth, 1800);
-  g.render(); assert.equal(draws.at(-1)[0].source, 'nyx-walk.png');
+  g.render(); assert.equal(draws.at(-1)[0].source, 'characters/nyx-walk.png');
   key('ArrowRight'); g.update(.1); assert.equal(g.state().x, 255);
   g.render(); assert.equal(draws.at(-1)[1], reduced ? 0 : 224);
   key('Shift'); g.update(.1); assert.equal(g.state().x, 288);
@@ -49,12 +49,12 @@ async function run(reduced) {
     key('ArrowUp'); assert.equal(g.state().place, destination);
     g.render(); assert.equal(draws.at(-2)[0].source, artwork);
   }
-  doorAt(0, .94, 1, 'mansion.jpg');
-  doorAt(1, .5, 2, 'mansion-entrance.jpg');
-  doorAt(2, .7, 3, 'bedroom.jpg');
-  doorAt(3, .63, 2, 'mansion-entrance.jpg');
-  doorAt(2, .5, 1, 'mansion.jpg');
-  doorAt(1, .12, 0, 'skycity.jpg');
+  doorAt(0, .94, 1, 'backgrounds/mansion.jpg');
+  doorAt(1, .5, 2, 'backgrounds/mansion-entrance.jpg');
+  doorAt(2, .7, 3, 'backgrounds/bedroom.jpg');
+  doorAt(3, .63, 2, 'backgrounds/mansion-entrance.jpg');
+  doorAt(2, .5, 1, 'backgrounds/mansion.jpg');
+  doorAt(1, .12, 0, 'backgrounds/skycity.jpg');
   get('place-3').handlers.click(); assert.equal(g.state().place, 3);
   get('doorBtn').handlers.click(); assert.equal(g.state().place, 2);
   get('reset').handlers.click(); assert.equal(g.state().place, 0);

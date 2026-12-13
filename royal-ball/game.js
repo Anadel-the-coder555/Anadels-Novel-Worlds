@@ -3,12 +3,12 @@
 // Each guest appears twice. `line` is what a prince says when the pair is found;
 // `by` fixes which prince says it (the princes greet each other).
 const GUESTS = [
-  { id: 'ember', name: 'Ember', img: 'ember.png', tint: '#cfe1ea', line: 'Ember is here! The ball couldn’t start without her.' },
-  { id: 'lila', name: 'Lila-Bella', img: 'lila-bella.png', tint: '#e3d6f1', line: 'Lila-Bella, right on time.' },
-  { id: 'chin', name: 'The Chinchilla', img: 'chinchilla.png', tint: '#dfe8d3', line: 'The chinchilla has even worn its best coat.' },
-  { id: 'ivory', name: 'Ivory & Gold Prince', img: 'prince-ivory.png', tint: '#efe4cf', line: 'There’s my friend in ivory and gold!', by: 'right' },
-  { id: 'blue', name: 'Icy-Blue Prince', img: 'prince-blue.png', tint: '#d5e3ee', line: 'And there’s our prince in icy blue.', by: 'left' },
-  { id: 'castle', name: 'The Castle', img: 'castle.jpg', tint: '#cfdde9', line: 'Every lantern in the castle is lit tonight.' },
+  { id: 'ember', name: 'Ember', img: 'characters/ember.png', tint: '#cfe1ea', line: 'Ember is here! The ball couldn’t start without her.' },
+  { id: 'lila', name: 'Lila-Bella', img: 'characters/lila-bella.png', tint: '#e3d6f1', line: 'Lila-Bella, right on time.' },
+  { id: 'chin', name: 'The Chinchilla', img: 'characters/chinchilla.png', tint: '#dfe8d3', line: 'The chinchilla has even worn its best coat.' },
+  { id: 'ivory', name: 'Ivory & Gold Prince', img: 'characters/prince-ivory.png', tint: '#efe4cf', line: 'There’s my friend in ivory and gold!', by: 'right' },
+  { id: 'blue', name: 'Icy-Blue Prince', img: 'characters/prince-blue.png', tint: '#d5e3ee', line: 'And there’s our prince in icy blue.', by: 'left' },
+  { id: 'castle', name: 'The Castle', img: 'backgrounds/castle.jpg', tint: '#cfdde9', line: 'Every lantern in the castle is lit tonight.' },
 ];
 const MISS_LINES = ['Not quite a pair.', 'Those two haven’t been introduced yet.', 'Close! Try another.', 'Hmm, not those two.'];
 const BEST_KEY = 'royal-ball-best';

@@ -11,15 +11,15 @@ const LANDMARKS = [
   [.87, 'Sunlight shines through the tall windows on the east terrace.'],
 ];
 const PLACES = [
-  { name: 'Skycity Promenade', image: 'skycity.jpg', ground: 507, height: 205, landmarks: LANDMARKS,
+  { name: 'Skycity Promenade', image: 'backgrounds/skycity.jpg', ground: 507, height: 205, landmarks: LANDMARKS,
     doors: [[.94, 1, .12, 'Visit Nyx’s mansion']] },
-  { name: 'Mansion Gardens', image: 'mansion.jpg', ground: 518, height: 205,
+  { name: 'Mansion Gardens', image: 'backgrounds/mansion.jpg', ground: 518, height: 205,
     landmarks: [[.25, 'Waterfalls and flowering trees surround Nyx’s mansion.'], [.5, 'The grand central steps lead into the mansion.'], [.8, 'Glass balconies look out over the skycity.']],
     doors: [[.12, 0, .94, 'Return to the skycity'], [.5, 2, .5, 'Enter the mansion']] },
-  { name: 'Mansion Entrance', image: 'mansion-entrance.jpg', ground: 520, height: 235,
+  { name: 'Mansion Entrance', image: 'backgrounds/mansion-entrance.jpg', ground: 520, height: 235,
     landmarks: [[.12, 'Bookshelves fill a quiet alcove beside the entrance.'], [.5, 'A golden chandelier hangs above the gleaming marble floor.'], [.88, 'Sunlight fills the sitting room beyond the archway.']],
     doors: [[.5, 1, .5, 'Go outside to the gardens'], [.7, 3, .63, 'Go upstairs to Nyx’s bedroom']] },
-  { name: 'Nyx’s Bedroom', image: 'bedroom.jpg', ground: 524, height: 285,
+  { name: 'Nyx’s Bedroom', image: 'backgrounds/bedroom.jpg', ground: 524, height: 285,
     landmarks: [[.18, 'Nyx’s writing desk looks over the city.'], [.38, 'A cushioned window seat catches the afternoon sun.'], [.53, 'A golden mirror stands above the dressing table.'], [.82, 'Ivory bedding and gold cushions cover Nyx’s bed.']],
     doors: [[.63, 2, .7, 'Return downstairs to the entrance']] },
 ];
@@ -122,7 +122,7 @@ function frame(now) {
 }
 (async () => {
   resize();
-  try { await Promise.all([load('nyx-walk.png').then(image => sprite = image), ...PLACES.map(async p => { p.background = await load(p.image); })]); background = PLACES[0].background; }
+  try { await Promise.all([load('characters/nyx-walk.png').then(image => sprite = image), ...PLACES.map(async p => { p.background = await load(p.image); })]); background = PLACES[0].background; }
   catch (error) { $('loading').textContent = `${error.message}. Refresh to try again.`; return; }
   worldWidth = Math.max(W, background.width * BG_H / background.height);
   ready = true; $('loading').hidden = true; $('reset').disabled = false;

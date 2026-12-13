@@ -13,13 +13,13 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Walk sheets: Arduan and Lucio loop one clean step (4 frames); Day, Lilith, Brayden and Brennan cover a full cycle.
 // `cycle` = px walked per loop of the sheet, matched to the stride at height H.
 const BOYS = {
-  arduan: { name: 'Arduan', img: 'arduan-walk.png', frames: 4, fw: 226, fh: 420, ax: 97, cycle: 128 },
-  lucio:  { name: 'Lucio',  img: 'lucio-walk.png',  frames: 4, fw: 236, fh: 420, ax: 97, cycle: 120 },
-  lilith: { name: 'Lilith', img: 'lilith-walk.png', frames: 8, fw: 259, fh: 420, ax: 120, cycle: 274 },   // full 8-frame cycle
-  brayden: { name: 'Brayden', img: 'brayden-walk.png', frames: 8, fw: 279, fh: 420, ax: 135, cycle: 291 },   // Lilith's twin
-  day:    { name: 'Day',    img: 'day-walk.png',    frames: 4, fw: 230, fh: 420, ax: 104, cycle: 236 },   // Arduan and Lucio's brother; 4 frames span both steps
-  brennan: { name: 'Brennan', img: 'brennan-walk.png', frames: 8, fw: 237, fh: 420, ax: 115, cycle: 253 },   // Arduan's friend
-  cat:    { name: 'Cat', img: 'cat-walk.png', frames: 8, fw: 250, fh: 160, ax: 128, cycle: 130, h: 100 },
+  arduan: { name: 'Arduan', img: 'characters/arduan-walk.png', frames: 4, fw: 226, fh: 420, ax: 97, cycle: 128 },
+  lucio:  { name: 'Lucio',  img: 'characters/lucio-walk.png',  frames: 4, fw: 236, fh: 420, ax: 97, cycle: 120 },
+  lilith: { name: 'Lilith', img: 'characters/lilith-walk.png', frames: 8, fw: 259, fh: 420, ax: 120, cycle: 274 },   // full 8-frame cycle
+  brayden: { name: 'Brayden', img: 'characters/brayden-walk.png', frames: 8, fw: 279, fh: 420, ax: 135, cycle: 291 },   // Lilith's twin
+  day:    { name: 'Day',    img: 'characters/day-walk.png',    frames: 4, fw: 230, fh: 420, ax: 104, cycle: 236 },   // Arduan and Lucio's brother; 4 frames span both steps
+  brennan: { name: 'Brennan', img: 'characters/brennan-walk.png', frames: 8, fw: 237, fh: 420, ax: 115, cycle: 253 },   // Arduan's friend
+  cat:    { name: 'Cat', img: 'characters/cat-walk.png', frames: 8, fw: 250, fh: 160, ax: 128, cycle: 130, h: 100 },
 };
 const CAST = ['arduan', 'lucio', 'day', 'lilith', 'brayden', 'brennan', 'cat'];
 // Surfaces, in the order you meet them walking "forward" round the room.
@@ -66,20 +66,20 @@ let room, t = 0, camX = 0, camY = 0, shake = 0, tilt = 0;
 // Places and the doors between them. Each door: x (fraction of the picture) and the place it leads to.
 // Arriving, everyone appears at the door in the new place that leads back where they came from.
 const ROOMS = {
-  arduan: { name: 'Arduan’s Room', img: 'room.jpg', doors: [{ x: .035, to: 'living' }] },
-  lucio:  { name: 'Lucio’s Room', img: 'room-lucio.jpg', doors: [{ x: .035, to: 'living' }] },
-  day:    { name: 'Day’s Room', img: 'room-day.jpg', doors: [{ x: .035, to: 'living' }] },
-  living: { name: 'The Living Room', img: 'room-living.jpg',
+  arduan: { name: 'Arduan’s Room', img: 'backgrounds/room.jpg', doors: [{ x: .035, to: 'living' }] },
+  lucio:  { name: 'Lucio’s Room', img: 'backgrounds/room-lucio.jpg', doors: [{ x: .035, to: 'living' }] },
+  day:    { name: 'Day’s Room', img: 'backgrounds/room-day.jpg', doors: [{ x: .035, to: 'living' }] },
+  living: { name: 'The Living Room', img: 'backgrounds/room-living.jpg',
             doors: [{ x: .04, to: 'arduan' }, { x: .3, to: 'lucio' }, { x: .55, to: 'street', label: 'Out the front door' }, { x: .94, to: 'day' }] },
-  street: { name: 'The Villa Street', img: 'street.jpg',
+  street: { name: 'The Villa Street', img: 'backgrounds/street.jpg',
             doors: [{ x: .16, to: 'sky', label: 'Up the hill to the Sky City' }, { x: .44, to: 'living', label: 'Home' }, { x: .95, to: 'school', label: 'Up the road to the Academy' }] },
   // The Spire City below, open sky, and a second city hanging upside down above. `unit` is the
   // height of one stage in the picture, so the place is drawn at the same scale as the street.
-  sky:    { name: 'The Sky City', img: 'sky-city.jpg', unit: 724, sky: true,
+  sky:    { name: 'The Sky City', img: 'backgrounds/sky-city.jpg', unit: 724, sky: true,
             doors: [{ x: .5, to: 'street', label: 'Back down the hill to the villa street' }] },
-  school: { name: 'The Academy Hall', img: 'academy-hall.jpg',
+  school: { name: 'The Academy Hall', img: 'backgrounds/academy-hall.jpg',
             doors: [{ x: .13, to: 'street', label: 'Out to the street' }, { x: .52, to: 'atrium', label: 'Through to the atrium' }] },
-  atrium: { name: 'The Academy Atrium', img: 'academy-atrium.jpg', doors: [{ x: .9, to: 'school', label: 'Back to the main hall' }] },
+  atrium: { name: 'The Academy Atrium', img: 'backgrounds/academy-atrium.jpg', doors: [{ x: .9, to: 'school', label: 'Back to the main hall' }] },
 };
 let roomK = 'arduan', doorNear = null, pendingTo = null, fade = 0, fadeDir = 0;
 const doorLabel = d => d.label || 'Through the door to ' + ROOMS[d.to].name;

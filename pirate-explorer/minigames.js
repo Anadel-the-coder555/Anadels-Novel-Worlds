@@ -385,7 +385,7 @@ GAMES.wagon = k => {
         g.restore();
       });
       // our wagon: horse, Absalom driving, friends and a wet dog in the back
-      const bob = Math.abs(Math.sin(k.t * 12)) * 3, x = 200, y = ly, cart = k.image('wagon.png');
+      const bob = Math.abs(Math.sin(k.t * 12)) * 3, x = 200, y = ly, cart = k.image('items/wagon.png');
       if (cart.complete && cart.width) { const h = 116, w = cart.width * h / cart.height; g.drawImage(cart, x - 100, y + 28 - h - bob, w, h); }
       else {
       g.fillStyle = '#8a5a34'; g.beginPath(); g.ellipse(x + 120, y - 18 - bob, 40, 20, 0, 0, 7); g.fill(); g.fillRect(x + 145, y - 60 - bob, 16, 44); g.beginPath(); g.ellipse(x + 162, y - 62 - bob, 18, 10, .3, 0, 7); g.fill();

@@ -5,11 +5,11 @@ const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const BOY = { image: 'boy-walk.png', frames: 8, fw: 246, fh: 420, ax: 117, height: 210, cycle: 175 };
+const BOY = { image: 'characters/boy-walk.png', frames: 8, fw: 246, fh: 420, ax: 117, height: 210, cycle: 175 };
 // Fern waits in the forest at FERN.at of the way along. Once you've said hello she walks with the boy,
 // a step behind him (FERN.gap), using her walk sheet; when they stop she stands holding her fern frond.
-const FERN = { image: 'fern.png', at: .58, height: 204, gap: 105,
-  walk: { image: 'fern-walk.png', frames: 8, fw: 218, fh: 420, ax: 107, cycle: 165 } };
+const FERN = { image: 'characters/fern.png', at: .58, height: 204, gap: 105,
+  walk: { image: 'characters/fern-walk.png', frames: 8, fw: 218, fh: 420, ax: 107, cycle: 165 } };
 const LANDMARKS = [
   [.06, 'Sunlight spills between the white birch trunks.'],
   [.22, 'Ferns crowd the path, still damp with dew.'],
@@ -142,7 +142,7 @@ function load(src) { return new Promise((resolve, reject) => { const image = new
 (async () => {
   resize();
   try {
-    [background, BOY.img, FERN.img, FERN.walk.img] = await Promise.all([load('forest.jpg'), load(BOY.image), load(FERN.image), load(FERN.walk.image)]);
+    [background, BOY.img, FERN.img, FERN.walk.img] = await Promise.all([load('backgrounds/forest.jpg'), load(BOY.image), load(FERN.image), load(FERN.walk.image)]);
     worldWidth = Math.max(W, background.width * 600 / background.height);
     ready = true; reset(); $('loading').hidden = true; $('begin').hidden = false; $('reset').disabled = false;
     requestAnimationFrame(now => { last = now; requestAnimationFrame(frame); });

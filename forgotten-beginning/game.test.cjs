@@ -27,7 +27,7 @@ setImmediate(() => {
   const g = sandbox.gameTest;
   const walk = (direction, seconds) => { g.keys[direction] = true; for (let i = 0; i < seconds * 20; i++) g.update(.05); g.keys[direction] = false; };
   assert.equal(get('loading').hidden, true); assert.equal(get('girl').disabled, false);
-  g.render(); assert.equal(draws.at(-1)[0].source, 'girl-walk.png');
+  g.render(); assert.equal(draws.at(-1)[0].source, 'characters/girl-walk.png');
   const initial = g.state().x; walk('right', 1); assert.equal(g.state().x, initial + 205);
   assert(g.states[0].distance > 0 && g.states[1].distance > 0);
   g.render(); assert(draws.at(-1)[1] > 0, 'walking advances sprite frame');
@@ -37,7 +37,7 @@ setImmediate(() => {
   events.keydown({ key: '2', target: get('game'), preventDefault() {} });
   assert.equal(g.state().lead, 1); assert.equal(get('guy')['aria-pressed'], 'true');
   assert.equal(g.states[1].x, g.state().x, 'leader selection preserves world position');
-  g.render(); assert.equal(draws.at(-1)[0].source, 'guy-walk.png');
+  g.render(); assert.equal(draws.at(-1)[0].source, 'characters/guy-walk.png');
   get('together').change({ target: { checked: false } });
   draws.length = 0; g.render(); assert.equal(draws.length, 2, 'solo draws background and leader');
   events.keydown({ key: 'T', target: get('game'), preventDefault() {} }); assert.equal(g.state().together, true);
@@ -51,13 +51,13 @@ setImmediate(() => {
   const position = g.state().x;
   get('brielleOutfit').change({ target: { value: '1' } });
   assert.equal(savedOutfit, '1'); assert.equal(g.state().x, position);
-  draws.length = 0; g.render(); assert(draws.some(d => d[0].source === 'brielle-dress-walk.png'), 'Brielle wears dress while following');
+  draws.length = 0; g.render(); assert(draws.some(d => d[0].source === 'characters/brielle-dress-walk.png'), 'Brielle wears dress while following');
   g.choose(0); walk('right', 1); g.render();
-  assert.equal(draws.at(-1)[0].source, 'brielle-dress-walk.png'); assert.equal(draws.at(-1)[3], 272);
+  assert.equal(draws.at(-1)[0].source, 'characters/brielle-dress-walk.png'); assert.equal(draws.at(-1)[3], 272);
   assert.equal(draws.at(-1)[4], 420);
-  get('reset').click(); g.render(); assert.equal(draws.at(-1)[0].source, 'brielle-dress-walk.png');
+  get('reset').click(); g.render(); assert.equal(draws.at(-1)[0].source, 'characters/brielle-dress-walk.png');
   get('brielleOutfit').change({ target: { value: '0' } }); g.render();
-  assert.equal(draws.at(-1)[0].source, 'girl-walk.png'); assert.equal(savedOutfit, '0');
+  assert.equal(draws.at(-1)[0].source, 'characters/girl-walk.png'); assert.equal(savedOutfit, '0');
   // the archway on the promenade leads into Grayson's workshop
   const key = k => events.keydown({ key: k, target: get('game'), preventDefault() {} });
   g.choose(0); walk('right', 2.6);
@@ -67,7 +67,7 @@ setImmediate(() => {
   assert.equal(g.state().place, 'Grayson’s Workshop'); assert.equal(g.state().fade, 0);
   assert.equal(get('place').textContent, 'Grayson’s Workshop'); assert.equal(get('stage').dataset.place, 'workshop');
   draws.length = 0; g.render();
-  assert.equal(draws[0][0].source, 'workshop.jpg'); assert(draws.some(d => d[0].source === 'grayson-walk.webp'), 'Grayson is in his workshop');
+  assert.equal(draws[0][0].source, 'backgrounds/workshop.jpg'); assert(draws.some(d => d[0].source === 'characters/grayson-walk.webp'), 'Grayson is in his workshop');
   // he potters about on his own, then stops and turns to greet whoever walks up
   const startX = g.grayson.x; for (let i = 0; i < 100; i++) g.update(.05); assert.notEqual(g.grayson.x, startX, 'Grayson moves between benches');
   assert.equal(get('talk').hidden, true);

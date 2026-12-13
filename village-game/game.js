@@ -682,7 +682,7 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
 async function start(data) {
   resize();
   try { await Promise.race([document.fonts.load('13px "IM Fell English SC"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
-  [bg, sprite] = await Promise.all([loadImg('castle.jpg'), loadImg('princess.png')]);
+  [bg, sprite] = await Promise.all([loadImg('backgrounds/castle.jpg'), loadImg('characters/princess.png')]);
   road = makeRoad();
   let id = 0;
   props = LAYOUT.map(([type, x, o = {}]) => {

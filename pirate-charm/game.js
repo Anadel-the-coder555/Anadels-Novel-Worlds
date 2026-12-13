@@ -6,17 +6,17 @@ const GY = 520, ADULT = 330, BOY_X = 330, LADY_X = 640, WIN = 80, ROUNDS = 5, SE
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const P = {
-  cutlass:     { name: 'Captain Cutlass', short: 'Cutlass', img: 'cutlass.png', size: 1.02, face: [.46, .085, .13] },
-  jade:        { name: 'Jade', short: 'Jade', img: 'jade.png', size: 1, face: [.5, .075, .13] },
-  monsoon:     { name: 'Monsoon', short: 'Monsoon', img: 'monsoon.png', size: 1, face: [.5, .085, .13] },
-  stormcaller: { name: 'Stormcaller', short: 'Stormcaller', img: 'stormcaller.png', size: 1, face: [.5, .075, .13] },
-  crispin:     { name: 'Crispin', short: 'Crispin', img: 'crispin.png', size: 1, face: [.5, .075, .13] },
-  absalom:     { name: 'Absalom', short: 'Absalom', img: 'absalom.png', size: .94, face: [.5, .1, .14] },
-  scarlett:    { name: 'Scarlett', short: 'Scarlett', img: 'scarlett.png', size: .96, face: [.48, .085, .14] },
-  marietta:    { name: 'Marietta', short: 'Marietta', img: 'marietta.png', size: .97, face: [.5, .085, .14] },
-  arabella:    { name: 'Arabella', short: 'Arabella', img: 'arabella.png', size: .96, face: [.455, .09, .14] },
-  odessa:      { name: 'Odessa', short: 'Odessa', img: 'odessa.png', size: .97, face: [.45, .093, .14] },
-  ruby:        { name: 'Captain Ruby', short: 'Ruby', img: 'ruby.png', size: 1, face: [.42, .1, .14] },
+  cutlass:     { name: 'Captain Cutlass', short: 'Cutlass', img: 'characters/cutlass.png', size: 1.02, face: [.46, .085, .13] },
+  jade:        { name: 'Jade', short: 'Jade', img: 'characters/jade.png', size: 1, face: [.5, .075, .13] },
+  monsoon:     { name: 'Monsoon', short: 'Monsoon', img: 'characters/monsoon.png', size: 1, face: [.5, .085, .13] },
+  stormcaller: { name: 'Stormcaller', short: 'Stormcaller', img: 'characters/stormcaller.png', size: 1, face: [.5, .075, .13] },
+  crispin:     { name: 'Crispin', short: 'Crispin', img: 'characters/crispin.png', size: 1, face: [.5, .075, .13] },
+  absalom:     { name: 'Absalom', short: 'Absalom', img: 'characters/absalom.png', size: .94, face: [.5, .1, .14] },
+  scarlett:    { name: 'Scarlett', short: 'Scarlett', img: 'characters/scarlett.png', size: .96, face: [.48, .085, .14] },
+  marietta:    { name: 'Marietta', short: 'Marietta', img: 'characters/marietta.png', size: .97, face: [.5, .085, .14] },
+  arabella:    { name: 'Arabella', short: 'Arabella', img: 'characters/arabella.png', size: .96, face: [.455, .09, .14] },
+  odessa:      { name: 'Odessa', short: 'Odessa', img: 'characters/odessa.png', size: .97, face: [.45, .093, .14] },
+  ruby:        { name: 'Captain Ruby', short: 'Ruby', img: 'characters/ruby.png', size: 1, face: [.42, .1, .14] },
 };
 const BOYS = ['cutlass', 'jade', 'monsoon', 'stormcaller', 'crispin', 'absalom'];
 
@@ -334,7 +334,7 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
 (async () => {
   resize();
   try { await Promise.race([document.fonts.load('19px "IM Fell English"'), document.fonts.load('18px "Pirata One"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
-  [deck] = await Promise.all([loadImg('ship-deck.jpg'), ...Object.values(P).map(async p => { p.img_ = await loadImg(p.img); })]);
+  [deck] = await Promise.all([loadImg('backgrounds/ship-deck.jpg'), ...Object.values(P).map(async p => { p.img_ = await loadImg(p.img); })]);
   buildMenus();
   requestAnimationFrame(now => { last = now; requestAnimationFrame(frame); });
 })();

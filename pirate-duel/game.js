@@ -27,15 +27,15 @@ const CROWD_WIN = ['Ooooh!', 'BURN!', 'Ha! Good one!', 'Fetch the ice!', 'Somebo
 const CROWD_MISS = ['Ouch…', 'That was weak, Captain!', 'Boooo!', 'Yikes.', 'Even I knew that one!'];
 
 const P = {
-  ruby:        { name: 'Captain Ruby', img: 'ruby.png', size: 1, face: [.42, .1, .14], walk: { img: 'ruby-walk.png', frames: 8, fw: 250, fh: 420, ax: 106, cycle: 110 } },
-  cutlass:     { name: 'Captain Cutlass', img: 'cutlass.png', size: 1.02, face: [.46, .085, .13], walk: { img: 'cutlass-walk.png', frames: 8, fw: 238, fh: 420, ax: 120, cycle: 110 } },
-  bones:       { name: 'Bones', img: 'bones.png', size: .84, face: [.5, .09, .14], ins: [0, 2, 7, 9, 10], skill: .3, tier: 1, lose: 'I wasn’t ready! I want a do-over!' },
-  scarlett:    { name: 'Scarlett', img: 'scarlett.png', size: .96, face: [.48, .085, .14], ins: [1, 3, 5, 8, 11], skill: .4, tier: 1, lose: 'Fine! The water was calling me anyway.' },
-  absalom:     { name: 'Absalom', img: 'absalom.png', size: .94, face: [.5, .1, .14], ins: [0, 4, 6, 9, 10], skill: .45, tier: 2, lose: 'Not the hat! Save the haaaat!' },
-  crispin:     { name: 'Crispin', img: 'crispin.png', size: 1, face: [.5, .075, .13], ins: [2, 3, 6, 7, 11], skill: .5, tier: 2, lose: 'I meant to do that!' },
-  monsoon:     { name: 'Monsoon', img: 'monsoon.png', size: 1, face: [.5, .085, .13], ins: [0, 3, 6, 9, 11], skill: .55, tier: 2, lose: 'Tell the cannon I loved it!' },
-  jade:        { name: 'Jade', img: 'jade.png', size: 1, face: [.5, .075, .13], ins: [1, 4, 5, 8, 10], skill: .6, tier: 3, lose: 'You got lucky, Captain. Very lucky.' },
-  stormcaller: { name: 'Stormcaller', img: 'stormcaller.png', size: 1, face: [.5, .075, .13], ins: [2, 4, 5, 7, 8], skill: .65, tier: 3, lose: 'I predicted this. I did not prepare for it.' },
+  ruby:        { name: 'Captain Ruby', img: 'characters/ruby.png', size: 1, face: [.42, .1, .14], walk: { img: 'characters/ruby-walk.png', frames: 8, fw: 250, fh: 420, ax: 106, cycle: 110 } },
+  cutlass:     { name: 'Captain Cutlass', img: 'characters/cutlass.png', size: 1.02, face: [.46, .085, .13], walk: { img: 'characters/cutlass-walk.png', frames: 8, fw: 238, fh: 420, ax: 120, cycle: 110 } },
+  bones:       { name: 'Bones', img: 'characters/bones.png', size: .84, face: [.5, .09, .14], ins: [0, 2, 7, 9, 10], skill: .3, tier: 1, lose: 'I wasn’t ready! I want a do-over!' },
+  scarlett:    { name: 'Scarlett', img: 'characters/scarlett.png', size: .96, face: [.48, .085, .14], ins: [1, 3, 5, 8, 11], skill: .4, tier: 1, lose: 'Fine! The water was calling me anyway.' },
+  absalom:     { name: 'Absalom', img: 'characters/absalom.png', size: .94, face: [.5, .1, .14], ins: [0, 4, 6, 9, 10], skill: .45, tier: 2, lose: 'Not the hat! Save the haaaat!' },
+  crispin:     { name: 'Crispin', img: 'characters/crispin.png', size: 1, face: [.5, .075, .13], ins: [2, 3, 6, 7, 11], skill: .5, tier: 2, lose: 'I meant to do that!' },
+  monsoon:     { name: 'Monsoon', img: 'characters/monsoon.png', size: 1, face: [.5, .085, .13], ins: [0, 3, 6, 9, 11], skill: .55, tier: 2, lose: 'Tell the cannon I loved it!' },
+  jade:        { name: 'Jade', img: 'characters/jade.png', size: 1, face: [.5, .075, .13], ins: [1, 4, 5, 8, 10], skill: .6, tier: 3, lose: 'You got lucky, Captain. Very lucky.' },
+  stormcaller: { name: 'Stormcaller', img: 'characters/stormcaller.png', size: 1, face: [.5, .075, .13], ins: [2, 4, 5, 7, 8], skill: .65, tier: 3, lose: 'I predicted this. I did not prepare for it.' },
 };
 const CREW = ['bones', 'scarlett', 'absalom', 'crispin', 'monsoon', 'jade', 'stormcaller'];
 // Harder rivals give you more comebacks to choose between and less time to answer.
@@ -398,7 +398,7 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
 (async () => {
   resize();
   try { await Promise.race([document.fonts.load('19px "IM Fell English"'), document.fonts.load('34px "Pirata One"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
-  [deck] = await Promise.all([loadImg('ship-deck.jpg'), ...Object.values(P).map(async p => { p.img_ = await loadImg(p.img); if (p.walk) p.walkImg = await loadImg(p.walk.img); })]);
+  [deck] = await Promise.all([loadImg('backgrounds/ship-deck.jpg'), ...Object.values(P).map(async p => { p.img_ = await loadImg(p.img); if (p.walk) p.walkImg = await loadImg(p.walk.img); })]);
   book(); buildCaptainPick();
   requestAnimationFrame(now => { last = now; requestAnimationFrame(frame); });
 })();

@@ -310,7 +310,7 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
 (async () => {
   resize();
   try { await Promise.race([document.fonts.load('22px "IM Fell English SC"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
-  [lila, chin] = await Promise.all([loadImg('lila-bella.png'), loadImg('chinchilla.png')]);
+  [lila, chin] = await Promise.all([loadImg('characters/lila-bella.png'), loadImg('characters/chinchilla.png')]);
   LW = lila.width * 430 / lila.height; CW = chin.width * CH_H / chin.height;
   room = paintRoom(); cloth = paintCloth();
   // resting scene behind the title card: three boxes, chinchilla peeking out

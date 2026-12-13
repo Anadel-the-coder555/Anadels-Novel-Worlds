@@ -10,10 +10,10 @@ function get(id) {
     getBoundingClientRect: () => ({ width: 960 }), getContext: () => context, setPointerCapture() {} });
   return elements.get(id);
 }
-const sizes = { 'forest.jpg': [2172, 724], 'village.jpg': [3072, 512], 'estate.jpg': [2172, 724],
-  'praelia.webp': [472, 720], 'praelia-walk.webp': [1640, 420], 'dorian.webp': [438, 720], 'dorian-walk.webp': [1928, 420],
-  'kaidan.webp': [414, 720], 'kaidan-walk.webp': [1784, 420], 'thalion.webp': [383, 720], 'thalion-walk.webp': [2064, 420],
-  'carriage.webp': [3352, 720] };
+const sizes = { 'backgrounds/forest.jpg': [2172, 724], 'backgrounds/village.jpg': [3072, 512], 'backgrounds/estate.jpg': [2172, 724],
+  'characters/praelia.webp': [472, 720], 'characters/praelia-walk.webp': [1640, 420], 'characters/dorian.webp': [438, 720], 'characters/dorian-walk.webp': [1928, 420],
+  'characters/kaidan.webp': [414, 720], 'characters/kaidan-walk.webp': [1784, 420], 'characters/thalion.webp': [383, 720], 'characters/thalion-walk.webp': [2064, 420],
+  'items/carriage.webp': [3352, 720] };
 const requested = [];
 const sandbox = { Math, Number, String, Promise, Error,
   document: { getElementById: get, addEventListener(k, f) { events[k] = f; } },
@@ -37,20 +37,20 @@ setImmediate(async () => {
 
   // loading: the wood first, then the village and estate quietly behind
   assert.equal(get('reset').disabled, false, 'loaded'); assert.equal(W(), 1800 * 3, 'the wood is three forests long');
-  assert.equal(get('go-village').disabled, false); assert(['village.jpg', 'estate.jpg'].every(s => requested.includes(s)), 'the other places load in the background');
+  assert.equal(get('go-village').disabled, false); assert(['backgrounds/village.jpg', 'backgrounds/estate.jpg'].every(s => requested.includes(s)), 'the other places load in the background');
   assert.equal(get('chase').disabled, false); assert.equal(g.state().chase, null, 'no carriage until you ask'); assert.equal(get('pick-dorian').disabled, false);
   assert.equal(get('placeName').textContent, 'The Autumn Wood');
 
   // the party walks together
-  assert.deepEqual(drawn(), ['thalion.webp', 'kaidan.webp', 'dorian.webp', 'praelia.webp'], 'all four stand in their paintings, Praelia in front');
+  assert.deepEqual(drawn(), ['characters/thalion.webp', 'characters/kaidan.webp', 'characters/dorian.webp', 'characters/praelia.webp'], 'all four stand in their paintings, Praelia in front');
   assert.equal(dorian.x, praelia.x - 140); assert.equal(kaidan.x, praelia.x - 280); assert.equal(thalion.x, praelia.x - 420);
   const start = praelia.x; assert.equal(get('distance').textContent, 'The wood’s edge');
   walk('right', 1); assert.equal(praelia.x, start + 190);
   g.keys.right = true; tick(10);
-  assert.deepEqual(drawn(), ['thalion-walk.webp', 'kaidan-walk.webp', 'dorian-walk.webp', 'praelia-walk.webp'], 'walking, all four use their walk sheets');
+  assert.deepEqual(drawn(), ['characters/thalion-walk.webp', 'characters/kaidan-walk.webp', 'characters/dorian-walk.webp', 'characters/praelia-walk.webp'], 'walking, all four use their walk sheets');
   assert(draws.at(-1)[1] > 0, 'and the leader\'s frame advances');
   g.keys.right = false; tick(40);
-  assert.deepEqual(drawn(), ['thalion.webp', 'kaidan.webp', 'dorian.webp', 'praelia.webp'], 'they stand when they stop');
+  assert.deepEqual(drawn(), ['characters/thalion.webp', 'characters/kaidan.webp', 'characters/dorian.webp', 'characters/praelia.webp'], 'they stand when they stop');
   assert(Math.abs(dorian.x - (praelia.x - 140)) < 1 && Math.abs(thalion.x - (praelia.x - 420)) < 1, 'followers catch up and keep their places');
 
   // choosing who leads
@@ -58,14 +58,14 @@ setImmediate(async () => {
   assert.equal(get('pick-praelia')['aria-pressed'], 'false'); assert.equal(get('leaderName').textContent, 'Dorian');
   const dx = dorian.x; walk('right', 1); assert.equal(dorian.x, dx + 190, 'the keys now move Dorian');
   tick(60); assert(Math.abs(praelia.x - (dorian.x - 140)) < 1 && Math.abs(thalion.x - (dorian.x - 420)) < 1);
-  assert.equal(drawn().at(-1), 'dorian.webp', 'the leader is drawn in front');
+  assert.equal(drawn().at(-1), 'characters/dorian.webp', 'the leader is drawn in front');
   key('4'); assert.equal(g.state().lead, 3); assert.equal(get('leaderName').textContent, 'Thalion');
   get('pick-kaidan').click(); assert.equal(g.state().lead, 2); assert.equal(get('leaderName').textContent, 'Kaidan');
 
   // the carriage chase, in the wood
   get('chase').click(); const c = g.state().chase; assert(c && c.x > kaidan.x, 'the carriage sets off just ahead');
   assert.equal(kaidan.x, start, 'the party starts back at the edge'); assert.equal(get('chase').textContent, 'Chase it again');
-  let order = drawn(); assert(order.indexOf('carriage.webp') === 0, 'the carriage is drawn behind the party');
+  let order = drawn(); assert(order.indexOf('items/carriage.webp') === 0, 'the carriage is drawn behind the party');
   g.keys.right = true; tick(100); g.keys.right = false;
   assert(g.state().chase.x - kaidan.x > 300, 'walking, the party falls behind'); assert.match(get('caption').textContent, /carriage|gaining/i);
   tick(100); assert(g.state().chase.x - kaidan.x > 650, 'it gets far ahead'); assert(g.state().chase.speed < 130, 'and slows to wait');

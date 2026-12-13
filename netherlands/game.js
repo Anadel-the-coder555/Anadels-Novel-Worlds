@@ -10,14 +10,14 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 // Walk sheets are painted facing right and anchored on the head. Praelia's standing painting turns left,
 // so it is mirrored when she faces right (standFlip); the boys face front and are never mirrored.
 const PARTY = [
-  { id: 'praelia', name: 'Praelia', image: 'praelia.webp', height: 270, standFlip: true,
-    walk: { image: 'praelia-walk.webp', frames: 8, fw: 205, fh: 420, ax: 107, cycle: 220 } },
-  { id: 'dorian', name: 'Dorian', image: 'dorian.webp', height: 292, standFlip: false,
-    walk: { image: 'dorian-walk.webp', frames: 8, fw: 241, fh: 420, ax: 116, cycle: 240 } },
-  { id: 'kaidan', name: 'Kaidan', image: 'kaidan.webp', height: 286, standFlip: false,
-    walk: { image: 'kaidan-walk.webp', frames: 8, fw: 223, fh: 420, ax: 105, cycle: 240 } },
-  { id: 'thalion', name: 'Thalion', image: 'thalion.webp', height: 292, standFlip: false,
-    walk: { image: 'thalion-walk.webp', frames: 8, fw: 258, fh: 420, ax: 131, cycle: 240 } },
+  { id: 'praelia', name: 'Praelia', image: 'characters/praelia.webp', height: 270, standFlip: true,
+    walk: { image: 'characters/praelia-walk.webp', frames: 8, fw: 205, fh: 420, ax: 107, cycle: 220 } },
+  { id: 'dorian', name: 'Dorian', image: 'characters/dorian.webp', height: 292, standFlip: false,
+    walk: { image: 'characters/dorian-walk.webp', frames: 8, fw: 241, fh: 420, ax: 116, cycle: 240 } },
+  { id: 'kaidan', name: 'Kaidan', image: 'characters/kaidan.webp', height: 286, standFlip: false,
+    walk: { image: 'characters/kaidan-walk.webp', frames: 8, fw: 223, fh: 420, ax: 105, cycle: 240 } },
+  { id: 'thalion', name: 'Thalion', image: 'characters/thalion.webp', height: 292, standFlip: false,
+    walk: { image: 'characters/thalion-walk.webp', frames: 8, fw: 258, fh: 420, ax: 131, cycle: 240 } },
 ];
 const GAP = 140;
 // Each place is one or more paintings laid end to end (`mirror` flips every other copy so the joins match),
@@ -26,7 +26,7 @@ const GAP = 140;
 // where ↑ takes them somewhere else, arriving at `arrive` (a fraction of the next place's width).
 // Landmark lines sit at fractions of the place's width too.
 const PLACES = [
-  { id: 'wood', name: 'The Autumn Wood', tiles: ['forest.jpg', 'forest.jpg', 'forest.jpg'], mirror: true,
+  { id: 'wood', name: 'The Autumn Wood', tiles: ['backgrounds/forest.jpg', 'backgrounds/forest.jpg', 'backgrounds/forest.jpg'], mirror: true,
     yoff: -35, ground: 500, scale: 1, walk: [0, 1], start: .05,
     landmarks: [
       [.02, 'Golden light falls between the tall beech trunks.'],
@@ -38,7 +38,7 @@ const PLACES = [
       [.8, 'Through the trees, you glimpse rooftops ahead.'],
     ],
     doors: [{ at: .985, label: 'Walk on to the village', to: 'village', arrive: .09, facing: 1 }] },
-  { id: 'village', name: 'The Village', tiles: ['village.jpg'],
+  { id: 'village', name: 'The Village', tiles: ['backgrounds/village.jpg'],
     yoff: -42, ground: 512, scale: .58, walk: [0, 1], start: .05,
     landmarks: [
       [.15, 'A little shop under a cream awning, its shelves full of jars and cheeses.'],
@@ -52,7 +52,7 @@ const PLACES = [
       { at: .015, label: 'Back to the wood', to: 'wood', arrive: .94, facing: -1 },
       { at: .91, label: 'Through the archway to Praelia’s estate', to: 'estate', arrive: .5, facing: 1 },
     ] },
-  { id: 'estate', name: 'Praelia’s Estate', tiles: ['estate.jpg'],
+  { id: 'estate', name: 'Praelia’s Estate', tiles: ['backgrounds/estate.jpg'],
     yoff: -62, ground: 510, scale: .62, walk: [.36, .64], start: .5,
     landmarks: [
       [.45, 'Praelia’s home: the iron gates stand open across the moat.'],
@@ -65,7 +65,7 @@ const placeById = id => PLACES.find(p => p.id === id);
 // you hurry to catch it. It slows to wait when you fall far behind and pulls up at the end of the path, so
 // it can always be caught (even on a phone without Shift). Its sheet is 4 frames across and 2 down, facing
 // right, with x at its rear wheel and `ground` at the wheels' foot.
-const CARRIAGE = { image: 'carriage.webp', frames: 8, fw: 838, fh: 360, ground: 352, height: 300, cycle: 420,
+const CARRIAGE = { image: 'items/carriage.webp', frames: 8, fw: 838, fh: 360, ground: 352, height: 300, cycle: 420,
   speed: 245, wait: 120, far: 650, start: 160 };
 const keys = { left: false, right: false, hurry: false };
 let ready = false, place = PLACES[0], worldWidth = 1800, camera = 0, scale = 1, last = 0, lead = 0;
@@ -266,7 +266,7 @@ function load(src) { return new Promise((resolve, reject) => { const image = new
   resize();
   try {
     // count the pictures in as they arrive, so a slow connection shows it is still working
-    const sources = ['forest.jpg', ...PARTY.flatMap(p => [p.image, p.walk.image]), CARRIAGE.image];
+    const sources = ['backgrounds/forest.jpg', ...PARTY.flatMap(p => [p.image, p.walk.image]), CARRIAGE.image];
     let done = 0;
     const images = await Promise.all(sources.map(src => (loaded[src] = load(src)).then(image => {
       $('caption').textContent = `Opening the wood… ${++done} of ${sources.length}`; return image;

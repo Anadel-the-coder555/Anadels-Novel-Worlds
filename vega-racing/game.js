@@ -12,11 +12,11 @@ const CAR_W = 262, CAR_LEN = 235;                 // drawn width in the front la
 const ROAD_TOP = 336, ROAD_BOTTOM = 524;
 // Car sheets (prep.py): 4 frames of turning wheels. top/accel in world px/s, grip = lanes per second (x3.2).
 const CARS = {
-  roadster: { name: 'VEGA 07 Roadster', img: 'car-roadster.png', fw: 520, fh: 206, top: 720, accel: 370, grip: 1.3,
+  roadster: { name: 'VEGA 07 Roadster', img: 'items/car-roadster.png', fw: 520, fh: 206, top: 720, accel: 370, grip: 1.3,
               blurb: 'Open cockpit and the quickest off the line.' },
-  gold:     { name: 'VEGA Gold Edition', img: 'car-gold.png', fw: 520, fh: 181, top: 752, accel: 325, grip: 1.15,
+  gold:     { name: 'VEGA Gold Edition', img: 'items/car-gold.png', fw: 520, fh: 181, top: 752, accel: 325, grip: 1.15,
               blurb: 'Balanced and fast, in a gleaming gold body.' },
-  hyper:    { name: 'VEGA Hypercar', img: 'car-hyper.png', fw: 520, fh: 201, top: 790, accel: 285, grip: 1,
+  hyper:    { name: 'VEGA Hypercar', img: 'items/car-hyper.png', fw: 520, fh: 201, top: 790, accel: 285, grip: 1,
               blurb: 'The highest top speed, once it winds up.' },
 };
 const ORDER = ['roadster', 'gold', 'hyper'];

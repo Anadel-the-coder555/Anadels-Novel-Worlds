@@ -3,9 +3,9 @@
 // The leader is the player; everyone else in the party joins in: racing for berries, fetching from the
 // pantry, dancing opposite, riding alongside or coming into the shop as customers.
 //
-// Pictures: a game shows backdrops/<game id>.jpg if it exists (else backdrops/<hub key>.jpg, else the place you came
-// from), with a season's own picture, such as backdrops/shoes-winter.jpg, first when there is one. Each helper shows scenes/<their name>.png, standing on the floor, until then a painted stand-in.
-// Animals look for scenes/<name>.png too. Any size works: backdrops are cropped to fill the stage.
+// Pictures: a game shows backgrounds/<game id>.jpg if it exists (else backgrounds/<hub key>.jpg, else the place you came
+// from), with a season's own picture, such as backgrounds/shoes-winter.jpg, first when there is one. Each helper shows characters/npcs/<their name>.png, standing on the floor, until then a painted stand-in.
+// Animals look for characters/npcs/<name>.png too. Any size works: backdrops are cropped to fill the stage.
 (() => {
 'use strict';
 const VW = 960, VH = 540;
@@ -51,7 +51,7 @@ function pic(src) {
 
 // ---- the people who aren't in the party (stand-ins until their pictures arrive) ----
 const NPC = {
-  evelynn: { name: 'Evelynn', img: 'evelynn.png', h: 228 },
+  evelynn: { name: 'Evelynn', img: 'characters/evelynn.png', h: 228 },
   annalise: { name: 'Annalise', colour: '#b3283a', hair: '#2a1d18', h: 228 },
   bramble: { name: 'Old Bramble', colour: '#6d7f4a', hair: '#e8e4da', coat: true },
   marigold: { name: 'Mistress Marigold', colour: '#efe6d2', hair: '#b5552e' },
@@ -74,7 +74,7 @@ const NPC = {
   duchess: { name: 'The Duchess of Fernhill', colour: '#6a4c8c', hair: '#d8d0c0' },
   lord: { name: 'Lord Ashby', colour: '#2f4a3c', hair: '#6b4a2e', coat: true },
 };
-const npc = key => { const d = NPC[key]; return { ...d, img: d.img || `scenes/${slug(d.name)}.png` }; };
+const npc = key => { const d = NPC[key]; return { ...d, img: d.img || `characters/npcs/${slug(d.name)}.png` }; };
 
 // ---- runtime state ----
 let S = null, hub = null, hubKey = '', opts = {}, ctx = null, ui = null;
@@ -656,7 +656,7 @@ const care = {
     S.carers = [S.player, ...S.mates, ...(S.host ? [S.host] : [])];
     S.carers.forEach((a, i) => { if (i) a.speed = 150; });
     if (S.host) standsAt(S.host, 520, FY0 + 14);
-    S.animals = g.animals.map((an, i) => ({ ...an, img: `scenes/${slug(an.name)}.png`, x: lerp(200, 860, g.animals.length > 1 ? i / (g.animals.length - 1) : .5), y: rand(FY0 + 20, FY1 - 10),
+    S.animals = g.animals.map((an, i) => ({ ...an, img: `characters/npcs/${slug(an.name)}.png`, x: lerp(200, 860, g.animals.length > 1 ? i / (g.animals.length - 1) : .5), y: rand(FY0 + 20, FY1 - 10),
       tx: null, ty: null, facing: pick([-1, 1]), need: null, needT: 0, hop: 0, rest: rand(1, 3) }));
   },
   update(g, dt) {
@@ -990,7 +990,7 @@ function drawRiders(g) {
   const horse = (x, y, z, rider, k) => {
     ctx.fillStyle = 'rgba(30,20,10,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 60 * k, 9 * k, 0, 0, 7); ctx.fill();
     const by = y - z, gait = z ? 0 : Math.abs(Math.sin(S.t * 9)) * 5;
-    const im = pic('scenes/horse.png');
+    const im = pic('characters/npcs/horse.png');
     if (im) { const H = 150 * k, W = im.width * H / im.height; ctx.drawImage(im, x - W / 2, by - H - gait, W, H); }
     else emoji('🐎', x, by - 62 * k - gait, 130 * k, true);
     if (rider) { rider.facing = 1; drawSeated(rider, x - 4 * k, by - 72 * k - gait, k * .82); }
@@ -2051,9 +2051,9 @@ function card(x, y, w, h, inner) {
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 function drawBackdrop() {
-  const sea = opts.season && opts.season !== 'summer' ? `-${opts.season}` : '';   // e.g. backdrops/shoes-winter.jpg, else the year-round one
-  const own = (sea && ((S.g && pic(`backdrops/${S.g.id}${sea}.jpg`)) || pic(`backdrops/${hubKey}${sea}.jpg`)))
-    || (S.g && pic(`backdrops/${S.g.id}.jpg`)) || pic(`backdrops/${hubKey}.jpg`);
+  const sea = opts.season && opts.season !== 'summer' ? `-${opts.season}` : '';   // e.g. backgrounds/shoes-winter.jpg, else the year-round one
+  const own = (sea && ((S.g && pic(`backgrounds/${S.g.id}${sea}.jpg`)) || pic(`backgrounds/${hubKey}${sea}.jpg`)))
+    || (S.g && pic(`backgrounds/${S.g.id}.jpg`)) || pic(`backgrounds/${hubKey}.jpg`);
   if (own) { const k = Math.max(VW / own.width, VH / own.height); ctx.drawImage(own, (VW - own.width * k) / 2, (VH - own.height * k) / 2, own.width * k, own.height * k); return; }
   const bg = opts.backdrop?.img;
   if (bg) {   // until the game has its own picture: the place you came from, a little closer

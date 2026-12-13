@@ -6,15 +6,15 @@ const canvas = $('game'), ctx = canvas.getContext('2d');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const ACTORS = [
-  { id: 'girl', image: 'girl-walk.png', fw: 277, fh: 420, ax: 132, height: 196, cycle: 165 },
-  { id: 'guy', image: 'guy-walk.png', fw: 255, fh: 420, ax: 114, height: 212, cycle: 185 },
+  { id: 'girl', image: 'characters/girl-walk.png', fw: 277, fh: 420, ax: 132, height: 196, cycle: 165 },
+  { id: 'guy', image: 'characters/guy-walk.png', fw: 255, fh: 420, ax: 114, height: 212, cycle: 185 },
 ];
 const BRIELLE_OUTFITS = [ACTORS[0],
-  { image: 'brielle-dress-walk.png', fw: 272, fh: 420, ax: 138, height: 196, cycle: 165 },
+  { image: 'characters/brielle-dress-walk.png', fw: 272, fh: 420, ax: 138, height: 196, cycle: 165 },
 ];
 // Grayson, Brielle's older brother, works in the workshop. His sheet is 8 frames facing right; frame 0 is
 // him standing still. He potters between spots along the benches and stops to greet whoever comes close.
-const GRAYSON = { image: 'grayson-walk.webp', fw: 250, fh: 420, ax: 120, height: 220, cycle: 190,
+const GRAYSON = { image: 'characters/grayson-walk.webp', fw: 250, fh: 420, ax: 120, height: 220, cycle: 190,
   speed: 80, spots: [.36, .5, .62, .44, .56, .3], notice: 175 };
 const GRAYSON_LINES = [
   [ // Brielle leads
@@ -34,7 +34,7 @@ const GRAYSON_LINES = [
 // sizes the party to the room. Doors are spots where ↑ takes them somewhere else, arriving at `arrive`
 // (a fraction of the next place's width). Landmarks sit at fractions of the place's width too.
 const PLACES = {
-  promenade: { id: 'promenade', name: 'Green City Promenade', image: 'promenade.jpg', ground: 510, scale: 1, start: 270,
+  promenade: { id: 'promenade', name: 'Green City Promenade', image: 'backgrounds/promenade.jpg', ground: 510, scale: 1, start: 270,
     landmarks: [
       [.09, 'Trees and flowers soften the glass storefronts.'],
       [.28, 'A quiet bench rests beneath a hanging garden.'],
@@ -44,7 +44,7 @@ const PLACES = {
       [.92, 'The promenade stretches past another tree-lined terrace.'],
     ],
     doors: [{ at: .56, label: 'Into Grayson’s workshop', to: 'workshop', arrive: .09, facing: 1 }] },
-  workshop: { id: 'workshop', name: 'Grayson’s Workshop', image: 'workshop.jpg', ground: 528, scale: 1.5, start: 160,
+  workshop: { id: 'workshop', name: 'Grayson’s Workshop', image: 'backgrounds/workshop.jpg', ground: 528, scale: 1.5, start: 160,
     landmarks: [
       [.05, 'A round window looks out over the white domes of the city.'],
       [.13, 'Blueprints glow across a glass screen on the drafting desk.'],
@@ -261,7 +261,7 @@ function load(src) { return new Promise((resolve, reject) => { const image = new
   resize();
   try {
     // the workshop and Grayson load with everything else, so stepping inside is instant
-    const images = await Promise.all([load('promenade.jpg'), ...ACTORS.map(a => load(a.image)), load(BRIELLE_OUTFITS[1].image),
+    const images = await Promise.all([load('backgrounds/promenade.jpg'), ...ACTORS.map(a => load(a.image)), load(BRIELLE_OUTFITS[1].image),
       load(PLACES.workshop.image), load(GRAYSON.image)]);
     PLACES.promenade.img = images[0]; ACTORS.forEach((a, i) => a.img = images[i + 1]);
     BRIELLE_OUTFITS[1].img = images[3]; PLACES.workshop.img = images[4]; GRAYSON.img = images[5];

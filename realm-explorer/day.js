@@ -19,10 +19,10 @@ const phaseAt = t => t < MORNING_END ? 'morning' : t < NIGHT_START ? 'afternoon'
 
 // Walker numbers match WALKERS in game.js: 1 Lila-Bella, 2 Cashamir, 3 Zen, 4 Brielle. A shopkeeper is { npc, name, img, h, shop }:
 // `shop` is the play key of their shop (see doors in game.js), which stays shut all day while they are visiting the castle.
-const lorelei = { npc: 'lorelei', name: 'Lorelei', img: 'scenes/lorelei.png', h: 228, shop: 'dress', shopName: 'the dress shop' };
-const eason = { npc: 'eason', name: 'Eason', img: 'scenes/eason.png', h: 228, shop: 'haberdashery', shopName: 'the haberdashery' };
-const leighton = { npc: 'leighton', name: 'Leighton', img: 'scenes/leighton.png', h: 228, shop: 'shoes', shopName: 'the shoe shop' };
-const benton = { npc: 'benton', name: 'Benton', img: 'scenes/benton.png', h: 228, shop: 'toys', shopName: 'the toy shop' };
+const lorelei = { npc: 'lorelei', name: 'Lorelei', img: 'characters/npcs/lorelei.png', h: 228, shop: 'dress', shopName: 'the dress shop' };
+const eason = { npc: 'eason', name: 'Eason', img: 'characters/npcs/eason.png', h: 228, shop: 'haberdashery', shopName: 'the haberdashery' };
+const leighton = { npc: 'leighton', name: 'Leighton', img: 'characters/npcs/leighton.png', h: 228, shop: 'shoes', shopName: 'the shoe shop' };
+const benton = { npc: 'benton', name: 'Benton', img: 'characters/npcs/benton.png', h: 228, shop: 'toys', shopName: 'the toy shop' };
 
 // Each event: who is waiting (`guests`), what they say (`intro`, one line per press), and what the day holds.
 //   target: a place name (as in PLACES) to travel to

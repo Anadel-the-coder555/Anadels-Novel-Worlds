@@ -65,9 +65,9 @@
   .boardable .label{opacity:1!important;animation:pulse 1.9s ease-in-out infinite}
   /* Ruby's ship: weather behind the cut-out deck */
   .rbg{position:absolute;inset:0;background:#10151c no-repeat}
-  body.w-clear .rbg{background-image:url(open_sea.png);background-size:cover;background-position:center top}
-  body.w-storm .rbg{background-image:url(harbor_storm.png);background-size:auto 130%;background-position:center -40vh}
-  body.w-fog .rbg{background-image:url(harbor_fog.png);background-size:auto 130%;background-position:center -40vh}
+  body.w-clear .rbg{background-image:url(backgrounds/open_sea.png);background-size:cover;background-position:center top}
+  body.w-storm .rbg{background-image:url(backgrounds/harbor_storm.png);background-size:auto 130%;background-position:center -40vh}
+  body.w-fog .rbg{background-image:url(backgrounds/harbor_fog.png);background-size:auto 130%;background-position:center -40vh}
   .rship,.rchars{position:absolute;inset:0}
   .rchars{pointer-events:none}
   .rdeck{display:block;width:100%;height:100%;object-fit:cover;object-position:center bottom}
@@ -91,7 +91,7 @@
 <!-- 1. The street -->
 <main class="scene active" id="street" aria-label="The village street">
   <div class="pan" id="pan">
-    <img src="italian_street.png" alt="A sunny Italian village street with shops and balconies">
+    <img src="backgrounds/italian_street.png" alt="A sunny Italian village street with shops and balconies">
     <button class="hot" id="shopDoor" type="button" aria-label="Enter the dress shop"
       style="left:17.1%;top:67.5%;width:3.15%;height:20%"><span class="label">Dress shop</span></button>
     <button class="hot" id="tailorDoor" type="button" aria-label="Enter the tailor shop"
@@ -106,7 +106,7 @@
 <!-- 2. Inside the shop -->
 <section class="scene" id="shop" aria-label="Inside the dress shop">
   <div class="room"><div class="stage" style="--ar:1672/941">
-    <img src="dress_shop_interior.png" alt="The dress shop: dresses on a rack, mannequins, fabrics and a sewing counter">
+    <img src="backgrounds/dress_shop_interior.png" alt="The dress shop: dresses on a rack, mannequins, fabrics and a sewing counter">
     <button class="hot" id="curtains" type="button" aria-label="Go through the curtains to the fitting room"
       style="left:76.5%;top:26%;width:16.5%;height:54%">
       <span class="label">Fitting room</span>
@@ -117,46 +117,46 @@
 <!-- 3. Fitting room -->
 <section class="scene" id="fitting" aria-label="The fitting room">
   <div class="room"><div class="stage" style="--ar:1536/1024">
-    <img src="dress_shop_fitting_room.png" alt="The fitting room with a tall gold mirror, a tufted stool and an armchair">
+    <img src="backgrounds/dress_shop_fitting_room.png" alt="The fitting room with a tall gold mirror, a tufted stool and an armchair">
   </div></div>
 </section>
 
 <!-- Tailor shop -->
 <section class="scene" id="tailor" aria-label="Inside the tailor shop">
   <div class="room"><div class="stage" style="--ar:2172/724">
-    <img src="tailor_shop_interior.png" alt="The tailor shop: bolts of fabric, coats on mannequins and a cutting table">
+    <img src="backgrounds/tailor_shop_interior.png" alt="The tailor shop: bolts of fabric, coats on mannequins and a cutting table">
     <button class="hot" id="tailorCurtains" type="button" aria-label="Go through the curtains to the tailor's fitting room"
       style="left:76%;top:17%;width:13%;height:61%"><span class="label">Fitting room</span></button>
   </div></div>
 </section>
 <section class="scene" id="tailorFit" aria-label="The tailor's fitting room">
   <div class="room"><div class="stage" style="--ar:1448/1086">
-    <img src="tailor_fitting_room.png" alt="A fitting nook with a curtain, a stool and a tall mirror">
+    <img src="backgrounds/tailor_fitting_room.png" alt="A fitting nook with a curtain, a stool and a tall mirror">
   </div></div>
 </section>
 
 <!-- Harbor -->
 <section class="scene" id="harbor" aria-label="The harbor">
   <div class="sea"><div class="seastage">
-    <img class="seabg" id="seabg" src="harbor_sea.png" alt="Calm blue sea with green hills across the bay">
-    <div class="ship s1" tabindex="0"><img src="ship_clement.png" alt="Clement's ship, a blue and gold galleon"><span class="label">Clement's ship</span></div>
-    <div class="ship s2 boardable" id="rubyShip" tabindex="0" role="button" aria-label="Board Ruby's ship"><img src="ship_ruby.png" alt="Ruby's ship, a navy and gold galleon"><span class="label">Ruby's ship · tap to board</span></div>
-    <div class="ship s5" tabindex="0"><img src="ship_pirate_king.png" alt="The Pirate King's ship, red sails with gold dragon prow"><span class="label">The Pirate King's ship</span></div>
-    <div class="ship s3" tabindex="0"><img src="ship_jargo.png" alt="Jargo's ship, a dark wooden galleon with cream sails"><span class="label">Jargo's ship</span></div>
-    <div class="ship s4" tabindex="0"><img src="ship_evangeline.png" alt="Evangeline Corsair's ship, black sails with crimson trim"><span class="label">Evangeline Corsair's ship</span></div>
+    <img class="seabg" id="seabg" src="backgrounds/harbor_sea.png" alt="Calm blue sea with green hills across the bay">
+    <div class="ship s1" tabindex="0"><img src="items/ship_clement.png" alt="Clement's ship, a blue and gold galleon"><span class="label">Clement's ship</span></div>
+    <div class="ship s2 boardable" id="rubyShip" tabindex="0" role="button" aria-label="Board Ruby's ship"><img src="items/ship_ruby.png" alt="Ruby's ship, a navy and gold galleon"><span class="label">Ruby's ship · tap to board</span></div>
+    <div class="ship s5" tabindex="0"><img src="items/ship_pirate_king.png" alt="The Pirate King's ship, red sails with gold dragon prow"><span class="label">The Pirate King's ship</span></div>
+    <div class="ship s3" tabindex="0"><img src="items/ship_jargo.png" alt="Jargo's ship, a dark wooden galleon with cream sails"><span class="label">Jargo's ship</span></div>
+    <div class="ship s4" tabindex="0"><img src="items/ship_evangeline.png" alt="Evangeline Corsair's ship, black sails with crimson trim"><span class="label">Evangeline Corsair's ship</span></div>
   </div></div>
 </section>
 
 <!-- Aboard Ruby's ship -->
 <section class="scene" id="ruby" aria-label="Aboard Ruby's ship">
   <div class="rbg"></div><div class="flash"></div>
-  <div class="rship"><img class="rdeck" id="rdeck" src="ruby_deck.png" alt="The deck of Ruby's ship"></div>
+  <div class="rship"><img class="rdeck" id="rdeck" src="backgrounds/ruby_deck.png" alt="The deck of Ruby's ship"></div>
   <div class="rchars" id="rchars"></div><!-- characters go here: drawn above the ship, so the weather tint never touches them -->
 </section>
 
 <div class="views" id="views" hidden>
-  <button class="chip" type="button" data-view="ruby_deck.png" aria-pressed="true">Main deck</button>
-  <button class="chip" type="button" data-view="ruby_stern.png" aria-pressed="false">Stern deck</button>
+  <button class="chip" type="button" data-view="backgrounds/ruby_deck.png" aria-pressed="true">Main deck</button>
+  <button class="chip" type="button" data-view="backgrounds/ruby_stern.png" aria-pressed="false">Stern deck</button>
 </div>
 <div class="weather" id="weather" hidden role="group" aria-label="Weather">
   <button class="chip" type="button" data-w="clear" aria-pressed="true">☀ Clear</button>
@@ -205,7 +205,7 @@
     document.getElementById('views').hidden=name!=='ruby';
     arrows();
   }
-  var seaSrc={clear:'harbor_sea.png',storm:'harbor_storm.png',fog:'harbor_fog.png'};
+  var seaSrc={clear:'backgrounds/harbor_sea.png',storm:'backgrounds/harbor_storm.png',fog:'backgrounds/harbor_fog.png'};
   function setWeather(w){
     document.body.classList.remove('w-clear','w-storm','w-fog');document.body.classList.add('w-'+w);
     document.getElementById('seabg').src=seaSrc[w];

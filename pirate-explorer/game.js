@@ -12,50 +12,50 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // when they stop; the rest travel with a bob and sway. walk.cycle = px of road per full cycle at the front of the deck.
 // size = height relative to a grown-up; face = [x, y, size] of the head as fractions of the portrait, for thumbnails.
 const PIRATES = {
-  ruby:        { name: 'Captain Ruby', img: 'ruby.png', size: 1, face: [.42, .1, .14],
-                 walk: { img: 'ruby-walk.png', frames: 8, fw: 250, fh: 420, ax: 106, cycle: 110 },
+  ruby:        { name: 'Captain Ruby', img: 'characters/ruby.png', size: 1, face: [.42, .1, .14],
+                 walk: { img: 'characters/ruby-walk.png', frames: 8, fw: 250, fh: 420, ax: 106, cycle: 110 },
                  // duel sheets (fight_cut.py): same px scale as the walk sheet, feet 4 px above the bottom
-                 fight: { idle: { img: 'ruby-idle.png', fw: 333, fh: 379, ax: 158 },
-                          advance: { img: 'ruby-advance.png', fw: 339, fh: 383, ax: 159 },
-                          block: { img: 'ruby-block.png', fw: 374, fh: 447, ax: 201 },
-                          strike: { img: 'ruby-strike.png', fw: 492, fh: 438, ax: 167 },
-                          hurt: { img: 'ruby-hurt.png', fw: 403, fh: 386, ax: 136 },
-                          defeat: { img: 'ruby-defeat.png', fw: 544, fh: 377, ax: 274 } } },
-  cutlass:     { name: 'Captain Cutlass', img: 'cutlass.png', size: 1.02, face: [.46, .085, .13],
-                 walk: { img: 'cutlass-walk.png', frames: 8, fw: 238, fh: 420, ax: 120, cycle: 110 },
-                 fight: { idle: { img: 'cutlass-idle.png', fw: 329, fh: 378, ax: 159 },
-                          advance: { img: 'cutlass-advance.png', fw: 305, fh: 379, ax: 145 },
-                          block: { img: 'cutlass-block.png', fw: 369, fh: 355, ax: 181 },
-                          strike: { img: 'cutlass-strike.png', fw: 522, fh: 457, ax: 183 },
-                          hurt: { img: 'cutlass-hurt.png', fw: 395, fh: 350, ax: 144 },
-                          defeat: { img: 'cutlass-defeat.png', fw: 394, fh: 304, ax: 249 } } },
-  bones:       { name: 'Bones', img: 'bones.png', size: .84, face: [.5, .09, .14], station: [.2, 428], greet: 'Ahoy, Captain! I’ve swabbed this deck twice already.',
-                 walk: { img: 'bones-walk.png', frames: 8, fw: 250, fh: 420, ax: 112, cycle: 125 } },
-  absalom:     { name: 'Absalom', img: 'absalom.png', size: .94, face: [.5, .1, .14], station: [.3, 490],
-                 walk: { img: 'absalom-walk.png', frames: 8, fw: 209, fh: 420, ax: 112, cycle: 135 }, greet: 'Captain! The wind’s in our favour today.' },
-  scarlett:    { name: 'Scarlett', img: 'scarlett.png', size: .96, face: [.48, .085, .14], station: [.44, 418], greet: 'Ahoy! Is it time to set sail?' },
-  tempest:     { name: 'Tempest', img: 'tempest.png', portrait: [375, 0, 330, 1010], size: .94, face: [.35, .10, .14], station: [.5, 450], greet: 'Is the fog finally lifting, Captain?' },
-  crispin:     { name: 'Crispin', img: 'crispin.png', size: 1, face: [.5, .075, .13], station: [.57, 478],
-                 walk: { img: 'crispin-walk.png', frames: 8, fw: 216, fh: 420, ax: 105, cycle: 140 }, greet: 'I demand to be put ashore at the next civilised port. …After supper.' },
-  jade:        { name: 'Jade', img: 'jade.png', size: 1, face: [.5, .075, .13], station: [.69, 424], greet: 'Land ho, off the starboard side!',
-                 walk: { img: 'jade-walk.png', frames: 8, fw: 246, fh: 420, ax: 129, cycle: 132 } },
-  monsoon:     { name: 'Monsoon', img: 'monsoon.png', size: 1, face: [.5, .085, .13], station: [.8, 454], greet: 'The cannon’s polished and ready, Captain.',
-                 walk: { img: 'monsoon-walk.png', frames: 7, fw: 277, fh: 420, ax: 138, cycle: 138 } },
-  stormcaller: { name: 'Stormcaller', img: 'stormcaller.png', size: 1, face: [.5, .075, .13], station: [.93, 482], greet: 'Clear skies ahead. Not a storm in sight.',
-                 walk: { img: 'stormcaller-walk.png', frames: 8, fw: 246, fh: 420, ax: 108, cycle: 133 } },
-  marietta:    { name: 'Marietta', img: 'marietta.png', size: .97, face: [.5, .085, .14], station: [.27, 445, 'below'],
-                 walk: { img: 'marietta-walk.png', frames: 8, fw: 254, fh: 420, ax: 120, cycle: 127 }, greet: 'Ahoy, Captain! I’ve been counting barrels down here all morning. Take me up top?' },
-  arabella:    { name: 'Arabella', img: 'arabella.png', size: .96, face: [.455, .09, .14], station: [.1, 470],
-                 walk: { img: 'arabella-walk.png', frames: 8, fw: 199, fh: 420, ax: 103, cycle: 128 }, greet: 'I can see three islands from the crow’s nest, Captain! Shall I keep watch?' },
-  odessa:      { name: 'Odessa', img: 'odessa.png', size: .97, face: [.45, .093, .14], station: [.22, 470, 'dining'], greet: 'There’s bread in the oven and stew on the stove, Captain. Nobody goes hungry on this ship.' },
-  hazel:       { name: 'Hazel', img: 'hazel.png', size: .8, face: [.5, .093, .15], station: [.35, 500, 'hall'],
-                 walk: { img: 'hazel-walk.png', frames: 8, fw: 218, fh: 420, ax: 93, cycle: 120 }, greet: 'Captain! Can I climb the rigging today? I’ll hold on with both hands, I promise.' },
-  oro:         { name: 'Oro', img: 'oro.png', size: 1, face: [.5, .085, .13], station: [.55, 470], greet: 'Took you long enough, big sister. Am I on the crew or not?',
-                 walk: { img: 'oro-walk.png', frames: 8, fw: 258, fh: 420, ax: 129, cycle: 145 } },
+                 fight: { idle: { img: 'characters/ruby-idle.png', fw: 333, fh: 379, ax: 158 },
+                          advance: { img: 'characters/ruby-advance.png', fw: 339, fh: 383, ax: 159 },
+                          block: { img: 'characters/ruby-block.png', fw: 374, fh: 447, ax: 201 },
+                          strike: { img: 'characters/ruby-strike.png', fw: 492, fh: 438, ax: 167 },
+                          hurt: { img: 'characters/ruby-hurt.png', fw: 403, fh: 386, ax: 136 },
+                          defeat: { img: 'characters/ruby-defeat.png', fw: 544, fh: 377, ax: 274 } } },
+  cutlass:     { name: 'Captain Cutlass', img: 'characters/cutlass.png', size: 1.02, face: [.46, .085, .13],
+                 walk: { img: 'characters/cutlass-walk.png', frames: 8, fw: 238, fh: 420, ax: 120, cycle: 110 },
+                 fight: { idle: { img: 'characters/cutlass-idle.png', fw: 329, fh: 378, ax: 159 },
+                          advance: { img: 'characters/cutlass-advance.png', fw: 305, fh: 379, ax: 145 },
+                          block: { img: 'characters/cutlass-block.png', fw: 369, fh: 355, ax: 181 },
+                          strike: { img: 'characters/cutlass-strike.png', fw: 522, fh: 457, ax: 183 },
+                          hurt: { img: 'characters/cutlass-hurt.png', fw: 395, fh: 350, ax: 144 },
+                          defeat: { img: 'characters/cutlass-defeat.png', fw: 394, fh: 304, ax: 249 } } },
+  bones:       { name: 'Bones', img: 'characters/bones.png', size: .84, face: [.5, .09, .14], station: [.2, 428], greet: 'Ahoy, Captain! I’ve swabbed this deck twice already.',
+                 walk: { img: 'characters/bones-walk.png', frames: 8, fw: 250, fh: 420, ax: 112, cycle: 125 } },
+  absalom:     { name: 'Absalom', img: 'characters/absalom.png', size: .94, face: [.5, .1, .14], station: [.3, 490],
+                 walk: { img: 'characters/absalom-walk.png', frames: 8, fw: 209, fh: 420, ax: 112, cycle: 135 }, greet: 'Captain! The wind’s in our favour today.' },
+  scarlett:    { name: 'Scarlett', img: 'characters/scarlett.png', size: .96, face: [.48, .085, .14], station: [.44, 418], greet: 'Ahoy! Is it time to set sail?' },
+  tempest:     { name: 'Tempest', img: 'characters/tempest.png', portrait: [375, 0, 330, 1010], size: .94, face: [.35, .10, .14], station: [.5, 450], greet: 'Is the fog finally lifting, Captain?' },
+  crispin:     { name: 'Crispin', img: 'characters/crispin.png', size: 1, face: [.5, .075, .13], station: [.57, 478],
+                 walk: { img: 'characters/crispin-walk.png', frames: 8, fw: 216, fh: 420, ax: 105, cycle: 140 }, greet: 'I demand to be put ashore at the next civilised port. …After supper.' },
+  jade:        { name: 'Jade', img: 'characters/jade.png', size: 1, face: [.5, .075, .13], station: [.69, 424], greet: 'Land ho, off the starboard side!',
+                 walk: { img: 'characters/jade-walk.png', frames: 8, fw: 246, fh: 420, ax: 129, cycle: 132 } },
+  monsoon:     { name: 'Monsoon', img: 'characters/monsoon.png', size: 1, face: [.5, .085, .13], station: [.8, 454], greet: 'The cannon’s polished and ready, Captain.',
+                 walk: { img: 'characters/monsoon-walk.png', frames: 7, fw: 277, fh: 420, ax: 138, cycle: 138 } },
+  stormcaller: { name: 'Stormcaller', img: 'characters/stormcaller.png', size: 1, face: [.5, .075, .13], station: [.93, 482], greet: 'Clear skies ahead. Not a storm in sight.',
+                 walk: { img: 'characters/stormcaller-walk.png', frames: 8, fw: 246, fh: 420, ax: 108, cycle: 133 } },
+  marietta:    { name: 'Marietta', img: 'characters/marietta.png', size: .97, face: [.5, .085, .14], station: [.27, 445, 'below'],
+                 walk: { img: 'characters/marietta-walk.png', frames: 8, fw: 254, fh: 420, ax: 120, cycle: 127 }, greet: 'Ahoy, Captain! I’ve been counting barrels down here all morning. Take me up top?' },
+  arabella:    { name: 'Arabella', img: 'characters/arabella.png', size: .96, face: [.455, .09, .14], station: [.1, 470],
+                 walk: { img: 'characters/arabella-walk.png', frames: 8, fw: 199, fh: 420, ax: 103, cycle: 128 }, greet: 'I can see three islands from the crow’s nest, Captain! Shall I keep watch?' },
+  odessa:      { name: 'Odessa', img: 'characters/odessa.png', size: .97, face: [.45, .093, .14], station: [.22, 470, 'dining'], greet: 'There’s bread in the oven and stew on the stove, Captain. Nobody goes hungry on this ship.' },
+  hazel:       { name: 'Hazel', img: 'characters/hazel.png', size: .8, face: [.5, .093, .15], station: [.35, 500, 'hall'],
+                 walk: { img: 'characters/hazel-walk.png', frames: 8, fw: 218, fh: 420, ax: 93, cycle: 120 }, greet: 'Captain! Can I climb the rigging today? I’ll hold on with both hands, I promise.' },
+  oro:         { name: 'Oro', img: 'characters/oro.png', size: 1, face: [.5, .085, .13], station: [.55, 470], greet: 'Took you long enough, big sister. Am I on the crew or not?',
+                 walk: { img: 'characters/oro-walk.png', frames: 8, fw: 258, fh: 420, ax: 129, cycle: 145 } },
   // the villain: you can find him and talk to him, but he will never join
-  clement:     { name: 'Clement “Goldtooth”', img: 'clement.png', size: 1.03, face: [.5, .09, .13], station: [.55, 505, 'study'], villain: true,
+  clement:     { name: 'Clement “Goldtooth”', img: 'characters/clement.png', size: 1.03, face: [.5, .09, .13], station: [.55, 505, 'study'], villain: true,
                  taunts: ['Well, well. Captain Ruby’s little crew.', 'Lovely maps. I’ll be borrowing them.', 'Join you? I’d sooner kiss a jellyfish.', 'This ship will be mine. Enjoy it while it lasts.', 'Run along now. The grown-ups are plotting.'],
-                 walk: { img: 'clement-walk.png', frames: 8, fw: 264, fh: 420, ax: 132, cycle: 150 } },
+                 walk: { img: 'characters/clement-walk.png', frames: 8, fw: 264, fh: 420, ax: 132, cycle: 150 } },
   // no painted art yet: these two are drawn by paintVillain() below (swap in a .png in `img` any time)
   evangeline:  { name: 'Captain Evangeline', paint: 'evangeline', size: 1, face: [.5, .085, .12], station: [.5, 480], villain: true,
                  taunts: ['Captain Ruby. Your ship is so… brown.', 'My girls never miss. Remember that.', 'Pretty chart. Shame if it went swimming.', 'I’d offer you tea, but you’d only spill it.', 'Tick tock, Captain. I’m always one step ahead.'] },
@@ -103,7 +103,7 @@ let lastLine = '';   // the last thing anyone said in chat, so the next person n
 // optionally an edge you can walk off (`right`/`left`) into a neighbouring room. `scale` sizes people to the
 // room's furniture (indoor paintings are drawn much closer than the deck).
 const ROOMS = {
-  deck: { name: 'The Ship’s Deck', img: 'ship-deck.jpg', yBack: 402, yFront: 530, outside: true,
+  deck: { name: 'The Ship’s Deck', img: 'backgrounds/ship-deck.jpg', yBack: 402, yFront: 530, outside: true,
     doors: [{ x: .06, to: 'dining', at: .5, label: 'Into the captain’s quarters' }, { x: .17, to: 'upper', at: .32, label: 'Up to the upper deck' }, { x: .62, to: 'below', at: .5, label: 'Down the hatch, below decks' },
             { x: .745, to: 'island', at: .06, label: 'Row ashore to the island (just the two captains)' }],
     spots: [
@@ -116,62 +116,62 @@ const ROOMS = {
   // The upper deck is a wider, higher view: people are smaller, walk on the deck between two traced edges
   // (source-image px), and the front railing (`rail`, a line in source px) is drawn over them.
   // a quiet island just for Ruby and Cutlass: the crew stays aboard while the two captains walk the beach
-  island: { name: 'The Island', img: 'island-beach.jpg', outside: true, couple: true, ownDepth: true, scale: .62, yBack: 362, yFront: 392, yoff: -20,
+  island: { name: 'The Island', img: 'backgrounds/island-beach.jpg', outside: true, couple: true, ownDepth: true, scale: .62, yBack: 362, yFront: 392, yoff: -20,
     doors: [{ x: .03, to: 'deck', at: .5, label: 'Row back to the ship' }],
     spots: [[.12, 'Smooth granite boulders lie scattered along the sand.'], [.3, 'Palm trees lean out over the beach, rustling in the breeze.'],
       [.53, 'A green hill crowned with rocks rises above the island.'], [.7, 'The water is so clear you can see the sand ripples beneath it.'],
       [.9, 'Waves fold gently onto the shore. Nobody else for miles.']] },
-  upper: { name: 'The Upper Deck', img: 'ship-upper.jpg', outside: true, scale: 1.15, yBack: 270, yFront: 360,
+  upper: { name: 'The Upper Deck', img: 'backgrounds/ship-upper.jpg', outside: true, scale: 1.15, yBack: 270, yFront: 360,
     floorBack: [[520, 352], [1000, 388], [1700, 395]], floorFront: [[520, 374], [700, 394], [1000, 428], [1436, 452], [1446, 520], [1680, 520]],   // just behind the railing top, so feet stay on visible boards
     rail: [[0, 292], [300, 350], [700, 398], [1000, 433], [1438, 458], [1446, 545], [1688, 545], [1696, 362], [1900, 300], [2172, 225]],
     doors: [{ x: .3, to: 'deck', at: .17, label: 'Down to the main deck' }],
     spots: [[.36, 'The ship’s wheel, and the bell that rings the watches.'], [.45, 'The mizzenmast, wrapped in rope and pulley blocks.'],
             [.52, 'A grating over the hold. You can hear the crew below.'], [.62, 'Sea chests and barrels, lashed down for rough weather.'],
             [.73, 'The bow. Nothing ahead but islands and open sea.']] },
-  below: { name: 'Below Decks', img: 'ship-below.jpg', yBack: 440, yFront: 530, scale: 1.4,
+  below: { name: 'Below Decks', img: 'backgrounds/ship-below.jpg', yBack: 440, yFront: 530, scale: 1.4,
     doors: [{ x: .5, to: 'deck', at: .62, label: 'Up the stairs to the deck' },
             // the two hallways run back between the pillars either side of the stairs
             { x: .35, to: 'hallLeft', at: .06, label: 'Down the hall' }, { x: .64, to: 'hall', at: .06, label: 'Down the hall' }],
     spots: [[.08, 'A crew cabin with a proper bed. Someone left the door open.'], [.24, 'Barrels of fresh water, roped down for rough seas.'],
             [.38, 'The corridor runs the length of the ship, lit by brass lanterns.'], [.62, 'A rug with a compass rose, worn thin down the middle.'],
             [.75, 'A sea chest outside a cabin door, waiting to be carried in.'], [.92, 'Another crew cabin, with a blue blanket and a porthole.']] },
-  hall: { name: 'The Cabin Hall', img: 'ship-hall.jpg', yBack: 470, yFront: 530, scale: 1.15,
+  hall: { name: 'The Cabin Hall', img: 'backgrounds/ship-hall.jpg', yBack: 470, yFront: 530, scale: 1.15,
     doors: [{ x: .04, to: 'below', at: .64, label: 'Back to the stairs' }],   // halls run left to right; the way back is where you came in
     spots: [[.08, 'A barrel and a coil of rope, left by whoever had the last watch.'], [.25, 'An open cabin. The bed’s made, for once.'],
             [.45, 'A cargo net hung on the wall, and a sea chest with a lamp on it.'], [.6, 'A tiny cabin with a writing desk and a porthole.'],
             [.72, 'A map of the islands, with somebody’s initials scratched in the corner.'], [.84, 'Another cabin, with a blue blanket on the bunk.'],
             [.96, 'The hall ends at a cabin door with an anchor on it.']] },
-  hallLeft: { name: 'The Compass Hall', img: 'ship-hall-left.jpg', yBack: 470, yFront: 530, scale: 1.15,
+  hallLeft: { name: 'The Compass Hall', img: 'backgrounds/ship-hall-left.jpg', yBack: 470, yFront: 530, scale: 1.15,
     doors: [{ x: .04, to: 'below', at: .35, label: 'Back to the stairs' }],
     spots: [[.06, 'A cabin with shelves of books and a porthole.'], [.2, 'A little table with a globe and a pair of brass dividers.'],
             [.33, 'An open cabin, the bed made up with a blue blanket.'], [.46, 'Barrels, a coil of rope and a cargo net, ready for the next port.'],
             [.62, 'A cabin with a writing desk. Someone’s halfway through a letter.'], [.76, 'A chart of the islands above an old sea chest.'],
             [.92, 'The last cabin, with a sash hanging on the door.']] },
-  dining: { name: 'The Dining Salon', img: 'ship-dining.jpg', yBack: 430, yFront: 530, scale: 1.45,
+  dining: { name: 'The Dining Salon', img: 'backgrounds/ship-dining.jpg', yBack: 430, yFront: 530, scale: 1.45,
     doors: [{ x: .08, to: 'bedroom', at: .9, label: 'Into the bedroom' }, { x: .87, to: 'study', at: .12, label: 'Into the study' }],
     spots: [[.25, 'A dresser full of the good china, for when the captains have guests.'], [.5, 'A compass rose is set into the floor, right under the chandelier.'],
             [.66, 'Stern windows look out over the islands.'], [.78, 'Two crossed swords hang above the door.']] },
-  bedroom: { name: 'The Captain’s Bedroom', img: 'ship-bedroom.jpg', yBack: 470, yFront: 530, scale: 1.6,
+  bedroom: { name: 'The Captain’s Bedroom', img: 'backgrounds/ship-bedroom.jpg', yBack: 470, yFront: 530, scale: 1.6,
     doors: [{ x: .09, to: 'deck', at: .06, label: 'Up the stairs to the deck' }],
     right: { to: 'dining', at: .12 },
     spots: [[.35, 'A four-poster bed with heavy curtains, for nights in a storm.'], [.58, 'An old sea chest at the foot of the bed. It’s locked.'],
             [.7, 'A window seat piled with cushions, looking out to sea.'], [.92, 'A worn leather armchair by the porthole.']] },
-  study: { name: 'The Captain’s Study', img: 'ship-study.jpg', yBack: 480, yFront: 530, scale: 1.65,
+  study: { name: 'The Captain’s Study', img: 'backgrounds/ship-study.jpg', yBack: 480, yFront: 530, scale: 1.65,
     doors: [{ x: .1, to: 'dining', at: .87, label: 'Back to the dining salon' }],
     spots: [[.28, 'A big chart of the islands, with routes marked in ink.'], [.5, 'The captain’s desk, buried in maps and a brass sextant.'],
             [.68, 'Tall windows behind the desk. You can see the rigging outside.'], [.9, 'A model ship on the bookshelf. Someone built it by hand.']] },
   // Places the treasure hunt takes you (no doors lead there): its episodes play in them, and the mini-games use them as backdrops.
-  galley: { name: 'Odessa’s Galley', img: 'galley.jpg', yBack: 470, yFront: 530, scale: 1.45, doors: [],
+  galley: { name: 'Odessa’s Galley', img: 'backgrounds/galley.jpg', yBack: 470, yFront: 530, scale: 1.45, doors: [],
     spots: [[.2, 'A big iron range, and a copper pot that’s always on the boil.'], [.5, 'A scrubbed table under three portholes full of sea.'], [.9, 'Steep steps up to the deck.']] },
-  goldtooth: { name: 'Goldtooth’s Ship', img: 'goldtooth-ship.jpg', yBack: 420, yFront: 530, outside: true, doors: [],
+  goldtooth: { name: 'Goldtooth’s Ship', img: 'backgrounds/goldtooth-ship.jpg', yBack: 420, yFront: 530, outside: true, doors: [],
     spots: [[.25, 'Gilded cabin doors, far too fancy for a pirate.'], [.5, 'Goldtooth’s wheel, polished until it shines.']] },
-  evangeline: { name: 'Evangeline’s Ship', img: 'evangeline-ship.jpg', yBack: 440, yFront: 530, outside: true, doors: [],
+  evangeline: { name: 'Evangeline’s Ship', img: 'backgrounds/evangeline-ship.jpg', yBack: 440, yFront: 530, outside: true, doors: [],
     spots: [[.3, 'A grand stair up to the quarterdeck.'], [.75, 'A row of cannons, every one of them loaded.']] },
-  ballroom: { name: 'The Royal Ballroom', img: 'palace-ballroom.jpg', yBack: 450, yFront: 530, scale: 1.2, doors: [],
+  ballroom: { name: 'The Royal Ballroom', img: 'backgrounds/palace-ballroom.jpg', yBack: 450, yFront: 530, scale: 1.2, doors: [],
     spots: [[.5, 'A crystal chandelier over a marble floor.']] },
-  gallery: { name: 'The Ballroom Gallery', img: 'palace-gallery.jpg', yBack: 498, yFront: 532, scale: 1.25, doors: [],
+  gallery: { name: 'The Ballroom Gallery', img: 'backgrounds/palace-gallery.jpg', yBack: 498, yFront: 532, scale: 1.25, doors: [],
     spots: [[.5, 'A painted ceiling, and the whole ballroom spread out below the balustrade.']] },
-  town: { name: 'The Harbour Town', img: 'harbour-town.jpg', yBack: 505, yFront: 535, outside: true, scale: .95, doors: [],
+  town: { name: 'The Harbour Town', img: 'backgrounds/harbour-town.jpg', yBack: 505, yFront: 535, outside: true, scale: .95, doors: [],
     spots: [[.5, 'Market stalls, shuttered windows and wisteria on every wall.']] },
 };
 
@@ -211,16 +211,16 @@ let mode = null, storyStep = 0, storyReady = false, dialogueIndex = 0, tourStop 
 const STORY_CREW = ['scarlett', 'tempest', 'marietta', 'arabella', 'odessa'];   // Ruby's crew in the story; the boys sail with Cutlass
 // The stranded ship's deck is a thin strip low in its painting, so the painting is drawn 1.6x (`zoom`, top
 // cropped by `yoff`) to bring the boards down to where people stand.
-ROOMS.rival = { name: 'The Stranded Ship · Broken Deck', img: 'story-broken-deck.png', zoom: 1.6, yoff: -231, yBack: 444, yFront: 520, outside: true, doors: [], spots: [[.5, 'Bootsteps echo on the mysterious ship.']] };
+ROOMS.rival = { name: 'The Stranded Ship · Broken Deck', img: 'story/story-broken-deck.png', zoom: 1.6, yoff: -231, yBack: 444, yFront: 520, outside: true, doors: [], spots: [[.5, 'Bootsteps echo on the mysterious ship.']] };
 
 // night-time harbour street for the opening: the Harbor Tavern, and the dark docks Ruby runs along
-ROOMS.tavern = { name: 'The Harbor Tavern', img: 'tavern-night.jpg', yBack: 505, yFront: 535, outside: true, scale: .95, doors: [], spots: [[.5, 'The Harbor Tavern glows with lantern light.']] };
-ROOMS.tavernInside = { name: 'The Harbor Tavern', img: 'tavern-inside.jpg', yBack: 450, yFront: 530, scale: 1.4, doors: [], spots: [[.5, 'A crackling fire, a crowded bar and lantern light on every table.']] };
+ROOMS.tavern = { name: 'The Harbor Tavern', img: 'backgrounds/tavern-night.jpg', yBack: 505, yFront: 535, outside: true, scale: .95, doors: [], spots: [[.5, 'The Harbor Tavern glows with lantern light.']] };
+ROOMS.tavernInside = { name: 'The Harbor Tavern', img: 'backgrounds/tavern-inside.jpg', yBack: 450, yFront: 530, scale: 1.4, doors: [], spots: [[.5, 'A crackling fire, a crowded bar and lantern light on every table.']] };
 // The brig (usable on any ship). Its middle cell is an open alcove; a scene with `gate: true` swings the iron gate shut over it
 // (gateBox = the cell's edges as fractions of the painting) to hold someone captive: put them at about x .49, y 405.
-ROOMS.brig = { name: 'The Brig', img: 'brig.jpg', yBack: 400, yFront: 535, scale: 1.2, doors: [], gateBox: [.407, .21, .567, .8], spots: [[.5, 'Iron-barred cells along a lantern-lit passage.']] };
-ROOMS.nightDocks = { name: 'The Eastern Dock', img: 'harbour-night.jpg', yBack: 505, yFront: 535, outside: true, scale: .95, doors: [], spots: [[.5, 'Shuttered shops and a moonlit harbour.']] };
-ROOMS.rivalCabin = { name: 'The Stranger’s Cabin', img: 'story-cabin.png', yBack: 450, yFront: 510, scale: 1.3, doors: [], spots: [] };
+ROOMS.brig = { name: 'The Brig', img: 'backgrounds/brig.jpg', yBack: 400, yFront: 535, scale: 1.2, doors: [], gateBox: [.407, .21, .567, .8], spots: [[.5, 'Iron-barred cells along a lantern-lit passage.']] };
+ROOMS.nightDocks = { name: 'The Eastern Dock', img: 'backgrounds/harbour-night.jpg', yBack: 505, yFront: 535, outside: true, scale: .95, doors: [], spots: [[.5, 'Shuttered shops and a moonlit harbour.']] };
+ROOMS.rivalCabin = { name: 'The Stranger’s Cabin', img: 'story/story-cabin.png', yBack: 450, yFront: 510, scale: 1.3, doors: [], spots: [] };
 let distantShip, gateImg, swordDuel = null, duelFinished = false, duelWon = false, duelHome = 0;   // duelHome: where Ruby stands as each duel opens
 let sceneT = 0, storyTilt = 0, shakeT = 0, slideFrom = {};   // story staging: time in scene, deck lean, cannon jolt, slide start x
 const CHAPTER = window.SOULMATES_CHAPTER;
@@ -1134,7 +1134,7 @@ function loadImg(src) { asked++; return new Promise((res, rej) => { const i = ne
   try { await Promise.race([document.fonts.load('18px "IM Fell English"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
   Object.values(PIRATES).forEach(p => { if (p.paint && !p.img) p.img = paintVillain(p.paint); });
   await Promise.all([...Object.values(ROOMS).map(async r => { r.img_ = await loadImg(r.img); r.w = r.img_.width * BG_H * (r.zoom || 1) / r.img_.height; if (r.floorBack) { r.fb = toWorld(r, r.floorBack); r.ff = toWorld(r, r.floorFront); r.railW = toWorld(r, r.rail); } }), ...Object.values(PIRATES).map(async p => { p.img_ = await loadImg(p.img); if (p.walk) p.walkImg = await loadImg(p.walk.img); if (p.fight) await Promise.all(Object.values(p.fight).map(async f => { f.img_ = await loadImg(f.img); })); })]);
-  distantShip = await loadImg('distant-ship.png'); gateImg = await loadImg('brig-gate.png');
+  distantShip = await loadImg('items/distant-ship.png'); gateImg = await loadImg('items/brig-gate.png');
   worldW = ROOMS.deck.w;
   CAPTAINS.forEach((k, i) => { st[k] = { room: 'deck', x: 260 - i * SPACING, y: 500, phase: 0, moving: false, lean: 0, facing: 1, sayT: 0 }; });
   (mode === 'story' ? [] : [...CREW, ...VILLAINS]).forEach(k => { const [fx, y, rm = 'deck'] = PIRATES[k].station; st[k] = { room: rm, x: fx * ROOMS[rm].w, y, phase: 0, moving: false, lean: 0, facing: 1, sayT: 0 }; });

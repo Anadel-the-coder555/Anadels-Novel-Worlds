@@ -269,7 +269,7 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
 
 (async () => {
   resize();
-  [bg, ember] = await Promise.all([loadImg('valley.jpg'), loadImg('ember.png')]);
+  [bg, ember] = await Promise.all([loadImg('backgrounds/valley.jpg'), loadImg('characters/ember.png')]);
   EW = ember.width * EH / ember.height;
   hud();
   requestAnimationFrame(now => { last = now; requestAnimationFrame(frame); });

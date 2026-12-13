@@ -9,16 +9,16 @@ const PERFECT = .07, GOOD = .14;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const P = {
-  ruby:        { name: 'Captain Ruby', short: 'Ruby', img: 'ruby.png', size: 1, face: [.42, .1, .14], walk: { img: 'ruby-walk.png', frames: 8, fw: 250, fh: 420, ax: 106 } },
-  cutlass:     { name: 'Captain Cutlass', short: 'Cutlass', img: 'cutlass.png', size: 1.02, face: [.46, .085, .13], walk: { img: 'cutlass-walk.png', frames: 8, fw: 238, fh: 420, ax: 120 } },
-  marietta:    { img: 'marietta.png', size: .97, walk: { img: 'marietta-walk.png', frames: 8, fw: 254, fh: 420, ax: 120 } },
-  scarlett:    { img: 'scarlett.png', size: .96 },
-  arabella:    { img: 'arabella.png', size: .96 },
-  odessa:      { img: 'odessa.png', size: .97 },
-  jade:        { img: 'jade.png', size: 1, walk: { img: 'jade-walk.png', frames: 8, fw: 246, fh: 420, ax: 129 } },
-  monsoon:     { img: 'monsoon.png', size: 1, walk: { img: 'monsoon-walk.png', frames: 7, fw: 277, fh: 420, ax: 138 } },
-  stormcaller: { img: 'stormcaller.png', size: 1, walk: { img: 'stormcaller-walk.png', frames: 8, fw: 246, fh: 420, ax: 108 } },
-  bones:       { img: 'bones.png', size: .84, walk: { img: 'bones-walk.png', frames: 8, fw: 250, fh: 420, ax: 112 } },
+  ruby:        { name: 'Captain Ruby', short: 'Ruby', img: 'characters/ruby.png', size: 1, face: [.42, .1, .14], walk: { img: 'characters/ruby-walk.png', frames: 8, fw: 250, fh: 420, ax: 106 } },
+  cutlass:     { name: 'Captain Cutlass', short: 'Cutlass', img: 'characters/cutlass.png', size: 1.02, face: [.46, .085, .13], walk: { img: 'characters/cutlass-walk.png', frames: 8, fw: 238, fh: 420, ax: 120 } },
+  marietta:    { img: 'characters/marietta.png', size: .97, walk: { img: 'characters/marietta-walk.png', frames: 8, fw: 254, fh: 420, ax: 120 } },
+  scarlett:    { img: 'characters/scarlett.png', size: .96 },
+  arabella:    { img: 'characters/arabella.png', size: .96 },
+  odessa:      { img: 'characters/odessa.png', size: .97 },
+  jade:        { img: 'characters/jade.png', size: 1, walk: { img: 'characters/jade-walk.png', frames: 8, fw: 246, fh: 420, ax: 129 } },
+  monsoon:     { img: 'characters/monsoon.png', size: 1, walk: { img: 'characters/monsoon-walk.png', frames: 7, fw: 277, fh: 420, ax: 138 } },
+  stormcaller: { img: 'characters/stormcaller.png', size: 1, walk: { img: 'characters/stormcaller-walk.png', frames: 8, fw: 246, fh: 420, ax: 108 } },
+  bones:       { img: 'characters/bones.png', size: .84, walk: { img: 'characters/bones-walk.png', frames: 8, fw: 250, fh: 420, ax: 112 } },
 };
 const CREWS = { ruby: ['ruby', 'marietta', 'scarlett', 'arabella', 'odessa'], cutlass: ['cutlass', 'jade', 'monsoon', 'stormcaller', 'bones'] };
 const DIFFS = [
@@ -363,7 +363,7 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
 (async () => {
   resize();
   try { await Promise.race([document.fonts.load('24px "IM Fell English"'), document.fonts.load('30px "Pirata One"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
-  [deck] = await Promise.all([loadImg('ship-deck.jpg'), ...Object.values(P).map(async p => { p.img_ = await loadImg(p.img); if (p.walk) p.walkImg = await loadImg(p.walk.img); })]);
+  [deck] = await Promise.all([loadImg('backgrounds/ship-deck.jpg'), ...Object.values(P).map(async p => { p.img_ = await loadImg(p.img); if (p.walk) p.walkImg = await loadImg(p.walk.img); })]);
   buildMenus();
   requestAnimationFrame(t0 => { last = t0; requestAnimationFrame(frame); });
 })();

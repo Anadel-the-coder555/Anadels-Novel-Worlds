@@ -8,21 +8,21 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Walk-cycle sheets (side view, facing right). lifted = frames with one foot off the ground.
 const C = {
-  ember: { name: 'Ember', img: 'ember.png', frames: 4, fw: 291, fh: 357, ax: 155, h: 196, cycle: 120, speed: 118, delay: .02,
+  ember: { name: 'Ember', img: 'characters/ember.png', frames: 4, fw: 291, fh: 357, ax: 155, h: 196, cycle: 120, speed: 118, delay: .02,
            caught: 'Oh, fiddlesticks!' },
-  lila:  { name: 'Lila-Bella', img: 'lila-bella.png', frames: 4, fw: 282, fh: 356, ax: 152, h: 160, cycle: 110, speed: 104, delay: .32,
+  lila:  { name: 'Lila-Bella', img: 'characters/lila-bella.png', frames: 4, fw: 282, fh: 356, ax: 152, h: 160, cycle: 110, speed: 104, delay: .32,
            caught: 'But I was being SO quiet!' },
-  blue:  { name: 'Icy-Blue Prince', img: 'blue-prince.png', frames: 8, fw: 253, fh: 420, ax: 123, h: 212, cycle: 210, speed: 124, delay: .05, lifted: [2, 6],
+  blue:  { name: 'Icy-Blue Prince', img: 'characters/blue-prince.png', frames: 8, fw: 253, fh: 420, ax: 123, h: 212, cycle: 210, speed: 124, delay: .05, lifted: [2, 6],
            caught: 'A prince never wobbles! …Usually.' },
-  ivory: { name: 'Ivory & Gold Prince', img: 'ivory-prince.png', frames: 8, fw: 231, fh: 420, ax: 113, h: 214, cycle: 185, speed: 124, delay: .05, lifted: [2, 6],
+  ivory: { name: 'Ivory & Gold Prince', img: 'characters/ivory-prince.png', frames: 8, fw: 231, fh: 420, ax: 113, h: 214, cycle: 185, speed: 124, delay: .05, lifted: [2, 6],
            caught: 'I was merely… admiring the view.' },
 };
 const ROUNDS = [
-  { place: 'DeVine Palace', img: 'castle-valley.jpg', camX: 820, yoff: -24, ground: 506, it: 'blue', walkers: ['ember', 'lila', 'ivory'],
+  { place: 'DeVine Palace', img: 'backgrounds/castle-valley.jpg', camX: 820, yoff: -24, ground: 506, it: 'blue', walkers: ['ember', 'lila', 'ivory'],
     beat: () => .5, look: () => 1.7, tricks: false, squeak: false },
-  { place: 'Lilac Fields', img: 'lavender-fields.jpg', camX: 830, yoff: -56, ground: 494, it: 'ivory', walkers: ['ember', 'lila', 'blue'],
+  { place: 'Lilac Fields', img: 'backgrounds/lavender-fields.jpg', camX: 830, yoff: -56, ground: 494, it: 'ivory', walkers: ['ember', 'lila', 'blue'],
     beat: () => .22 + Math.random() * .5, look: () => 1.3 + Math.random() * 1.2, tricks: false, squeak: true },
-  { place: 'Emerald Forest', img: 'aspen-meadow.jpg', camX: 660, yoff: -36, ground: 502, it: 'ember', walkers: ['lila', 'blue', 'ivory'],
+  { place: 'Emerald Forest', img: 'backgrounds/aspen-meadow.jpg', camX: 660, yoff: -36, ground: 502, it: 'ember', walkers: ['lila', 'blue', 'ivory'],
     beat: () => .18 + Math.random() * .55, look: () => 1.2 + Math.random() * 1.6, tricks: true, squeak: true },
 ];
 const CHANT = ['Grand-', 'mo-', 'ther’s', 'foot-', 'STEPS!'];

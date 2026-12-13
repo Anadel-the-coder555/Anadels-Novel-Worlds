@@ -28,7 +28,7 @@ h1{font-family:var(--display);font-weight:400;font-size:clamp(30px,4.2vw,50px);m
 canvas{display:block;width:100%;height:100%}
 
 /* the loading screen: the Soulmates picture, with a small progress card over the sea at the bottom right */
-.loading{position:absolute;inset:0;z-index:20;background:#1d4f86 url(loading.jpg) center/cover no-repeat;transition:opacity .6s}
+.loading{position:absolute;inset:0;z-index:20;background:#1d4f86 url(menus/loading.jpg) center/cover no-repeat;transition:opacity .6s}
 .loading.done{opacity:0;pointer-events:none}
 .loading-card{position:absolute;right:2.4cqw;bottom:2.4cqw;display:flex;flex-direction:column;gap:.45em;min-width:min(20cqw,220px);padding:.55em .9em .7em;border-radius:3px;background:rgba(15,26,34,.62);color:var(--sailcloth);font:italic max(12px,1.5cqw) var(--story);box-shadow:0 6px 18px -8px rgba(0,0,0,.6)}
 .loading-bar{display:block;height:4px;border-radius:2px;background:rgba(243,230,204,.25);overflow:hidden}

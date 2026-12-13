@@ -9,30 +9,30 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Cutlass's boys (they all have walk sheets), and the guests at the ball.
 // face = [x, y, size] of the head as fractions of the portrait (y from the top, size as a share of the height).
 const P = {
-  cutlass:     { name: 'Cutlass', lady: 'Lady Cutlassina', img: 'cutlass.png', size: 1.02, face: [.46, .085, .13], walk: { img: 'cutlass-walk.png', frames: 8, fw: 238, fh: 420, ax: 120, cycle: 130 },
+  cutlass:     { name: 'Cutlass', lady: 'Lady Cutlassina', img: 'characters/cutlass.png', size: 1.02, face: [.46, .085, .13], walk: { img: 'characters/cutlass-walk.png', frames: 8, fw: 238, fh: 420, ax: 120, cycle: 130 },
                  // the boy already in each gown (side view, ax on his neck); these replace the painted-on gown
-                 gown: { img: k => `cutlass-gown-${k}.png`, frames: 8, fw: 270, fh: 420, ax: 149, cycle: 150, wigDrop: 1.5 } },
-  bones:       { name: 'Bones', lady: 'Lady Bonnie', img: 'bones.png', size: .84, face: [.5, .09, .14], walk: { img: 'bones-walk.png', frames: 8, fw: 250, fh: 420, ax: 112, cycle: 148 },
-                 gown: { img: k => `bones-gown-${k}.png`, frames: 8, fw: 255, fh: 420, ax: 141, cycle: 150, wigDrop: 1.5 } },
-  jade:        { name: 'Jade', lady: 'Lady Jadeline', img: 'jade.png', size: 1, face: [.5, .075, .13], walk: { img: 'jade-walk.png', frames: 8, fw: 246, fh: 420, ax: 129, cycle: 156 },
-                 gown: { img: k => `jade-gown-${k}.png`, frames: 8, fw: 270, fh: 420, ax: 149, cycle: 150, wigDrop: 1.5 } },  // his head on Cutlass's gowns
-  monsoon:     { name: 'Monsoon', lady: 'Lady Monique', img: 'monsoon.png', size: 1, face: [.5, .085, .13], walk: { img: 'monsoon-walk.png', frames: 7, fw: 277, fh: 420, ax: 138, cycle: 163 },
-                 gown: { img: k => `monsoon-gown-${k}.png`, frames: 8, fw: 281, fh: 420, ax: 131, cycle: 160, wigDrop: 1.5 } },
-  stormcaller: { name: 'Stormcaller', lady: 'Lady Stormella', img: 'stormcaller.png', size: 1, face: [.5, .075, .13], walk: { img: 'stormcaller-walk.png', frames: 8, fw: 246, fh: 420, ax: 108, cycle: 157 },
-                 gown: { img: k => `stormcaller-gown-${k}.png`, frames: 8, fw: 281, fh: 420, ax: 131, cycle: 160, wigDrop: 1.5 } },  // his head on Monsoon's gowns
+                 gown: { img: k => `characters/cutlass-gown-${k}.png`, frames: 8, fw: 270, fh: 420, ax: 149, cycle: 150, wigDrop: 1.5 } },
+  bones:       { name: 'Bones', lady: 'Lady Bonnie', img: 'characters/bones.png', size: .84, face: [.5, .09, .14], walk: { img: 'characters/bones-walk.png', frames: 8, fw: 250, fh: 420, ax: 112, cycle: 148 },
+                 gown: { img: k => `characters/bones-gown-${k}.png`, frames: 8, fw: 255, fh: 420, ax: 141, cycle: 150, wigDrop: 1.5 } },
+  jade:        { name: 'Jade', lady: 'Lady Jadeline', img: 'characters/jade.png', size: 1, face: [.5, .075, .13], walk: { img: 'characters/jade-walk.png', frames: 8, fw: 246, fh: 420, ax: 129, cycle: 156 },
+                 gown: { img: k => `characters/jade-gown-${k}.png`, frames: 8, fw: 270, fh: 420, ax: 149, cycle: 150, wigDrop: 1.5 } },  // his head on Cutlass's gowns
+  monsoon:     { name: 'Monsoon', lady: 'Lady Monique', img: 'characters/monsoon.png', size: 1, face: [.5, .085, .13], walk: { img: 'characters/monsoon-walk.png', frames: 7, fw: 277, fh: 420, ax: 138, cycle: 163 },
+                 gown: { img: k => `characters/monsoon-gown-${k}.png`, frames: 8, fw: 281, fh: 420, ax: 131, cycle: 160, wigDrop: 1.5 } },
+  stormcaller: { name: 'Stormcaller', lady: 'Lady Stormella', img: 'characters/stormcaller.png', size: 1, face: [.5, .075, .13], walk: { img: 'characters/stormcaller-walk.png', frames: 8, fw: 246, fh: 420, ax: 108, cycle: 157 },
+                 gown: { img: k => `characters/stormcaller-gown-${k}.png`, frames: 8, fw: 281, fh: 420, ax: 131, cycle: 160, wigDrop: 1.5 } },  // his head on Monsoon's gowns
   // guests (the royals only have walk sheets; frame 0 is used when they stand)
-  blue:    { name: 'The Icy-Blue Prince', size: 1, walk: { img: 'blue-prince.png', frames: 8, fw: 253, fh: 420, ax: 123 } },
-  ivory:   { name: 'The Ivory & Gold Prince', size: 1.01, walk: { img: 'ivory-prince.png', frames: 8, fw: 231, fh: 420, ax: 113 } },
-  ember:   { name: 'Ember', size: .93, walk: { img: 'ember.png', frames: 4, fw: 291, fh: 357, ax: 155 } },
-  lila:    { name: 'Lila-Bella', size: .77, walk: { img: 'lila-bella.png', frames: 4, fw: 282, fh: 356, ax: 152 } },
-  clement: { name: 'Goldtooth', img: 'clement.png', size: 1.03 },
+  blue:    { name: 'The Icy-Blue Prince', size: 1, walk: { img: 'characters/blue-prince.png', frames: 8, fw: 253, fh: 420, ax: 123 } },
+  ivory:   { name: 'The Ivory & Gold Prince', size: 1.01, walk: { img: 'characters/ivory-prince.png', frames: 8, fw: 231, fh: 420, ax: 113 } },
+  ember:   { name: 'Ember', size: .93, walk: { img: 'characters/ember.png', frames: 4, fw: 291, fh: 357, ax: 155 } },
+  lila:    { name: 'Lila-Bella', size: .77, walk: { img: 'characters/lila-bella.png', frames: 4, fw: 282, fh: 356, ax: 152 } },
+  clement: { name: 'Goldtooth', img: 'characters/clement.png', size: 1.03 },
 };
 const BOYS = ['cutlass', 'bones', 'jade', 'monsoon', 'stormcaller'];
 const WIGS = [
-  { key: 'tower', name: 'Powdered tower', col: '#f1ebe0', img: 'wig-powdered.png' },
-  { key: 'ringlets', name: 'Golden ringlets', col: '#e6bd52', img: 'wig-golden.png' },
+  { key: 'tower', name: 'Powdered tower', col: '#f1ebe0', img: 'items/wig-powdered.png' },
+  { key: 'ringlets', name: 'Golden ringlets', col: '#e6bd52', img: 'items/wig-golden.png' },
   { key: 'bun', name: 'Raven bun', col: '#2f2422' },
-  { key: 'curls', name: 'Ginger curls', col: '#c9622b', img: 'wig-ginger.png' },
+  { key: 'curls', name: 'Ginger curls', col: '#c9622b', img: 'items/wig-ginger.png' },
 ];
 const GOWNS = [
   { key: 'rose', name: 'Rose', col: '#e98aa6' },
@@ -538,7 +538,7 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
 (async () => {
   resize();
   try { await Promise.race([document.fonts.load('18px "IM Fell English"'), document.fonts.load('18px "Pirata One"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
-  [bg] = await Promise.all([loadImg('ship-dining.jpg'), ...Object.values(P).map(async p => {
+  [bg] = await Promise.all([loadImg('backgrounds/ship-dining.jpg'), ...Object.values(P).map(async p => {
     if (p.img) p.img_ = await loadImg(p.img); if (p.walk) p.walkImg = await loadImg(p.walk.img);
     if (p.gown) { p.gown.imgs = {}; await Promise.all(GOWNS.map(async g => { p.gown.imgs[g.key] = await loadImg(p.gown.img(g.key)); })); p.gown.walkImg = p.gown.imgs[GOWNS[0].key]; }
   }), ...WIGS.filter(w => w.img).map(async w => { w.img_ = await loadImg(w.img); })]);
