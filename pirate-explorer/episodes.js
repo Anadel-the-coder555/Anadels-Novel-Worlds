@@ -63,7 +63,23 @@ window.createSoulmatesQuest = api => {
   // ---- the invitation card on the stage ----
   // Events arrive through the crew (a crewmate walks up with their idea, or someone brings a clue about the plot),
   // or in person: a `visitor` (Goldtooth, Evangeline, the Pirate King) comes aboard, walks right up to Ruby and says it.
+  // a visiting villain's ship sails in and comes alongside Ruby's before they step aboard
+  const SHIPS = { clement: ['arrive-clement.webp', 'Goldtooth’s ship'], evangeline: ['arrive-evangeline.webp', 'Evangeline’s ship'], pirateking: ['arrive-pirateking.webp', 'The Pirate King’s ship'] };
+  function arrive(key, then) {
+    const s = SHIPS[key], box = $('shipArrival');
+    if (!s || !box) return then();
+    $('saTheirsImg').src = s[0]; $('saTitle').textContent = `${s[1]} pulls alongside!`;
+    box.classList.remove('go'); box.hidden = false; void box.offsetWidth; box.classList.add('go');
+    api.pause(true);
+    let over = false, t;
+    const end = () => { if (over) return; over = true; clearTimeout(t); box.classList.remove('go'); box.hidden = true; box.onclick = null; api.pause(false); then(); };
+    t = setTimeout(end, 6800); box.onclick = end;
+  }
   function showHook(e, teller) {
+    if (e.visitor) { hook = e; arrive(e.visitor, () => presentHook(e, teller)); return; }
+    presentHook(e, teller);
+  }
+  function presentHook(e, teller) {
     hook = e;
     const card = $('questHook'), face = $('hookFace');
     const who = e.visitor || (e.kind === 'crew' ? e.from : teller || api.messenger());

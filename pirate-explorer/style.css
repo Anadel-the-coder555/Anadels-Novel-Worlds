@@ -186,3 +186,20 @@ dialog button b{display:block;font:400 27px var(--display);margin-bottom:6px}dia
 .log-card .log-close{position:absolute;top:8px;right:8px;width:36px;height:36px;padding:0;display:grid;place-items:center;font:700 16px var(--ui)}
 @media (max-width:640px){.log-card{padding:10px 12px}.log-card h2{font-size:19px}.log-card .quest-log{font-size:15px}.log-card button{padding:8px 12px;font-size:14px}}
 .hud{align-items:flex-start}.hud-right{flex-direction:row;align-items:center}
+
+/* a villain's ship comes alongside Ruby's */
+.ship-arrival{position:absolute;inset:0;z-index:5;overflow:hidden;background:#3b83c4;cursor:pointer}
+.ship-arrival[hidden]{display:none}
+.sa-sea{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sa-theirs,.sa-ruby{position:absolute}
+.sa-theirs img,.sa-ruby img{display:block;width:100%;height:auto;filter:drop-shadow(0 1.2cqw .8cqw rgba(0,30,70,.35));animation:sa-bob 4.2s ease-in-out infinite}
+.sa-theirs{width:36%;bottom:25%;left:12%;transform:translateX(-135%)}
+.sa-theirs img{animation-delay:-1.3s}
+.sa-ruby{width:48%;bottom:7%;left:34%}
+.ship-arrival.go .sa-theirs{animation:sa-glide 5.2s cubic-bezier(.12,.55,.2,1) forwards}
+.sa-title{position:absolute;left:50%;bottom:3cqw;transform:translateX(-50%);margin:0;background:rgba(243,230,204,.94);color:#3a2816;font:700 max(13px,2cqw) var(--story,serif);padding:.45em 1.1em;border-radius:3px;opacity:0;white-space:nowrap}
+.ship-arrival.go .sa-title{animation:sa-title 1s 4.4s forwards}
+@keyframes sa-glide{from{transform:translateX(-135%)}to{transform:translateX(0)}}
+@keyframes sa-title{to{opacity:1}}
+@keyframes sa-bob{0%,100%{transform:translateY(0) rotate(-.5deg)}50%{transform:translateY(-1.2%) rotate(.5deg)}}
+@media (prefers-reduced-motion:reduce){.ship-arrival.go .sa-theirs{animation-duration:.01s}.sa-theirs img,.sa-ruby img{animation:none}}
