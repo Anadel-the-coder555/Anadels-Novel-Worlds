@@ -216,9 +216,12 @@ ROOMS.rival = { name: 'The Stranded Ship · Broken Deck', img: 'story-broken-dec
 // night-time harbour street for the opening: the Harbor Tavern, and the dark docks Ruby runs along
 ROOMS.tavern = { name: 'The Harbor Tavern', img: 'tavern-night.jpg', yBack: 505, yFront: 535, outside: true, scale: .95, doors: [], spots: [[.5, 'The Harbor Tavern glows with lantern light.']] };
 ROOMS.tavernInside = { name: 'The Harbor Tavern', img: 'tavern-inside.jpg', yBack: 450, yFront: 530, scale: 1.4, doors: [], spots: [[.5, 'A crackling fire, a crowded bar and lantern light on every table.']] };
+// The brig (usable on any ship). Its middle cell is an open alcove; a scene with `gate: true` swings the iron gate shut over it
+// (gateBox = the cell's edges as fractions of the painting) to hold someone captive: put them at about x .49, y 405.
+ROOMS.brig = { name: 'The Brig', img: 'brig.jpg', yBack: 400, yFront: 535, scale: 1.2, doors: [], gateBox: [.407, .21, .567, .8], spots: [[.5, 'Iron-barred cells along a lantern-lit passage.']] };
 ROOMS.nightDocks = { name: 'The Eastern Dock', img: 'harbour-night.jpg', yBack: 505, yFront: 535, outside: true, scale: .95, doors: [], spots: [[.5, 'Shuttered shops and a moonlit harbour.']] };
 ROOMS.rivalCabin = { name: 'The Stranger’s Cabin', img: 'story-cabin.png', yBack: 450, yFront: 510, scale: 1.3, doors: [], spots: [] };
-let distantShip, swordDuel = null, duelFinished = false, duelWon = false, duelHome = 0;   // duelHome: where Ruby stands as each duel opens
+let distantShip, gateImg, swordDuel = null, duelFinished = false, duelWon = false, duelHome = 0;   // duelHome: where Ruby stands as each duel opens
 let sceneT = 0, storyTilt = 0, shakeT = 0, slideFrom = {};   // story staging: time in scene, deck lean, cannon jolt, slide start x
 const CHAPTER = window.SOULMATES_CHAPTER;
 // The scenes being played in story mode: the intro (CHAPTER), or a treasure-hunt episode (see playScenes).
@@ -613,6 +616,10 @@ function render() {
   // everyone in this room, back to front
   const everyone = [...CAPTAINS, ...CREW, ...VILLAINS].filter(k => st[k].room === room).sort((a, b) => st[a].y - st[b].y);
   everyone.forEach(drawPirate);
+  if (mode === 'story' && SCENES[storyStep].gate && R0.gateBox) {   // the brig gate, shut in front of whoever is in the cell
+    const [gx0, gy0, gx1, gy1] = R0.gateBox, gh = (gy1 - gy0) * BG_H, gw = gh * gateImg.width / gateImg.height;
+    ctx.drawImage(gateImg, (gx0 + gx1) / 2 * worldW - gw / 2 - camX, gy0 * BG_H + BG_YOFF, gw, gh);
+  }
   if (swordDuel) swordDuel.render(ctx, camX);
   const RR = ROOMS[room];
   if (RR.railW) {   // the front railing passes in front of everyone standing on the deck
@@ -1080,7 +1087,7 @@ function loadImg(src) { asked++; return new Promise((res, rej) => { const i = ne
   try { await Promise.race([document.fonts.load('18px "IM Fell English"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
   Object.values(PIRATES).forEach(p => { if (p.paint && !p.img) p.img = paintVillain(p.paint); });
   await Promise.all([...Object.values(ROOMS).map(async r => { r.img_ = await loadImg(r.img); r.w = r.img_.width * BG_H * (r.zoom || 1) / r.img_.height; if (r.floorBack) { r.fb = toWorld(r, r.floorBack); r.ff = toWorld(r, r.floorFront); r.railW = toWorld(r, r.rail); } }), ...Object.values(PIRATES).map(async p => { p.img_ = await loadImg(p.img); if (p.walk) p.walkImg = await loadImg(p.walk.img); if (p.fight) await Promise.all(Object.values(p.fight).map(async f => { f.img_ = await loadImg(f.img); })); })]);
-  distantShip = await loadImg('distant-ship.png');
+  distantShip = await loadImg('distant-ship.png'); gateImg = await loadImg('brig-gate.png');
   worldW = ROOMS.deck.w;
   CAPTAINS.forEach((k, i) => { st[k] = { room: 'deck', x: 260 - i * SPACING, y: 500, phase: 0, moving: false, lean: 0, facing: 1, sayT: 0 }; });
   (mode === 'story' ? [] : [...CREW, ...VILLAINS]).forEach(k => { const [fx, y, rm = 'deck'] = PIRATES[k].station; st[k] = { room: rm, x: fx * ROOMS[rm].w, y, phase: 0, moving: false, lean: 0, facing: 1, sayT: 0 }; });
