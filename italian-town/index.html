@@ -39,11 +39,12 @@
   .ship img{width:100%;display:block;filter:drop-shadow(0 8px 6px rgba(0,30,70,.35));animation:bob 5s ease-in-out infinite}
   .ship .label{bottom:100%;opacity:0;transition:opacity .25s}
   .ship:hover .label,.ship:focus .label{opacity:1}
-  .s1{left:21.5%;bottom:26%;width:13.5%;animation:drift 38s ease-in-out infinite alternate}
-  .s2{left:35.5%;bottom:22%;width:13.5%;animation:drift 30s ease-in-out -9s infinite alternate-reverse}
-  .s3{left:49.5%;bottom:26%;width:13.5%;animation:drift 44s ease-in-out -17s infinite alternate}
-  .s4{left:63.5%;bottom:22%;width:13.5%;animation:drift 34s ease-in-out -5s infinite alternate-reverse}
-  .s2 img{animation-delay:-1.7s}.s3 img{animation-delay:-3.1s}
+  .s1{left:21%;bottom:25.5%;width:11%;animation:drift 38s ease-in-out infinite alternate}
+  .s2{left:32.3%;bottom:22%;width:11%;animation:drift 30s ease-in-out -9s infinite alternate-reverse}
+  .s3{left:56.4%;bottom:22%;width:11%;animation:drift 44s ease-in-out -17s infinite alternate}
+  .s4{left:67.7%;bottom:25.5%;width:11%;animation:drift 34s ease-in-out -5s infinite alternate-reverse}
+  .s5{left:43.6%;bottom:25%;width:12.5%;animation:drift 50s ease-in-out -12s infinite alternate}
+  .s2 img{animation-delay:-1.7s}.s3 img{animation-delay:-3.1s}.s5 img{animation-delay:-2.4s}
   @keyframes bob{0%,100%{transform:translateY(0) rotate(-.6deg)}50%{transform:translateY(-1.2%) rotate(.6deg)}}
   @keyframes drift{from{transform:translateX(-4%)}to{transform:translateX(4%)}}
 </style>
@@ -104,6 +105,7 @@
     <img class="seabg" src="harbor_sea.png" alt="Calm blue sea with green hills across the bay">
     <div class="ship s1" tabindex="0"><img src="ship_clement.png" alt="Clement's ship, a blue and gold galleon"><span class="label">Clement's ship</span></div>
     <div class="ship s2" tabindex="0"><img src="ship_ruby.png" alt="Ruby's ship, a navy and gold galleon"><span class="label">Ruby's ship</span></div>
+    <div class="ship s5" tabindex="0"><img src="ship_pirate_king.png" alt="The Pirate King's ship, red sails with gold dragon prow"><span class="label">The Pirate King's ship</span></div>
     <div class="ship s3" tabindex="0"><img src="ship_jargo.png" alt="Jargo's ship, a dark wooden galleon with cream sails"><span class="label">Jargo's ship</span></div>
     <div class="ship s4" tabindex="0"><img src="ship_evangeline.png" alt="Evangeline Corsair's ship, black sails with crimson trim"><span class="label">Evangeline Corsair's ship</span></div>
   </div></div>
