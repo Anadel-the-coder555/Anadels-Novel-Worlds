@@ -615,10 +615,14 @@ function render() {
 
   // everyone in this room, back to front
   const everyone = [...CAPTAINS, ...CREW, ...VILLAINS].filter(k => st[k].room === room).sort((a, b) => st[a].y - st[b].y);
-  everyone.forEach(drawPirate);
-  if (mode === 'story' && SCENES[storyStep].gate && R0.gateBox) {   // the brig gate, shut in front of whoever is in the cell
+  // the brig gate is shut in front of whoever is inside the cell, but behind anyone standing out in the passage
+  const gated = mode === 'story' && SCENES[storyStep].gate && R0.gateBox;
+  const cellFloor = gated ? R0.gateBox[3] * BG_H + BG_YOFF + 4 : 0;
+  everyone.filter(k => !gated || st[k].y <= cellFloor).forEach(drawPirate);
+  if (gated) {
     const [gx0, gy0, gx1, gy1] = R0.gateBox, gh = (gy1 - gy0) * BG_H, gw = gh * gateImg.width / gateImg.height;
     ctx.drawImage(gateImg, (gx0 + gx1) / 2 * worldW - gw / 2 - camX, gy0 * BG_H + BG_YOFF, gw, gh);
+    everyone.filter(k => st[k].y > cellFloor).forEach(drawPirate);
   }
   if (swordDuel) swordDuel.render(ctx, camX);
   const RR = ROOMS[room];
