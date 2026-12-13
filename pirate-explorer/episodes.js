@@ -35,13 +35,14 @@ window.createSoulmatesQuest = api => {
     if (e.final && Q.events.some(x => x.level === e.level && x !== e && x.kind !== 'crew' && !done(x.id))) return false;
     return true;
   }
-  function pickNext() {
+  // storyOnly: the "Look for trouble" button never serves the crew's just-for-fun games, only heart and plot events
+  function pickNext(storyOnly) {
     const mine = Q.events.filter(e => e.level === level());
     const heart = mine.find(e => e.kind === 'heart' && eligible(e));
     if (heart) return heart;
     const firstPlot = mine.find(e => e.kind === 'plot' && !done(e.id));   // plot events happen in order
     const plot = firstPlot && eligible(firstPlot) ? firstPlot : null;
-    const crew = mine.filter(e => e.kind === 'crew' && eligible(e)).sort((a, b) => (later[a.id] ?? -1) - (later[b.id] ?? -1));
+    const crew = storyOnly ? [] : mine.filter(e => e.kind === 'crew' && eligible(e)).sort((a, b) => (later[a.id] ?? -1) - (later[b.id] ?? -1));
     if (save.lastKind === 'plot' && crew.length) return crew[0];
     return plot || crew[0] || null;
   }
@@ -55,8 +56,8 @@ window.createSoulmatesQuest = api => {
   function lookForTrouble() {
     if (ep || hook) return;
     if (heading) { api.caption(heading.gotoHint || `Head to ${api.roomName(heading.goto)}.`, 4); return; }
-    const e = pickNext();
-    if (e) showHook(e); else api.caption('All quiet on deck… for now.', 3);
+    const e = pickNext(true);
+    if (e) showHook(e); else api.caption('All quiet on deck… for now. A crewmate might have an idea if you stop to chat.', 4);
   }
 
   // ---- the invitation card on the stage ----
