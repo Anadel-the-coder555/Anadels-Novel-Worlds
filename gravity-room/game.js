@@ -76,29 +76,21 @@ const ROOMS = {
   // The Spire City below, open sky, and a second city hanging upside down above. `unit` is the
   // height of one stage in the picture, so the place is drawn at the same scale as the street.
   sky:    { name: 'The Sky City', img: 'sky-city.jpg', unit: 724, sky: true,
-            doors: [{ x: .5, to: 'street', label: 'Back down the hill to the villa street' }] },
+            doors: [{ x: .5, to: 'street', label: 'Back down the hill to the villa street' }, { x: .82, game: 'skyline', label: 'Skyline Sprint' }] },
   school: { name: 'The Academy Hall', img: 'academy-hall.jpg',
             doors: [{ x: .13, to: 'street', label: 'Out to the street' }, { x: .52, to: 'atrium', label: 'Through to the atrium' }] },
-  atrium: { name: 'The Academy Atrium', img: 'academy-atrium.jpg', doors: [{ x: .9, to: 'school', label: 'Back to the main hall' }] },
+  atrium: { name: 'The Academy Atrium', img: 'academy-atrium.jpg', doors: [{ x: .9, to: 'school', label: 'Back to the main hall' }, { x: .42, game: 'tube', label: 'The Gravity Tube' }] },
 };
 let roomK = 'arduan', doorNear = null, pendingTo = null, fade = 0, fadeDir = 0;
 const doorLabel = d => d.label || 'Through the door to ' + ROOMS[d.to].name;
 let viewRot = 0;                             // the whole room turns over when the followed boy is upside down
 let RG = [0, 1], zeroG = false;               // room gravity for loose objects
 const boys = {};
-let objects = [], stars = [], got = 0, sparkles = [];
+let objects = [], sparkles = [];
 const keyState = { arrows: { up: 0, down: 0, left: 0, right: 0 }, wasd: { up: 0, down: 0, left: 0, right: 0 } };
 let ctrl = { arrows: 'arduan', wasd: 'lucio' };
-const cup = new GravityCup();
-let cupPlayer = 'arduan', resultShown = false;
-// the Gravity Thief adventure: who's talking, the purple streak on the street, and the runaway cat
-const adv = new Adventure();
-// The shard adventure is set aside for now: you start in free roam with every door open, and can
-// choose "Play the shard adventure" to switch it on (the choice and the progress are remembered).
-let storyOn = false;
-try { storyOn = localStorage.getItem('gravity-story-on') === '1'; } catch (_) {}
-const VOICE = { Arduan: '#7fd3ff', Lucio: '#9cf29c', Day: '#ffd36b', Lilith: '#ff8fd0', Brayden: '#b48cff', Brennan: '#ffa36b' };
-let talk = null, orb = null, fleeing = false, catchCool = 0;
+// while a 3D race is open the city holds still underneath it
+let racing = false;
 
 // ---- sound ----
 let ac = null, muted = false;
@@ -127,14 +119,12 @@ function corner(b, dir) {
   if (!b.seen[next] && next !== 'floor') { b.seen[next] = 1; say(b, next === 'ceil' ? QUIPS.ceil : QUIPS.wall); }
 }
 function jump(b, kick) {
-  if (b.k === cupPlayer && cup.running) { cup.lastSurface = b.surf; cup.skill('jump'); }
   const s = SURF[b.surf];
   b.mode = 'air'; b.g = b.surf;
   b.v = [-s.down[0] * JUMP + s.t[0] * kick, -s.down[1] * JUMP + s.t[1] * kick];
   tone([440, 660], .15, 'sine', .03, .04);
 }
 function land(b, surf) {
-  if (b.k === cupPlayer) cup.landed(surf);
   b.mode = 'surf'; b.surf = surf; b.v = [0, 0]; b.carry = 0;
   if (surf === 'floor') b.p[1] = FY; if (surf === 'ceil') b.p[1] = CY; if (surf === 'left') b.p[0] = LX; if (surf === 'right') b.p[0] = RX;
   b.p[0] = clamp(b.p[0], LX + 1, RX - 1); b.p[1] = clamp(b.p[1], CY + 1, FY - 1);
@@ -178,7 +168,6 @@ function updateBoy(b, k, pressed, dt) {
       const d = Math.abs(k[0]) >= Math.abs(k[1]) ? [Math.sign(k[0]), 0] : [0, Math.sign(k[1])];
       b.g = surfFor(d); whoosh(d[1] < 0);
       if (inSky() && b.g === 'ceil' && b.k === ctrl.arrows) say(b, QUIPS.float, .6);
-      if (b.k === cupPlayer) cup.skill('redirect');
     }
     // in the Sky City gravity is gentle: you drift up (or down) through the clouds rather than drop
     const gd = SURF[b.g].down, g = inSky() ? G * .4 : G;
@@ -237,12 +226,7 @@ addEventListener('keydown', e => {
     if (ready && !e.repeat) { e.preventDefault(); audio(); begin(); }
     return;
   }
-  if (e.key === 'Escape' && cup.active) { e.preventDefault(); pauseMatch(); return; }
-  if (talk) {
-    if (['e', 'E', 'Enter', ' '].includes(e.key) && !e.repeat && !e.target.closest?.('button')) { e.preventDefault(); audio(); nextLine(); }
-    else if (MAP[e.key] || e.key === 'Tab') e.preventDefault();
-    return;
-  }
+  if (racing) return;
   const m = MAP[e.key];
   if (m) { e.preventDefault(); audio(); if (!keyState[m[0]][m[1]]) fresh[m[0]] = true; keyState[m[0]][m[1]] = 1; return; }
   if (e.key === 'f' || e.key === 'F') { if (!e.repeat) flip(); }
@@ -251,7 +235,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'e' || e.key === 'E' || e.key === 'Enter') { if (!e.target.closest?.('button')) { e.preventDefault(); goThrough(); } }
 });
 addEventListener('keyup', e => { const m = MAP[e.key]; if (m) keyState[m[0]][m[1]] = 0; });
-addEventListener('blur', () => { clearKeys(); if (cup.active && !cup.finished) { cup.paused = true; syncMatch(); } });
+addEventListener('blur', clearKeys);
 document.querySelectorAll('.tbtn').forEach(el => {
   const k = el.dataset.k;
   el.addEventListener('pointerdown', e => { e.preventDefault(); audio(); el.setPointerCapture?.(e.pointerId); el.classList.add('held'); if (!keyState.arrows[k]) fresh.arrows = true; keyState.arrows[k] = 1; });
@@ -264,36 +248,14 @@ $('catBtn').addEventListener('click', () => { audio(); selectCharacter('cat'); }
 $('doorBtn').addEventListener('click', () => { audio(); goThrough(); });
 // on phones the door button sits right on the stage, beside the arrow pad, whenever you're at a door
 $('tdoor').addEventListener('click', () => { audio(); goThrough(); });
-$('talk').addEventListener('click', () => { audio(); nextLine(); });
-$('restartBtn').addEventListener('click', () => {
-  if (!room || cup.active || fadeDir) return;
-  audio(); adv.reset(); heard.clear(); orb = null; fleeing = false;
-  if (talk) { talk = null; $('talk').hidden = true; }
-  pendingTo = 'arduan'; fadeDir = 1; banner('The adventure begins again…');
-});
-$('storyBtn').addEventListener('click', () => {
-  if (!room || cup.active || fadeDir) return;
-  audio(); storyOn = !storyOn;
-  try { localStorage.setItem('gravity-story-on', storyOn ? '1' : '0'); } catch (_) {}
-  if (talk) { talk = null; $('talk').hidden = true; }
-  if (storyOn) {
-    heard.clear(); banner('The shard adventure is on!');
-    if (adv.i === 0) { pendingTo = 'arduan'; fadeDir = 1; return; }   // a fresh story starts in Arduan's room
-  } else banner('Free roam: every door is open');
-  spawnStars(); storyHere();
-});
 function swap() {
-  if (!room || cup.active) return;
+  if (!room || racing) return;
   const i = (CAST.indexOf(ctrl.arrows) + 1) % CAST.length;
   selectCharacter(CAST[i]);
 }
 function selectCharacter(character) {
-  if (!room || cup.active || talk) return;
-  let i = CAST.indexOf(character);
-  if (fleeing && (CAST[i] === 'cat' || CAST[(i + 1) % CAST.length] === 'cat')) {
-    if (character === 'cat') { banner('The cat is NOT letting you drive right now.'); return; }
-    i = 0;
-  }
+  if (!room || racing) return;
+  const i = CAST.indexOf(character);
   ctrl = { arrows: CAST[i], wasd: CAST[(i + 1) % CAST.length] };
   clearKeys();
   boys[ctrl.arrows].idle = 0; boys[ctrl.wasd].idle = 0;
@@ -307,10 +269,8 @@ function setRoom(k) {
 }
 const inSky = () => !!ROOMS[roomK].sky;
 function goThrough() {
-  if (cup.active) return;
-  if (!doorNear || fadeDir || talk) return;
-  const locked = storyOn && adv.lock(roomK, doorNear.to);
-  if (locked) { banner(locked); tone([220, 196], .2, 'square', .03, .1); return; }
+  if (!doorNear || fadeDir || racing) return;
+  if (doorNear.game) { startRace(doorNear.game); return; }
   pendingTo = doorNear.to; fadeDir = 1; tone([330, 440, 660], .3, 'sine', .04, .07);
 }
 function arrive() {
@@ -321,15 +281,11 @@ function arrive() {
     const b = boys[k]; Object.assign(b, { mode: 'surf', surf: 'floor', p: [clamp(dx + dir * (140 + i * 170), LX + 40, RX - 40), FY], v: [0, 0], g: 'floor', ang: 0, moving: false, facing: dir });
   });
   viewRot = 0; camX = clamp(dx - 120, 0, worldW - VW); camY = Math.max(0, worldH - VH);
-  spawnObjects(); spawnStars();
+  spawnObjects();
   banner(inSky() ? 'The Sky City · jump, then press ↑ to float up to the city above' : ROOMS[roomK].name);
-  if (storyOn && adv.step.type === 'go' && adv.step.to === roomK) stepDone(); else storyHere();
 }
 function flip() {
-  if (!room || talk) return;
-  if (cup.active && !cup.running) return;
-  if (cup.running && cup.event === 'rings') { banner('Orbit Rush stays in Zero-G — steer with the arrows!'); return; }
-  if (boys[cupPlayer]?.mode === 'air') cup.skill('flip');
+  if (!room || racing) return;
   RG = [-RG[1], RG[0]];                           // a quarter turn
   const s = surfFor(RG);
   $('gravArrow').textContent = ARROW[s];
@@ -346,9 +302,7 @@ function flip() {
   say(pick(Object.values(boys)), QUIPS.flip);
 }
 function toggleZero() {
-  if (!room || talk) return;
-  if (cup.active && (!cup.running || cup.event === 'rings')) return;
-  if (boys[cupPlayer]?.mode === 'air') cup.skill('zero-g');
+  if (!room || racing) return;
   zeroG = !zeroG;
   $('zeroBtn').setAttribute('aria-pressed', zeroG);
   if (zeroG) {
@@ -410,217 +364,43 @@ function drawObject(o) {
   ctx.restore();
 }
 
-// ---- stars to collect: on the ceiling, on the walls and in mid-air ----
-function spawnStars() {
-  const W = RX - LX;
-  // during the adventure, rooms hold the story's gravity shards instead of stars
-  if (storyOn && !adv.done) {
-    stars = (adv.shardsIn(roomK) || []).map(q => ({ x: LX + 110 + (W - 220) * q.fx, y: q.y, ph: q.i, got: false, shard: q.i }));
-    syncQuest(); return;
-  }
-  if (inSky()) {
-    // a trail of stars up through the clouds to the upside-down city
-    stars = [.12, .3, .5, .7, .88, .2, .62, .8, .4, .55].map((fx, i) => ({ x: LX + W * fx, y: FY - 160 - i * (FY - CY - 300) / 9, ph: i, got: false }));
-    got = 0; $('stars').textContent = 0; $('starTotal').textContent = stars.length; return;
-  }
-  stars = [
-    [LX + W * .2, CY + 120], [LX + W * .5, CY + 120], [LX + W * .78, CY + 120],      // ceiling
-    [LX + 125, VH * .45], [RX - 125, VH * .4],                                      // walls
-    [LX + W * .35, VH * .45], [LX + W * .62, VH * .5],                            // mid-air
-    [LX + W * .12, FY - 125], [LX + W * .9, FY - 125], [LX + W * .45, CY + 200],
-  ].map(([x, y], i) => ({ x, y, ph: i, got: false }));
-  got = 0; $('stars').textContent = 0; $('starTotal').textContent = stars.length;
-}
-function updateStars(dt) {
-  if (cup.active) return;
-  stars.forEach(s => {
-    if (s.got) return;
-    Object.values(boys).forEach(b => {
-      const c = bodyCenter(b);
-      if (s.got || Math.hypot(c[0] - s.x, c[1] - s.y) >= 95) return;
-      if (s.shard !== undefined) {
-        if (b.k !== ctrl.arrows && b.k !== ctrl.wasd) return;   // only the people you're playing can take a shard
-        s.got = true; burst(s.x, s.y, '#c9a7ff');
-        tone([523, 784, 1047, 1568], .45, 'triangle', .05, .07); say(b, ['Got it!', 'It’s humming!', 'Shard secured.'], .7);
-        banner(`Gravity shard ${adv.found + 1} of ${adv.total}!`);
-        if (adv.collect(s.shard)) stepDone(); else syncQuest();
-        return;
-      }
-      s.got = true; got++; $('stars').textContent = got;
-      tone([880, 1175, 1568], .3, 'triangle', .05, .05); say(b, QUIPS.star, .5);
-      burst(s.x, s.y, '#ffe28a');
-      if (got === stars.length) { banner('All the stars! New ones incoming…'); tone([523, 659, 784, 1047, 1319], .6, 'triangle', .05, .1); setTimeout(() => { if (!cup.active) spawnStars(); }, 2500); }
-    });
-  });
+// ---- sparkles ----
+function updateSparkles(dt) {
   sparkles.forEach(p => { p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .97; p.vy *= .97; });
   sparkles = sparkles.filter(p => p.life < .8);
 }
 function burst(x, y, col) { for (let i = 0; i < 18; i++) { const a = Math.random() * 7, v = 60 + Math.random() * 160; sparkles.push({ x, y, col, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0 }); } }
-function starPath(x, y, r, rot) { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.closePath(); }
-
-// ---- the Gravity Thief adventure ----
-const heard = new Set();
-function storyHere() {
-  // play the current step's scene once you're where it happens, then set up the room for it
-  if (!storyOn) { orb = null; fleeing = false; boys.cat.speed = 1; syncQuest(); return; }
-  const s = adv.step; if (cup.active) return;
-  const here = s.type === 'go' || s.type === 'end' || s.room === roomK;
-  if (here && !heard.has(adv.i)) { heard.add(adv.i); startTalk(s.say, s.type === 'end' ? finishAdventure : null); }
-  orb = s.type === 'chase' && roomK === 'street' ? { x: LX + (RX - LX) * s.path[0], y: 300, wp: 0, gone: 0 } : null;
-  fleeing = s.type === 'catch' && roomK === 'atrium';
-  boys.cat.speed = fleeing ? .85 : 1;
-  if (fleeing && (ctrl.arrows === 'cat' || ctrl.wasd === 'cat')) selectCharacter('arduan');
-  syncQuest();
-}
-function stepDone() {
-  adv.next(); orb = null; fleeing = false; boys.cat.speed = 1;
-  spawnStars(); storyHere();
-}
-function finishAdventure() {
-  spawnStars(); syncQuest();
-  banner('The End… for now. Free roam unlocked!');
-  tone([523, 659, 784, 1047, 1319, 1568], .7, 'triangle', .05, .1);
-}
-function syncQuest() {
-  const story = storyOn && !adv.done && !cup.active;
-  $('goal').hidden = !story;
-  if (story) {
-    const s = adv.step;
-    $('goalText').textContent = s.type === 'catch' ? `${s.goal} (${adv.got.length}/${s.count})` : s.goal;
-    $('starLabel').textContent = 'Shards'; $('stars').textContent = adv.found; $('starTotal').textContent = adv.total;
-  } else if (!cup.active) {
-    $('starLabel').textContent = 'Stars'; $('stars').textContent = got; $('starTotal').textContent = stars.length;
-  }
-  $('restartBtn').hidden = !storyOn || adv.i === 0;
-  $('storyBtn').textContent = storyOn ? 'Set the shard adventure aside' : 'Play the shard adventure';
-  $('storyBtn').setAttribute('aria-pressed', storyOn);
-}
-function startTalk(lines, after) {
-  if (!lines || !lines.length) { if (after) after(); return; }
-  talk = { lines, i: 0, shown: 0, after }; clearKeys(); showLine();
-  $('talk').hidden = false; tone([392, 523], .15, 'sine', .03, .06);
-}
-function showLine() {
-  const [who] = talk.lines[talk.i];
-  $('talkWho').textContent = who; $('talkWho').style.color = VOICE[who] || '#fff';
-  $('talkText').textContent = ''; talk.shown = 0;
-}
-function nextLine() {
-  if (!talk) return;
-  const text = talk.lines[talk.i][1];
-  if (talk.shown < text.length) { talk.shown = text.length; $('talkText').textContent = text; return; }   // first press finishes the line
-  talk.i++;
-  if (talk.i < talk.lines.length) { showLine(); tone([523], .06, 'sine', .02); return; }
-  const after = talk.after; talk = null; $('talk').hidden = true;
-  if (after) after();
-}
-function updateTalk(dt) {
-  const text = talk.lines[talk.i][1];
-  if (talk.shown >= text.length) return;
-  talk.shown = reduceMotion ? text.length : Math.min(text.length, talk.shown + dt * 55);
-  $('talkText').textContent = text.slice(0, Math.floor(talk.shown));
-}
-// the purple streak on the street keeps just ahead of you, then vanishes into the Academy road
-function updateOrb(dt) {
-  if (!orb) return;
-  const path = adv.step.path, tx = LX + (RX - LX) * path[orb.wp], me = bodyCenter(boys[ctrl.arrows]);
-  orb.x += clamp(tx - orb.x, -700 * dt, 700 * dt); orb.y = 290 + Math.sin(t * 3) * 40;
-  if (Math.random() < .5) sparkles.push({ x: orb.x, y: orb.y, col: '#c9a7ff', vx: (Math.random() - .5) * 80, vy: (Math.random() - .5) * 80, life: .3 });
-  if (Math.abs(orb.x - tx) > 4 || Math.hypot(me[0] - orb.x, me[1] - orb.y) > 300) return;
-  if (orb.wp < path.length - 1) { orb.wp++; whoosh(true); if (orb.wp === 1) say(boys[ctrl.arrows], ['It’s fast!', 'Come back here!', 'Don’t lose it!']); }
-  else { burst(orb.x, orb.y, '#c9a7ff'); burst(orb.x, orb.y, '#81fff0'); tone([784, 523, 330], .4, 'sawtooth', .03, .08); orb = null; stepDone(); }
-}
-function drawOrb() {
-  if (!orb) return;
-  const x = orb.x - camX, y = orb.y, g = ctx.createRadialGradient(x, y, 0, x, y, 70);
-  g.addColorStop(0, 'rgba(240,220,255,.95)'); g.addColorStop(.3, 'rgba(170,110,255,.6)'); g.addColorStop(1, 'rgba(120,60,220,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 70, 0, 7); ctx.fill();
-}
-// the cat runs from whoever the arrows drive: along its surface, leaping off when you get close
-function fleeAI(b, dt) {
-  const c = bodyCenter(b), p = bodyCenter(boys[ctrl.arrows]), away = [c[0] - p[0], c[1] - p[1]], d = Math.hypot(...away);
-  const k = [0, 0]; let pressed = false;
-  if (b.mode === 'surf') {
-    b.picked = false;
-    const s = SURF[b.surf];
-    if (d < 520) b.aiDir = Math.sign(dot(away, s.t)) || b.aiDir || 1;
-    if (d < 230 && Math.random() < dt * 1.2) { k[0] = -s.down[0]; k[1] = -s.down[1]; pressed = true; }
-    else { k[0] = s.t[0] * b.aiDir; k[1] = s.t[1] * b.aiDir; }
-  } else if (!zeroG && !b.picked) {
-    b.picked = true; pressed = true;
-    const d2 = Math.abs(away[0]) > Math.abs(away[1]) ? [Math.sign(away[0]), 0] : [0, Math.sign(away[1]) || -1];
-    k[0] = d2[0]; k[1] = d2[1];
-  }
-  return [k, pressed];
-}
-function updateCatch(dt) {
-  if (!fleeing) return;
-  catchCool = Math.max(0, catchCool - dt);
-  const cat = boys.cat, cc = bodyCenter(cat);
-  if (Math.random() < .4) sparkles.push({ x: cc[0], y: cc[1], col: '#c9a7ff', vx: (Math.random() - .5) * 60, vy: (Math.random() - .5) * 60, life: .2 });
-  if (catchCool) return;
-  const catcher = [boys[ctrl.arrows], boys[ctrl.wasd]].find(b => { const c = bodyCenter(b); return Math.hypot(c[0] - cc[0], c[1] - cc[1]) < 95; });
-  if (!catcher) return;
-  catchCool = 2; burst(cc[0], cc[1], '#c9a7ff');
-  banner(`Gravity shard ${adv.found + 1} of ${adv.total}!`);
-  if (adv.collect(0)) { tone([523, 784, 1047, 1568], .5, 'triangle', .05, .07); stepDone(); return; }
-  say(catcher, ['Gotcha! …Wait, no.', 'It slipped right out!', 'It wriggled free!']);
-  // the cat kicks off and the room spins as it escapes
-  cat.mode = 'air'; cat.v = [(Math.random() - .5) * 700, -500]; cat.g = 'floor';
-  flip(); syncQuest();
-}
-function drawCatGlow() {
-  if (!fleeing) return;
-  const [x, y] = bodyCenter(boys.cat), g = ctx.createRadialGradient(x - camX, y, 0, x - camX, y, 110);
-  g.addColorStop(0, `rgba(190,130,255,${.45 + .15 * Math.sin(t * 6)})`); g.addColorStop(1, 'rgba(150,90,255,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x - camX, y, 110, 0, 7); ctx.fill();
-}
-function drawShard(x, y, rot) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, 46);
-  g.addColorStop(0, 'rgba(210,180,255,.85)'); g.addColorStop(1, 'rgba(160,110,255,0)');
-  ctx.fillStyle = g; ctx.fillRect(x - 46, y - 46, 92, 92);
-  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(rot) * .3);
-  ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(11, -4); ctx.lineTo(6, 20); ctx.lineTo(-7, 18); ctx.lineTo(-12, -2); ctx.closePath();
-  ctx.fillStyle = '#b48cff'; ctx.fill(); ctx.strokeStyle = '#efe2ff'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(-2, 19); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.stroke();
-  ctx.restore();
-}
 
 // ---- main update ----
 function update(dt) {
-  if (cup.active) {
-    cup.tick(dt); syncMatch();
-    if (!cup.running) { clearKeys(); return; }
-  }
+  if (racing) return;
   if (fadeDir) {
     fade = clamp(fade + fadeDir * dt / .35, 0, 1);
     if (fadeDir === 1 && fade === 1) { arrive(); fadeDir = -1; }
     else if (fadeDir === -1 && fade === 0) fadeDir = 0;
   }
-  if (talk) { $('tdoor').hidden = true; updateTalk(dt); clearKeys(); t += dt; return; }   // the world holds still while people talk
   {
     const a = boys[ctrl.arrows]; doorNear = null;
-    if (!cup.active && !zeroG && a.mode === 'surf' && a.surf === 'floor')
+    if (!zeroG && a.mode === 'surf' && a.surf === 'floor')
       ROOMS[roomK].doors.forEach(d => { if (Math.abs(a.p[0] - d.x * worldW) < 110) doorNear = d; });
     const show = !!doorNear && !fadeDir;
     if ($('tdoor').hidden === show) $('tdoor').hidden = !show;
+    if (show) { const txt = doorNear.game ? '⚡ Race' : '▲ Go through'; if ($('tdoor').textContent !== txt) $('tdoor').textContent = txt; }
   }
   t += dt; shake = Math.max(0, shake - dt); tilt *= Math.pow(.02, dt);
   ['arrows', 'wasd'].forEach(src => {
     const b = boys[ctrl[src]], k = heldVec(src), any = k[0] || k[1];
     if (Math.abs(viewRot) > Math.PI / 2) { k[0] = -k[0]; k[1] = -k[1]; }   // screen-left stays left when the room is flipped
     if (any) b.idle = 0; else b.idle += dt;
-    if (b.idle > 6 && !(cup.active && src === 'arrows')) { const [ak, ap] = autopilot(b, dt); updateBoy(b, ak, ap, dt); }
+    if (b.idle > 6) { const [ak, ap] = autopilot(b, dt); updateBoy(b, ak, ap, dt); }
     else updateBoy(b, k, fresh[src], dt);
     fresh[src] = false;
   });
   // whoever has no keys wanders about on their own
-  CAST.filter(k => k !== ctrl.arrows && k !== ctrl.wasd).forEach(k => { const b = boys[k]; b.idle = 99; const [ak, ap] = fleeing && k === 'cat' ? fleeAI(b, dt) : autopilot(b, dt); updateBoy(b, ak, ap, dt); });
-  updateObjects(dt); updateStars(dt);
-  if (!cup.active) { updateOrb(dt); updateCatch(dt); }
-  if (cup.running) updateMatchTarget();
+  CAST.filter(k => k !== ctrl.arrows && k !== ctrl.wasd).forEach(k => { const b = boys[k]; b.idle = 99; const [ak, ap] = autopilot(b, dt); updateBoy(b, ak, ap, dt); });
+  updateObjects(dt); updateSparkles(dt);
   const a = boys[ctrl.arrows], b = boys[ctrl.wasd];
-  const focus = !cup.active && Math.abs(a.p[0] - b.p[0]) < 700 && b.idle < 6 ? (a.p[0] + b.p[0]) / 2 : a.p[0];
+  const focus = Math.abs(a.p[0] - b.p[0]) < 700 && b.idle < 6 ? (a.p[0] + b.p[0]) / 2 : a.p[0];
   camX += (clamp(focus - VW / 2, 0, worldW - VW) - camX) * Math.min(1, dt * (reduceMotion ? 20 : 4));
   camY += (clamp(bodyCenter(a)[1] - VH / 2, 0, worldH - VH) - camY) * Math.min(1, dt * (reduceMotion ? 20 : 4));
   // turn the room over when the boy the arrows move is on (or falling to) the ceiling
@@ -631,7 +411,7 @@ function update(dt) {
     : zeroG ? false
     : inSky() ? (a.g === 'ceil' ? a.p[1] < CY + 520 : flipped && a.p[1] < CY + 260)
     : a.g === 'ceil';
-  const target = cup.active ? 0 : zeroG ? (Math.abs(viewRot) > Math.PI / 2 ? Math.PI : 0) : (upside ? Math.PI : 0);
+  const target = zeroG ? (Math.abs(viewRot) > Math.PI / 2 ? Math.PI : 0) : (upside ? Math.PI : 0);
   const before = Math.abs(viewRot) > Math.PI / 2;
   viewRot = reduceMotion ? target : angTo(viewRot, target, Math.min(1, dt * 3.2));
   if (Math.abs(viewRot - target) < .002) viewRot = target;
@@ -672,7 +452,7 @@ function drawLabels() {
   // place tags, then push apart any that overlap so close friends stay readable
   ctx.font = '700 12px "Nunito Sans", sans-serif';
   const tags = Object.values(boys).map(b => {
-    const label = BOYS[b.k].name + (cup.active && b.k === cupPlayer ? ' · competing' : b.idle > 6 ? ' · wandering' : ''), w = ctx.measureText(label).width + 14, p = labelPos(b);
+    const label = BOYS[b.k].name + (b.idle > 6 ? ' · wandering' : ''), w = ctx.measureText(label).width + 14, p = labelPos(b);
     return { b, label, w, x: p.x, y: p.y };
   }).filter(g => g.x > -60 && g.x < VW + 60).sort((a, b) => a.x - b.x);
   // keep each tag over its person; if it would overlap one already placed, lift it a row
@@ -708,45 +488,20 @@ function render() {
   }
   ctx.translate(0, -camY);                      // tall places scroll up and down
   ctx.drawImage(room, -camX, 0, worldW, worldH);
-  if (cup.active) drawMatchTarget();
+  drawPortals();
   if (zeroG) { ctx.fillStyle = `rgba(170,200,255,${.08 + .04 * Math.sin(t * 2)})`; ctx.fillRect(0, camY, VW, VH); }
 
-  (cup.active ? [] : stars).forEach(s => {
-    if (s.got) return; const x = s.x - camX, y = s.y + Math.sin(t * 2 + s.ph) * 6; if (x < -40 || x > VW + 40) return;
-    if (s.shard !== undefined) { drawShard(x, y, t * 2 + s.ph); return; }
-    const g = ctx.createRadialGradient(x, y, 0, x, y, 38); g.addColorStop(0, 'rgba(255,230,140,.7)'); g.addColorStop(1, 'rgba(255,230,140,0)');
-    ctx.fillStyle = g; ctx.fillRect(x - 38, y - 38, 76, 76);
-    starPath(x, y, 16, t * 1.5 + s.ph); ctx.fillStyle = '#ffd25e'; ctx.fill(); ctx.strokeStyle = '#e8a52c'; ctx.lineWidth = 2; ctx.stroke();
-  });
   objects.forEach(drawObject);
-  if (!cup.active) { drawOrb(); drawCatGlow(); }
   Object.values(boys).forEach(drawBoy);
   sparkles.forEach(p => { ctx.globalAlpha = 1 - p.life / .8; ctx.fillStyle = p.col; ctx.fillRect(p.x - camX - 2, p.y - 2, 4, 4); });
   ctx.globalAlpha = 1;
   ctx.restore();
   drawLabels();
-  if (cup.active && !cup.running && !cup.finished) {
-    ctx.fillStyle = 'rgba(18,20,48,.55)'; ctx.fillRect(0, 0, VW, VH);
-    ctx.font = '600 52px Fredoka, sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
-    ctx.fillText(cup.paused ? 'Paused' : String(Math.ceil(cup.countdown)), VW / 2, VH / 2);
-  }
-  if (doorNear && !fadeDir && !talk) doorSign(doorNear.x * worldW, doorLabel(doorNear), storyOn && adv.lock(roomK, doorNear.to));
-  if (!cup.active && !talk) offscreenHint();
+  if (doorNear && !fadeDir) doorSign(doorNear.x * worldW, doorLabel(doorNear), doorNear.game);
   if (fade > 0) { ctx.fillStyle = `rgba(240,244,236,${fade})`; ctx.fillRect(0, 0, VW, VH); }
 }
-// arrows at the screen edge point to the shard, streak or cat you're after
-function offscreenHint() {
-  const aims = fleeing ? [bodyCenter(boys.cat)] : orb ? [[orb.x, orb.y]] : stars.filter(s => s.shard !== undefined && !s.got).map(s => [s.x, s.y]);
-  ctx.font = '700 15px "Fredoka", sans-serif'; ctx.textBaseline = 'middle';
-  aims.forEach(([wx, wy]) => {
-    const [x, y] = toScreen(wx, wy); if (x > 0 && x < VW) return;
-    const left = x <= 0, label = fleeing ? 'CAT' : orb ? 'THIEF' : 'SHARD';
-    ctx.textAlign = left ? 'left' : 'right'; ctx.fillStyle = 'rgba(40,20,80,.7)'; rr(left ? 10 : VW - 110, clamp(y, 90, VH - 60) - 16, 100, 32, 16); ctx.fill();
-    ctx.fillStyle = '#e4d4ff'; ctx.fillText(left ? `◀ ${label}` : `${label} ▶`, left ? 24 : VW - 24, clamp(y, 90, VH - 60));
-  });
-}
-function doorSign(wx, to, locked) {
-  const p = toScreen(wx, FY - H - 40), label = (locked ? '🔒 ' : '▲ ') + to, hint = locked || (isTouch() ? 'tap Go through' : 'press E');
+function doorSign(wx, to, game) {
+  const p = toScreen(wx, FY - H - 40), label = (game ? '⚡ ' : '▲ ') + to, hint = game ? (isTouch() ? 'tap Race' : 'press E to race') : (isTouch() ? 'tap Go through' : 'press E');
   ctx.font = '600 18px "Fredoka", sans-serif';
   const w = ctx.measureText(label).width + 30, bx = clamp(p[0] - w / 2, 10, VW - w - 10), by = clamp(p[1] - 40, 50, VH - 70);
   ctx.fillStyle = 'rgba(30,50,40,.2)'; rr(bx + 2, by + 3, w, 48, 14); ctx.fill();
@@ -756,122 +511,51 @@ function doorSign(wx, to, locked) {
 }
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
 
-// ---- Academy tournaments ----
+// ---- race portals: walk up to one and press E to jump into a 3D race ----
+const PORTAL = { skyline: { a: '#7ff6ff', b: '#ffd36b', tag: 'SKYLINE SPRINT' }, tube: { a: '#ff5fd2', b: '#9b6bff', tag: 'GRAVITY TUBE' } };
+function drawPortals() {
+  ROOMS[roomK].doors.filter(d => d.game).forEach(d => {
+    const P = PORTAL[d.game], x = d.x * worldW - camX, y = FY - 150;
+    if (x < -200 || x > VW + 200) return;
+    const near = doorNear === d, pulse = 1 + Math.sin(t * 4) * .04 + (near ? .08 : 0);
+    ctx.save(); ctx.translate(x, y); ctx.scale(pulse, pulse);
+    const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 190);
+    g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(.35, P.a + '88'); g.addColorStop(1, P.b + '00');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 150, 190, 0, 0, 7); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) {
+      ctx.strokeStyle = i % 2 ? P.b : P.a; ctx.lineWidth = 6 - i * 1.5;
+      ctx.beginPath(); ctx.ellipse(0, 0, 92 - i * 16, 140 - i * 22, 0, t * (2 + i) + i, t * (2 + i) + i + 4.6); ctx.stroke();
+    }
+    for (let i = 0; i < 26; i++) {
+      const a = t * 1.6 + i * .7, r = 40 + ((i * 37 + t * 60) % 90);
+      ctx.fillStyle = i % 2 ? P.a : '#ffffff';
+      ctx.fillRect(Math.cos(a) * r * .75 - 2, Math.sin(a) * r * 1.1 - 2, 4, 4);
+    }
+    ctx.restore();
+    ctx.save(); ctx.font = '700 20px "Fredoka", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+    ctx.shadowColor = P.a; ctx.shadowBlur = 16; ctx.fillText(P.tag, x, y - 210); ctx.restore();
+  });
+}
+function startRace(game) {
+  if (!window.GravityRace) { banner('The race is still warming up…'); return; }
+  racing = true; clearKeys(); doorNear = null; $('tdoor').hidden = true;
+  whoosh(true); tone([330, 494, 659, 988], .4, 'triangle', .05, .07);
+  window.GravityRace.start({
+    game, runner: ctrl.arrows, muted,
+    onExit: () => { racing = false; clearKeys(); canvas.focus?.({ preventScroll: true }); banner(ROOMS[roomK].name); },
+  });
+}
+
+// ---- input helpers ----
 function clearKeys() {
   Object.values(keyState).forEach(s => Object.keys(s).forEach(k => s[k] = 0));
   fresh.arrows = fresh.wasd = false;
 }
-function setupMatch() {
-  clearKeys(); resultShown = false; fade = fadeDir = 0; pendingTo = doorNear = null;
-  setRoom('atrium'); viewRot = 0; RG = [0, 1]; zeroG = cup.event === 'rings';
-  $('gravArrow').textContent = '↓'; $('gravArrow').style.transform = '';
-  $('zeroBtn').setAttribute('aria-pressed', zeroG);
-  CAST.forEach((k, i) => { boys[k] = makeBoy(k, clamp(280 + i * 160, LX + 100, RX - 100)); });
-  const player = boys[cupPlayer]; player.p = [worldW * .35, FY]; player.idle = 0;
-  if (zeroG) { player.mode = 'air'; player.p[1] = 390; player.ang = 0; player.spin = 0; }
-  camX = clamp(player.p[0] - VW / 2, 0, Math.max(0, worldW - VW));
-  spawnObjects(); stars = []; sparkles = [];
-  $('competition').hidden = false; $('matchResults').hidden = true; $('matchNext').hidden = true;
-  $('cupMenu').hidden = true;
-  $('starPill').hidden = true;
-  $('doorBtn').disabled = $('swapBtn').disabled = $('catBtn').disabled = true;
-  $('stars').textContent = '—'; $('starTotal').textContent = '—';
-  newMatchTarget(); syncMatch();
-  canvas.setAttribute('tabindex', '0'); canvas.focus({ preventScroll: true });
-}
-function startMatch(event, tournament) {
-  if (!room || fadeDir) return;
-  if (talk) { talk = null; $('talk').hidden = true; }
-  orb = null; fleeing = false;
-  cupPlayer = ctrl.arrows; cup.start(event, tournament); setupMatch(); syncQuest();
-}
-function newMatchTarget() {
-  const i = cup.targetIndex, b = boys[cupPlayer], span = RX - LX;
-  if (cup.event === 'rings') {
-    // Alternate climb/dive and side changes; each ring is within one camera view.
-    const x = clamp(b.p[0] + (i % 4 < 2 ? 220 : -220), LX + 140, RX - 140);
-    cup.target = { x, y: [170, 350, 220, 390][i % 4], r: 48 };
-  } else if (cup.event === 'parkour') {
-    const surface = ['ceil', 'right', 'floor', 'left', 'ceil', 'floor'][i % 6];
-    const fraction = i % 2 ? .65 : .35;
-    cup.target = { surface, x: surface === 'left' ? LX : surface === 'right' ? RX : LX + span * fraction,
-      y: surface === 'floor' ? FY : surface === 'ceil' ? CY : 280, r: 95 };
-  } else cup.target = null;
-}
-function updateMatchTarget() {
-  const target = cup.target; if (!target) return;
-  const b = boys[cupPlayer];
-  const center = cup.event === 'rings' ? bodyCenter(b) : b.p;
-  const reached = Math.hypot(center[0] - target.x, center[1] - target.y) < target.r;
-  if (reached && (cup.event === 'rings' || (!zeroG && b.mode === 'surf' && b.surf === target.surface))) {
-    cup.award(cup.event === 'rings' ? 80 : 120, cup.event === 'rings' ? 'Ring chain' : 'Zone landed');
-    cup.targetIndex++; tone([660, 880, 1320], .2, 'triangle', .04); newMatchTarget(); syncMatch();
-  }
-}
-function syncMatch() {
-  if (!cup.active) return;
-  $('matchTitle').textContent = `${cup.tournament ? `Cup ${cup.round + 1}/3` : 'Practice'} · ${GRAVITY_EVENTS[cup.event].name} · ${BOYS[cupPlayer].name}`;
-  $('matchTime').textContent = Math.ceil(cup.time);
-  $('matchScore').textContent = cup.score;
-  $('matchCombo').textContent = `Combo ×${Math.min(5, 1 + Math.floor(Math.max(0, cup.combo - 1) / 3))}`;
-  $('matchPause').textContent = cup.paused ? 'Resume' : 'Pause';
-  const instructions = cup.event === 'rings' ? 'Arrows steer in Zero-G. Pass through the numbered ring. Keep chaining within 7 seconds.' : cup.event === 'parkour' ? `Land in the ${cup.target?.surface === 'ceil' ? 'ceiling' : cup.target?.surface} zone. Jump away from a surface, release, then press a direction to redirect gravity.` : 'Jump away from your surface, redirect in mid-air, then land on a DIFFERENT surface. Add F or Z for a bigger combo. Repeated toggles count once per landing.';
-  $('matchGoal').textContent = cup.paused ? 'Paused — resume when ready. Escape also pauses.' : `${instructions}${cup.lastAward ? ' · ' + cup.lastAward : ''}`;
-  if (cup.finished && !resultShown) showMatchResults();
-}
-function showMatchResults() {
-  resultShown = true; clearKeys();
-  const final = cup.tournament && cup.round === 2;
-  const values = final ? cup.totals : [cup.score, ...GRAVITY_EVENTS[cup.event].marks];
-  const names = [BOYS[cupPlayer].name + ' (you)', 'Nova · rival mark', 'Flux · rival mark', 'Orbit · rival mark'];
-  const rows = values.map((score, i) => ({ score, name: names[i], player: i === 0 })).sort((a, b) => b.score - a.score || Number(b.player) - Number(a.player));
-  const rank = rows.findIndex(r => r.player) + 1;
-  $('matchResults').innerHTML = `<b>${final ? `Cup complete · ${['Champion', 'Runner-up', 'Third place', 'Challenger'][rank - 1]}` : `${cup.medal} · ${cup.score} points`}</b><br>Personal best for ${GRAVITY_EVENTS[cup.event].name}: ${cup.best[cup.event]}<table><thead><tr><th>Place</th><th>Competitor</th><th>Points</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.name}</td><td>${r.score}</td></tr>`).join('')}</tbody></table>${final ? `<p>${cup.history.map(h => `${GRAVITY_EVENTS[h.event].name}: ${h.score} (${h.medal})`).join(' · ')}</p>` : ''}`;
-  $('matchResults').hidden = false; $('matchNext').hidden = false; $('matchPause').disabled = true;
-  $('matchNext').textContent = cup.tournament && !final ? 'Next event' : cup.tournament ? 'Play cup again' : 'Retry event';
-  $('matchNext').focus({ preventScroll: true });
-}
-function pauseMatch() { if (!cup.active || cup.finished) return; cup.paused = !cup.paused; clearKeys(); syncMatch(); }
-function exitMatch() {
-  cup.active = false; clearKeys(); $('competition').hidden = true;
-  $('cupMenu').hidden = false;
-  $('starPill').hidden = false;
-  $('doorBtn').disabled = $('swapBtn').disabled = $('catBtn').disabled = false; $('matchPause').disabled = false;
-  zeroG = false; RG = [0, 1]; $('zeroBtn').setAttribute('aria-pressed', false); $('gravArrow').textContent = '↓';
-  CAST.forEach((k, i) => { boys[k] = makeBoy(k, clamp(320 + i * 160, LX + 40, RX - 40)); });
-  viewRot = 0; spawnObjects(); spawnStars(); banner('Back in the Academy Atrium');
-  storyHere();
-}
-function drawMatchTarget() {
-  const target = cup.target; if (!target) return;
-  const x = target.x - camX, y = target.y;
-  const color = cup.event === 'rings' ? '#81fff0' : '#dfb2ff';
-  ctx.strokeStyle = color; ctx.fillStyle = 'rgba(24,16,58,.65)'; ctx.lineWidth = 5;
-  if (cup.event === 'rings') { ctx.beginPath(); ctx.arc(x, y, target.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-  else {
-    ctx.beginPath();
-    if (target.surface === 'floor' || target.surface === 'ceil') { ctx.moveTo(x - 90, y); ctx.lineTo(x + 90, y); }
-    else { ctx.moveTo(x, y - 90); ctx.lineTo(x, y + 90); }
-    ctx.stroke();
-  }
-  ctx.font = '600 22px Fredoka,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = color;
-  ctx.fillText(String(cup.targetIndex + 1), clamp(x, 28, VW - 28), clamp(y, 60, VH - 45));
-  // A screen-edge guide keeps off-camera landing zones discoverable.
-  if (x < 0 || x > VW) ctx.fillText(x < 0 ? '◀ TARGET' : 'TARGET ▶', x < 0 ? 85 : VW - 85, 100);
-}
-$('cupStart').addEventListener('click', () => { audio(); $('matchPause').disabled = false; startMatch('rings', true); });
-document.querySelectorAll('[data-event]').forEach(b => b.addEventListener('click', () => { audio(); $('matchPause').disabled = false; startMatch(b.dataset.event, false); }));
-$('matchPause').addEventListener('click', pauseMatch);
-$('matchExit').addEventListener('click', exitMatch);
-$('matchNext').addEventListener('click', () => {
-  $('matchPause').disabled = false;
-  if (!cup.next()) cup.start(cup.tournament ? 'rings' : cup.event, cup.tournament);
-  setupMatch();
-});
 
 // ---- loop ----
 let last = 0;
-function frame(now) { const dt = Math.min(.04, (now - last) / 1000 || 0); last = now; update(dt); render(); requestAnimationFrame(frame); }
+function frame(now) { if (racing) { last = now; requestAnimationFrame(frame); return; } const dt = Math.min(.04, (now - last) / 1000 || 0); last = now; update(dt); render(); requestAnimationFrame(frame); }
 function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not load ' + src)); i.src = src; }); }
 
 (async () => {
@@ -886,10 +570,8 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
   boys.arduan = makeBoy('arduan', 320); boys.lucio = makeBoy('lucio', 560); boys.lucio.facing = -1; boys.lilith = makeBoy('lilith', 900); boys.brayden = makeBoy('brayden', 1160); boys.brayden.facing = -1; boys.day = makeBoy('day', 440); boys.brennan = makeBoy('brennan', 1020);
   boys.cat = makeBoy('cat', 740);
   boys.arduan.idle = 0; boys.lucio.idle = 0;
-  spawnObjects(); spawnStars(); storyHere();
-  $('cupStart').disabled = false;
+  spawnObjects();
   $('catBtn').disabled = false;
-  document.querySelectorAll('[data-event]').forEach(b => b.disabled = false);
   ready = true; $('loading').hidden = true; $('begin').hidden = false;
   requestAnimationFrame(now => { last = now; requestAnimationFrame(frame); });
 })();
