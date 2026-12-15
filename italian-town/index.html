@@ -26,6 +26,9 @@
   .label{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);white-space:nowrap;background:rgba(40,22,8,.88);color:#ffe9b5;padding:.35em .8em;border-radius:999px;font-size:clamp(12px,1.6vw,18px);letter-spacing:.03em;pointer-events:none}
   .back{position:fixed;z-index:5;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));background:rgba(40,22,8,.85);color:#ffe9b5;border:1px solid rgba(255,226,160,.6);border-radius:999px;padding:.6em 1.2em;font:inherit;font-size:16px;cursor:pointer}
   .back:hover{background:rgba(70,40,14,.95)}
+  .realm-home-nav{position:fixed;z-index:6;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));margin:0;display:flex;gap:8px}
+  .realm-home-nav a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:rgba(40,22,8,.85);color:#ffe9b5;border:1px solid rgba(255,226,160,.6);text-decoration:none;font:14px/1 Georgia,"Times New Roman",serif}
+  .realm-home-nav a:hover{background:rgba(70,40,14,.95)}
   .title{position:fixed;z-index:4;top:14px;left:50%;transform:translateX(-50%);background:rgba(40,22,8,.78);padding:.4em 1.1em;border-radius:999px;font-size:clamp(14px,2vw,20px);pointer-events:none;white-space:nowrap}
   .hint{position:fixed;z-index:4;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:rgba(40,22,8,.78);padding:.4em 1em;border-radius:999px;font-size:14px;pointer-events:none;white-space:nowrap}
   .arrow{position:fixed;z-index:5;top:50%;left:10px;transform:translateY(-50%);width:48px;height:64px;border:1px solid rgba(255,226,160,.6);border-radius:14px;background:rgba(40,22,8,.7);color:#ffe9b5;font-size:40px;line-height:1;cursor:pointer}
@@ -79,6 +82,7 @@
   @keyframes rock{0%,100%{transform:rotate(-.25deg) scale(1.03)}50%{transform:rotate(.25deg) scale(1.03)}}
   @keyframes rockstorm{0%,100%{transform:rotate(-.9deg) scale(1.03)}50%{transform:rotate(.9deg) scale(1.03)}}
   @keyframes shipflash{0%,91%,95%,100%{filter:brightness(1)}92%{filter:brightness(2.6)}93%{filter:brightness(1.1)}94%{filter:brightness(2)}}
+  @media (max-width:700px){.title{top:62px}}
 </style>
 </head>
 <body>
@@ -86,7 +90,7 @@
   <filter id="fx-storm" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.33 0.14 0.05 0 -0.02  0.09 0.42 0.10 0 -0.01  0.06 0.15 0.56 0 0.03  0 0 0 1 0"/></filter>
   <filter id="fx-fog" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.62 0.20 0.06 0 0.13  0.14 0.62 0.10 0 0.15  0.10 0.20 0.62 0 0.19  0 0 0 1 0"/></filter>
 </defs></svg>
-<nav class="realm-home-nav" aria-label="Home"><a href="../index.html">← All realms</a></nav>
+<nav class="realm-home-nav" aria-label="Home"><a href="../index.html">← All realms</a> <a href="../pirate-explorer/index.html">⚓ Back to Soulmates</a></nav>
 
 <!-- 1. The street -->
 <main class="scene active" id="street" aria-label="The village street">
