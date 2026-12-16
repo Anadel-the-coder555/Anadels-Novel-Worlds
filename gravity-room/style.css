@@ -133,3 +133,8 @@ html.racing,html.racing body{overflow:hidden}
 .race-touch button.on{background:rgba(127,246,255,.45)}
 @media (pointer:coarse){.race-touch{display:flex}.rh-boost kbd{display:none}}
 @media (max-width:640px){.rc-keys li{grid-template-columns:1fr}.race-card{padding:20px}}
+
+/* the link to the 3D family house, under the title */
+.house-link{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:999px;background:var(--pearl);color:var(--ink);font:600 15px/1.2 "Fredoka",sans-serif;text-decoration:none}
+.house-link:hover{background:#fff}
+.house-link:focus-visible{outline:3px solid #d8a446;outline-offset:3px}

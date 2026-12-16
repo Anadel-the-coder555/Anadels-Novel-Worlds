@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gravity Thief · The Family House</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="house.css">
+</head>
+<body>
+  <canvas id="view" aria-label="A 3D model of the family house: two floors, balconies and a garden"></canvas>
+
+  <div class="top">
+    <a class="pill back" href="index.html">← Gravity Thief</a>
+    <p class="pill where" id="where" role="status">The garden</p>
+  </div>
+  <div class="tools" role="toolbar" aria-label="House controls">
+    <button class="pill" id="btnWho" type="button">Playing: Arduan</button>
+    <button class="pill" id="btnFly" type="button" aria-pressed="false">Fly <kbd>F</kbd></button>
+    <button class="pill" id="btnLow" type="button" aria-pressed="false">Low gravity <kbd>G</kbd></button>
+    <button class="pill" id="btnCam" type="button">Camera: behind</button>
+    <button class="pill" id="btnMap" type="button" aria-pressed="true">Map <kbd>M</kbd></button>
+    <button class="pill" id="btnHome" type="button">Top of the stairs <kbd>H</kbd></button>
+  </div>
+  <canvas id="map" width="210" height="200" aria-hidden="true"></canvas>
+  <p class="toast" id="toast" aria-live="polite"></p>
+
+  <div class="stick" id="stick" aria-hidden="true"><i></i></div>
+  <div class="tbtns">
+    <button class="tb down" data-hold="down" type="button" aria-label="Fly down">▼</button>
+    <button class="tb jump" data-hold="jump" type="button" aria-label="Jump, or fly up">▲</button>
+  </div>
+
+  <section class="intro" id="intro" aria-labelledby="introTitle">
+    <div class="card">
+      <p class="kicker">Gravity Thief · 3D</p>
+      <h1 id="introTitle">The Family House</h1>
+      <p>Lucio's and Arduan's rooms by the stairs, Mom's and Day's rooms down the hall, the kitchen and the living room opening onto the big balcony. Downstairs: the front door, Mom's art studio and the garage.</p>
+      <p class="pick-label">Who's coming home?</p>
+      <div class="picks">
+        <button type="button" data-pick="arduan" aria-pressed="true">Arduan</button>
+        <button type="button" data-pick="lucio" aria-pressed="false">Lucio</button>
+        <button type="button" data-pick="day" aria-pressed="false">Day</button>
+        <button type="button" data-pick="cat" aria-pressed="false">The cat</button>
+      </div>
+      <ul class="keys">
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: walk · hold <kbd>Shift</kbd> to run</li>
+        <li>Mouse: look around (click to grab the mouse, <kbd>Esc</kbd> lets go) · scroll to zoom</li>
+        <li><kbd>Space</kbd> jump, press again in the air for a flip. Jump the railings to leap off a balcony</li>
+        <li><kbd>F</kbd> fly: <kbd>Space</kbd> up, <kbd>Shift</kbd> down. Keep going and you speed up</li>
+        <li><kbd>G</kbd> low gravity · <kbd>V</kbd> camera · <kbd>Tab</kbd> or <kbd>1</kbd>–<kbd>4</kbd> switch · <kbd>M</kbd> map</li>
+      </ul>
+      <p class="touch-help">Drag the left side to walk, the right side to look. ▲ jumps (and flies up), ▼ flies down.</p>
+      <p class="loading" id="loading" role="status">Building the house…</p>
+      <button class="go" id="go" type="button" hidden>Step inside ▶</button>
+    </div>
+  </section>
+
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+  <script type="module" src="house3d.js"></script>
+</body>
+</html>
