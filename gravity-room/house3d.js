@@ -544,7 +544,7 @@ const me = () => chars[who];
 // 2D game uses, mirrored when he walks to the left). There is no sheet from the front yet, so facing the camera,
 // flying and flipping he switches to his 3D model.
 const SHEETS = {
-  back: { src: 'arduan-back-walk.png', frames: 8, fw: 160, fh: 420, ax: 80, stride: .22, idle: 3 },
+  back: { src: 'arduan-back-walk.png', frames: 8, fw: 161, fh: 420, ax: 80.5, stride: .2, idle: 3 },   // right step, feet pass, left step, feet pass
   side: { src: 'arduan-walk.png', frames: 4, fw: 226, fh: 420, ax: 97, stride: .2, idle: 1 },
 };
 const SPRITE_H = 1.86;
