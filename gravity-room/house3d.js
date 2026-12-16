@@ -135,7 +135,7 @@ const C = hex => { const k = (THEME ? 'up' : '') + hex; if (!colorMats.has(k)) c
 const UP = 96, ZF = 15.5, MID = UP / 2;
 const mirrorRoot = new THREE.Group(); mirrorRoot.rotation.x = Math.PI; mirrorRoot.position.set(0, UP, ZF); scene.add(mirrorRoot);
 mirrorRoot.updateMatrixWorld(true);
-const WORLDS = [{ root: scene, col: [], cam: [] }, { root: mirrorRoot, col: [], cam: [] }];
+const WORLDS = [{ root: scene, col: [], cam: [], furn: [], furnCol: [] }, { root: mirrorRoot, col: [], cam: [], furn: [], furnCol: [] }];
 let W = WORLDS[0];
 const COL = WORLDS[0].col;
 const toWorld = (w, v) => (w ? v.set(v.x, UP - v.y, ZF - v.z) : v);     // in place; it is its own inverse
@@ -262,6 +262,37 @@ function railArc(cx, cz, r, a0, len, y) {
   const g = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .96, 16, 1, true, a0, len), MT.glass); g.position.set(cx, y + .48, cz); W.root.add(g);
   W.root.add(new THREE.Mesh(new THREE.TubeGeometry(new ArcCurve(cx, cz, r, a0, len, y + .99), 12, .03, 6, false), MT.trim));
   for (let i = 0; i < 5; i++) { const a = a0 + len * (i + .5) / 5, x = cx + r * Math.sin(a), z = cz + r * Math.cos(a); box(x - .12, y, z - .12, x + .12, y + .96, z + .12, MT.glass, { hidden: true }); }
+}
+
+// ---------------------------------------------------------------- furniture that can float up to the ceiling
+// Everything built between furnStart() and furnEnd() is a room's furniture, apart from what keep() wraps (things
+// fixed to the walls and ceilings: pictures, panels, ceiling rings, lights). Press I and every piece drifts up,
+// turning over as it goes, and settles on the ceiling upside down: a mirror image of the room, hanging from it.
+// Each piece turns about a level line it is mirror-symmetric about (a box about its own x axis, a flat disc on a
+// wall about the axis through it, an arc of sofa about the line through its middle), so turning it over by half a
+// turn lands it exactly where its reflection in the room's middle height would be.
+function keep(fn) {
+  const a = W.root.children.length, b = W.col.length; fn();
+  W.root.children.slice(a).forEach(o => { o.userData.fixed = true; }); W.col.slice(b).forEach(c => { c.fixed = true; });
+}
+function furnStart() { return { kids: W.root.children.length, cols: W.col.length }; }
+function furnEnd(st, Y, C) {   // Y: the floor of these rooms, C: their ceiling
+  W.root.updateMatrixWorld(true);
+  const inv = W.root.matrixWorld.clone().invert(), bb = new THREE.Box3(), r = rng(st.kids);
+  W.root.children.slice(st.kids).forEach(o => {
+    if (o.userData.fixed || o.isLight) return;
+    bb.setFromObject(o).applyMatrix4(inv); if (bb.isEmpty()) return;
+    const K = bb.getCenter(new THREE.Vector3()), f = o.userData.flip;
+    let u;
+    if (f) { u = f.u.clone(); K.x = f.x; K.z = f.z; }
+    else {
+      const flat = o.isMesh && /^(Plane|Circle)Geometry$/.test(o.geometry.type) && Math.abs(o.rotation.x) < .01;   // facing out from a wall
+      u = new THREE.Vector3(flat || o.isGroup ? 0 : 1, 0, flat || o.isGroup ? 1 : 0).applyEuler(o.rotation).setY(0);
+      if (u.lengthSq() < .01) u.set(1, 0, 0); u.normalize();
+    }
+    W.furn.push({ o, P0: o.position.clone(), Q0: o.quaternion.clone(), K, u, dy: Y + C - 2 * K.y, delay: r() * .8 });
+  });
+  W.col.slice(st.cols).forEach(b => { if (!b.fixed) W.furnCol.push({ b, y0: b.y0, y1: b.y1, Y, C }); });
 }
 
 // Everything from the garden to the furniture is built by buildWorld, twice: once on the ground, and once more
@@ -534,7 +565,8 @@ function buildWorld(mirror) {
     const sh = new THREE.Shape(), N = Math.max(10, Math.ceil(len * 12)), P = (r, a) => [cx + r * Math.sin(a), -(cz + r * Math.cos(a))];
     for (let i = 0; i <= N; i++) { const [px, py] = P(rOut, a0 + len * i / N); i ? sh.lineTo(px, py) : sh.moveTo(px, py); }
     for (let i = N; i >= 0; i--) { const [px, py] = P(rIn, a0 + len * i / N); sh.lineTo(px, py); }
-    const mesh = slabShape(sh, y, h, m);
+    const mesh = slabShape(sh, y, h, m), am = a0 + len / 2;
+    mesh.userData.flip = { u: new THREE.Vector3(Math.sin(am), 0, Math.cos(am)), x: cx, z: cz };   // it is mirror-symmetric about this line
     if (solid) for (let i = 0; i < N; i += 2) {
       const a = a0 + len * (i + 1) / N, rr = (rIn + rOut) / 2, x = cx + rr * Math.sin(a), z = cz + rr * Math.cos(a), k = (rOut - rIn) / 2;
       W.col.push({ x0: x - k, y0: y, z0: z - k, x1: x + k, y1: y + h, z1: z + k });
@@ -623,11 +655,12 @@ function buildWorld(mirror) {
     if (drawerEnd === 'e') { box(x1 - .55, y, z0 + .03, x1 - .02, y + .7, z1 - .03, drawers); box(x0 + .02, y, z0 + .05, x0 + .08, y + .7, z1 - .05, MT.white); }
     else { box(x0 + .02, y, z0 + .03, x0 + .55, y + .7, z1 - .03, drawers); box(x1 - .08, y, z0 + .05, x1 - .02, y + .7, z1 - .05, MT.white); }
   }
-  const starDisc = (x, y, z, r, m, rotY) => { const d = new THREE.Mesh(new THREE.CircleGeometry(r, 48), m); d.position.set(x, y, z); d.rotation.y = rotY; W.root.add(d); const t = new THREE.Mesh(new THREE.TorusGeometry(r + .03, .022, 6, 48), MT.gold); t.position.set(x, y, z); t.rotation.y = rotY; W.root.add(t); };
+  const starDisc = (x, y, z, r, m, rotY) => keep(() => { const d = new THREE.Mesh(new THREE.CircleGeometry(r, 48), m); d.position.set(x, y, z); d.rotation.y = rotY; W.root.add(d); const t = new THREE.Mesh(new THREE.TorusGeometry(r + .03, .022, 6, 48), MT.gold); t.position.set(x, y, z); t.rotation.y = rotY; W.root.add(t); });
 
   const y2 = F2, IN = INT / 2;
+  const upstairs = furnStart();   // everything from here to the hall plants is upstairs furniture, unless kept
   // Lucio's room (top left): navy, white and gold, with a star map over the bed and a gaming desk under the window.
-  wallPanel('x', 4.5 - IN, -1, 1.0, y2, 4.6, y2 + 2.55, MT.navy);
+  keep(() => { wallPanel('x', 4.5 - IN, -1, 1.0, y2, 4.6, y2 + 2.55, MT.navy); });
   starDisc(2.8, y2 + 1.82, 4.5 - IN - .045, .55, STARS_NAVY, Math.PI);
   luxBed(1.7, 2.2, 3.9, 4.36, 's', y2, { cover: 0x2d4f86, board: MT.navy, throwC: 0x1b3054, pillow: 0xf4f4f4 });
   nightstand(1.12, 3.9, 1.62, 4.36, y2, MT.navy); nightstand(3.98, 3.9, 4.48, 4.36, y2, MT.navy);
@@ -639,9 +672,9 @@ function buildWorld(mirror) {
   niche('z', 7 - IN, -1, 1.0, 2.35, y2, 2.4, MT.navy, 12);
   lounge(.95, .95, y2, Math.atan2(2.8 - .95, 2.5 - .95), MT.white, 0xdfe6f2);
   roundRug(2.8, 2.55, y2, 1.45, MT.navyDark);
-  ceilingRings(3.4, 2.25, 1.55, STARS_NAVY); cove(.1, .1, 7 - IN, 4.5 - IN);
+  keep(() => { ceilingRings(3.4, 2.25, 1.55, STARS_NAVY); cove(.1, .1, 7 - IN, 4.5 - IN); });
   // Arduan's room (top right): sage, white and gold, a desk under the window and the door out to his balcony.
-  wallPanel('x', 4.5 - IN, -1, 11.3, y2, 14.9, y2 + 2.55, MT.sage);
+  keep(() => { wallPanel('x', 4.5 - IN, -1, 11.3, y2, 14.9, y2 + 2.55, MT.sage); });
   luxBed(12.05, 2.2, 14.15, 4.36, 's', y2, { cover: 0xa7b79a, throwC: 0x6f8466 });
   nightstand(11.45, 3.9, 11.95, 4.36, y2); nightstand(14.25, 3.9, 14.75, 4.36, y2);
   luxDesk(11.8, .14, 14.3, .78, y2, MT.sage);
@@ -657,24 +690,24 @@ function buildWorld(mirror) {
     [[-.25, -.15], [.25, -.15], [0, .25]].forEach(([dx, dz]) => { const l = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, 1.1), MT.trim); l.position.set(dx * .6, .52, dz * .6); l.rotation.set(dz * .45, 0, -dx * .45); tg.add(l); });
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(.07, .09, .9, 16), MT.white); tube.position.y = 1.15; tube.rotation.set(0, 0, -1.0); tg.add(tube); W.root.add(tg);
   }
-  ceilingRings(13.1, 2.25, 1.55); cove(10.2 + IN, .1, 15.9, 4.5 - IN);
+  keep(() => { ceilingRings(13.1, 2.25, 1.55); cove(10.2 + IN, .1, 15.9, 4.5 - IN); });
   // Mom's room (middle left): blush and gold, a big bed under one of her own paintings, a vanity, an armchair by her balcony.
   luxBed(2.2, 4.62, 4.8, 6.9, 'n', y2, { cover: 0xe8c5c8, pillow: 0xfaf3ee, board: C(0xf1d9d2), throwC: 0xd9a6a8 });
   nightstand(1.62, 4.62, 2.12, 5.08, y2); nightstand(4.88, 4.62, 5.38, 5.08, y2);
-  picture(3.5, y2 + 1.95, 4.58, 2.2, .9, art(21, 512, 200), 's'); wallFrame('x', 4.6, 2.2, y2 + 1.3, 4.8, y2 + 2.6, .25);
+  keep(() => { picture(3.5, y2 + 1.95, 4.58, 2.2, .9, art(21, 512, 200), 's'); wallFrame('x', 4.6, 2.2, y2 + 1.3, 4.8, y2 + 2.6, .25); });
   deco(1, y2, 8.95, 2.4, y2 + .75, 9.44, MT.whiteGloss); box(1, y2, 8.95, 2.4, y2 + .75, 9.44, MT.white, { hidden: true }); trim(1, y2 + .75, 8.95, 2.4, y2 + .762, 9.44);
-  deco(1.2, y2 + .9, 9.38, 2.2, y2 + 1.9, 9.42, MT.metal); wallFrame('x', 9.37, 1.15, y2 + .85, 2.25, y2 + 1.95, .2);
+  keep(() => { deco(1.2, y2 + .9, 9.38, 2.2, y2 + 1.9, 9.42, MT.metal); wallFrame('x', 9.37, 1.15, y2 + .85, 2.25, y2 + 1.95, .2); });
   roundChair(1.7, 8.45, y2, 0, C(0xe8c5c8));
   box(4.4, y2, 8.9, 6.2, y2 + .9, 9.44, MT.white); trim(4.4, y2 + .9, 8.9, 6.2, y2 + .912, 9.44);
   lounge(.85, 5.25, y2, Math.atan2(3.5 - .85, 7.5 - 5.25), MT.white, 0xf1d9d2);
   roundRug(3.5, 7.75, y2, 1.25, C(0xf1d9d2));
   plant(6.5, 5.1, y2, 1.1);
-  ceilingRings(3.5, 7, 1.4); cove(.1, 4.5 + IN, 7 - IN, 9.5 - IN);
+  keep(() => { ceilingRings(3.5, 7, 1.4); cove(.1, 4.5 + IN, 7 - IN, 9.5 - IN); });
   // Day's room (middle right): black marble and gold, pendant globes either side of the bed, a desk and a lounge chair.
-  wallPanel('x', 4.5 + IN, 1, 11.4, y2, 15.0, y2 + 2.55, MT.blackMarble);
+  keep(() => { wallPanel('x', 4.5 + IN, 1, 11.4, y2, 15.0, y2 + 2.55, MT.blackMarble); });
   luxBed(12.1, 4.64, 14.3, 6.8, 'n', y2, { cover: 0xf4f1ea, board: MT.white, throwC: 0x1c1c21 });
   nightstand(11.52, 4.64, 12.02, 5.1, y2, MT.black, false); nightstand(14.38, 4.64, 14.88, 5.1, y2, MT.black, false);
-  pendant(11.77, 4.87, y2 + 1.05); pendant(14.63, 4.87, y2 + 1.05);
+  keep(() => { pendant(11.77, 4.87, y2 + 1.05); pendant(14.63, 4.87, y2 + 1.05); });
   box(12.4, y2 + .3, 6.95, 14.0, y2 + .45, 7.32, MT.white); [12.5, 13.9].forEach(x => deco(x - .03, y2, 6.98, x + .03, y2 + .3, 7.29, MT.trim));
   luxDesk(11, 8.8, 13, 9.44, y2, MT.black, 'w');
   deco(11.7, y2 + .77, 9.05, 12.4, y2 + .8, 9.35, MT.metal); deco(11.7, y2 + .8, 9.3, 12.4, y2 + 1.2, 9.35, MT.screen);
@@ -683,9 +716,9 @@ function buildWorld(mirror) {
   niche('z', 10.2 + IN, 1, 4.75, 7.2, y2, 2.4, MT.black, 8);
   lounge(15.15, 9.0, y2, Math.atan2(13.2 - 15.15, 7 - 9), MT.white, 0x2a2a30);
   roundRug(13.2, 7.25, y2, 1.45, MT.cream); flatRing(13.2, y2 + .02, 7.25, 1.2, MT.black, .03);
-  picture(14.7, y2 + 1.7, 9.43, 1, .7, art(5), 'n');
+  keep(() => { picture(14.7, y2 + 1.7, 9.43, 1, .7, art(5), 'n'); });
   plant(15.45, 5.0, y2);
-  ceilingRings(13.1, 7.0, 1.5, STARS_DARK); cove(10.2 + IN, 4.5 + IN, 15.9, 9.5 - IN);
+  keep(() => { ceilingRings(13.1, 7.0, 1.5, STARS_DARK); cove(10.2 + IN, 4.5 + IN, 15.9, 9.5 - IN); });
   // The kitchen (bottom left): sage cabinets with gold lines, white marble tops, an island with stools.
   {
     const zb = 9.5 + IN;
@@ -695,9 +728,9 @@ function buildWorld(mirror) {
     for (let x = .7; x < 5; x += .6) trim(x, y2 + .12, 10.222, x + .012, y2 + .8, 10.232);
     deco(1.0, y2 + .921, 9.75, 1.6, y2 + .93, 10.15, MT.metal);                        // sink
     deco(2.6, y2 + .921, 9.7, 3.4, y2 + .93, 10.2, MT.black);                          // hob
-    deco(.1, y2 + .92, zb, 5.0, y2 + 1.52, zb + .02, MT.floorMarble, { shadow: false }); // marble splashback
-    [[.1, 2.3], [3.7, 5.0]].forEach(([a, b]) => { deco(a, y2 + 1.52, zb, b, y2 + 2.6, 9.92, MT.sage); deco(a, y2 + 1.49, zb, b, y2 + 1.52, 9.88, MT.gold, { shadow: false }); for (let x = a + .55; x < b - .1; x += .55) trim(x, y2 + 1.6, 9.922, x + .012, y2 + 2.52, 9.93); });
-    deco(2.45, y2 + 1.75, zb, 3.55, y2 + 2.6, 10.05, MT.white); trim(2.45, y2 + 1.75, 10.05, 3.55, y2 + 1.8, 10.06);   // hood
+    keep(() => { deco(.1, y2 + .92, zb, 5.0, y2 + 1.52, zb + .02, MT.floorMarble, { shadow: false }); });   // marble splashback
+    keep(() => [[.1, 2.3], [3.7, 5.0]].forEach(([a, b]) => { deco(a, y2 + 1.52, zb, b, y2 + 2.6, 9.92, MT.sage); deco(a, y2 + 1.49, zb, b, y2 + 1.52, 9.88, MT.gold, { shadow: false }); for (let x = a + .55; x < b - .1; x += .55) trim(x, y2 + 1.6, 9.922, x + .012, y2 + 2.52, 9.93); }));   // wall cupboards
+    keep(() => { deco(2.45, y2 + 1.75, zb, 3.55, y2 + 2.6, 10.05, MT.white); trim(2.45, y2 + 1.75, 10.05, 3.55, y2 + 1.8, 10.06); });   // hood
     box(5.15, y2, zb, 6.9, y2 + 2.5, 10.25, MT.sage);                                    // tall cupboards, fridge and oven
     wallFrame('x', 10.262, 5.25, y2 + .1, 6.0, y2 + 2.4, .2); wallFrame('x', 10.262, 6.05, y2 + .1, 6.8, y2 + 2.4, .2);
     deco(5.35, y2 + 1.05, 10.25, 5.9, y2 + 1.55, 10.27, MT.black); deco(5.4, y2 + 1.1, 10.27, 5.85, y2 + 1.5, 10.275, MT.screen, { shadow: false });
@@ -706,21 +739,21 @@ function buildWorld(mirror) {
     deco(1.5, y2 + .02, 12.3, 4.7, y2 + .05, 12.33, MT.gold, { shadow: false }); trim(1.5, y2 + .82, 12.302, 4.7, y2 + .832, 12.31);
     ball(2.2, y2 + 1.0, 11.8, .14, C(0xf2a65a)); cyl(4.1, y2 + .93, 11.8, .12, .06, MT.trim);
     [1.95, 2.75, 3.55, 4.35].forEach(x => stool(x, 12.95, y2));
-    deco(1.6, y2 + 2.25, 11.85, 4.6, y2 + 2.3, 11.95, MT.gold, { shadow: false }); [1.8, 4.4].forEach(x => cyl(x, y2 + 2.3, 11.9, .006, ROOF - y2 - 2.3, MT.trim));
+    keep(() => { deco(1.6, y2 + 2.25, 11.85, 4.6, y2 + 2.3, 11.95, MT.gold, { shadow: false }); [1.8, 4.4].forEach(x => cyl(x, y2 + 2.3, 11.9, .006, ROOF - y2 - 2.3, MT.trim)); });
     plant(.5, 15.0, y2, 1.1); plant(6.5, 15.0, y2, .9);
-    ceilingRings(3.1, 12.4, 1.45); cove(.1, 9.5 + IN, 7 - IN, 15.4);
+    keep(() => { ceilingRings(3.1, 12.4, 1.45); cove(.1, 9.5 + IN, 7 - IN, 15.4); });
   }
   // The living room (bottom middle and right): a curved white sofa faces the TV on the right-hand wall; the dining
   // table sits between it and the kitchen under a chandelier of gold rings.
   {
     const cx = 13.5, cz = 11.45;
-    wallPanel('z', 16 - EXT / 2, -1, 9.65, y2, 12.4, y2 + 2.6, MT.sage);
-    { // the TV, showing the Sky City from the 2D game
+    keep(() => { wallPanel('z', 16 - EXT / 2, -1, 9.65, y2, 12.4, y2 + 2.6, MT.sage); });
+    keep(() => { // the TV, showing the Sky City from the 2D game
       const tv = new THREE.TextureLoader().load('sky-city.jpg'); tv.colorSpace = THREE.SRGBColorSpace; tv.repeat.set(.6, .285); tv.offset.set(.2, .03);
       deco(15.8, y2 + .97, 10.17, 15.85, y2 + 1.88, 11.88, MT.black);
       const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.62, .82), new THREE.MeshStandardMaterial({ map: tv, emissive: 0xffffff, emissiveMap: tv, emissiveIntensity: .8, roughness: .3 }));
       pic.position.set(15.795, y2 + 1.425, 11.025); pic.rotation.y = -Math.PI / 2; W.root.add(pic);
-    }
+    });
     box(15.42, y2, 10.0, 15.85, y2 + .42, 12.05, MT.whiteGloss); trim(15.42, y2 + .42, 10.0, 15.85, y2 + .432, 12.05); deco(15.4, y2 + .02, 10.02, 15.43, y2 + .05, 12.03, MT.gold, { shadow: false });
     ringSector(cx, cz, y2, .98, 1.78, Math.PI + .3, Math.PI - .6, .42, MT.white, true);           // the curved sofa
     ringSector(cx, cz, y2 + .42, 1.56, 1.8, Math.PI + .3, Math.PI - .6, .4, MT.white);
@@ -731,7 +764,7 @@ function buildWorld(mirror) {
     ball(cx + .1, y2 + .44, cz - .1, .08, MT.trim); deco(cx - .3, y2 + .37, cz, cx - .05, y2 + .4, cz + .2, C(0xc9a66b));
     [[11.95, 14.55], [13.6, 14.8]].forEach(([x, z]) => lounge(x, z, y2, Math.atan2(cx - x, cz - z), MT.sage, 0xdbe3d2));
     roundRug(cx, cz + .1, y2, 2.0, MT.cream);
-    ceilingRings(cx, cz + .1, 1.75, mat(0xe9cf98, { emissive: 0xd8b070, emissiveIntensity: .45, metalness: .3, roughness: .35 }));
+    keep(() => { ceilingRings(cx, cz + .1, 1.75, mat(0xe9cf98, { emissive: 0xd8b070, emissiveIntensity: .45, metalness: .3, roughness: .35 })); });
     // the dining table, oval, white on a gold stem, with sage chairs
     const dx = 8.6, dz = 13.15;
     cyl(dx, y2, dz, .32, .03, MT.trim); cyl(dx, y2, dz, .09, .72, MT.trim);
@@ -739,18 +772,20 @@ function buildWorld(mirror) {
     box(dx - .55, y2 + .7, dz - .95, dx + .55, y2 + .77, dz + .95, MT.white, { hidden: true });
     [[dx - .95, dz - .45], [dx - .95, dz + .45], [dx + .95, dz - .45], [dx + .95, dz + .45], [dx, dz - 1.35], [dx, dz + 1.35]].forEach(([x, z]) => roundChair(x, z, y2, Math.atan2(dx - x, dz - z), MT.sage));
     ball(dx, y2 + .86, dz, .12, MT.whiteGloss, 1, 1.2, 1); [[-.08, .05], [.07, -.04], [0, .09]].forEach(([a, b]) => ball(dx + a, y2 + 1.02, dz + b, .07, MT.bloom));
-    [.42, .66, .9].forEach((r, i) => { flatRing(dx, y2 + 1.95 + i * .18, dz, r, MT.gold, .02); for (let k = 0; k < 6 + i * 3; k++) { const a = k / (6 + i * 3) * TAU; cyl(dx + r * Math.sin(a), y2 + 1.75 + i * .18, dz + r * Math.cos(a), .006, .2, MT.trim); ball(dx + r * Math.sin(a), y2 + 1.74 + i * .18, dz + r * Math.cos(a), .035, MT.lampGlow); } });
-    cyl(dx, y2 + 2.31, dz, .008, ROOF - y2 - 2.31, MT.trim);
-    picture(12.3, y2 + 1.95, 9.57, 1.4, .7, art(42), 's'); wallFrame('x', 9.6, 11.45, y2 + 1.45, 13.15, y2 + 2.45, .2);
+    keep(() => [.42, .66, .9].forEach((r, i) => { flatRing(dx, y2 + 1.95 + i * .18, dz, r, MT.gold, .02); for (let k = 0; k < 6 + i * 3; k++) { const a = k / (6 + i * 3) * TAU; cyl(dx + r * Math.sin(a), y2 + 1.75 + i * .18, dz + r * Math.cos(a), .006, .2, MT.trim); ball(dx + r * Math.sin(a), y2 + 1.74 + i * .18, dz + r * Math.cos(a), .035, MT.lampGlow); } }));   // the chandelier
+    keep(() => { cyl(dx, y2 + 2.31, dz, .008, ROOF - y2 - 2.31, MT.trim); });
+    keep(() => { picture(12.3, y2 + 1.95, 9.57, 1.4, .7, art(42), 's'); wallFrame('x', 9.6, 11.45, y2 + 1.45, 13.15, y2 + 2.45, .2); });
     plant(7.5, 15.0, y2, 1.1); plant(15.5, 15, y2); plant(10.6, 9.95, y2, 1.1);
-    cove(10.2 + IN, 9.5 + IN, 15.9, 15.4);
+    keep(() => { cove(10.2 + IN, 9.5 + IN, 15.9, 15.4); });
   }
   // a cat bed
   cyl(10.95, F2, 15.0, .38, .12, C(0xb48cff));
   // the upstairs hall
   plant(9.8, .5, F2, 1); plant(7.35, .5, F2, .9);
+  furnEnd(upstairs, F2, ROOF);
 
   // Downstairs. The laundry (top left).
+  const downstairs = furnStart();
   [[.4, 1.1], [1.2, 1.9]].forEach(([a, b]) => { box(a, 0, .15, b, .9, .85, MT.white); const d = new THREE.Mesh(new THREE.CircleGeometry(.24, 24), MT.dark); d.position.set((a + b) / 2, .48, .86); W.root.add(d); });
   shelf(2.4, .12, 4.2, .5, 0, 1.8, 3, 9);
   cyl(5, 0, 1.5, .28, .5, C(0xd9c6a5), { solid: true });
@@ -765,14 +800,14 @@ function buildWorld(mirror) {
     [x0 + .5, x1 - .5].forEach(x => { deco(x - .25, .65, z1 - .01, x + .25, .8, z1 + .02, C(0xff4d4d)); deco(x - .25, .65, z0 - .02, x + .25, .8, z0 + .01, MT.lampGlow); });
   }
   desk(.15, 5, .9, 8, 0, MT.woodDark); shelf(.12, 8.5, .5, 11, 0, 2.0, 4, 14);
-  deco(1, 2.55, 15.1, 6, 3.0, 15.45, MT.sage);                                // the rolled-up garage door
+  keep(() => { deco(1, 2.55, 15.1, 6, 3.0, 15.45, MT.sage); });                                // the rolled-up garage door
   // The entrance hall: a coat rack, a bench for shoes, a runner rug, and the front door standing open.
-  deco(7.92, 0, 14.72, 7.98, 2.3, 15.42, MT.sage); deco(9.22, 0, 14.72, 9.28, 2.3, 15.42, MT.sage);   // the double front doors, both open
-  deco(7.98, .95, 14.8, 8.0, 1.45, 14.83, MT.trim); deco(9.2, .95, 14.8, 9.22, 1.45, 14.83, MT.trim);                               // the open front door
+  keep(() => { deco(7.92, 0, 14.72, 7.98, 2.3, 15.42, MT.sage); deco(9.22, 0, 14.72, 9.28, 2.3, 15.42, MT.sage); });   // the double front doors, both open
+  keep(() => { deco(7.98, .95, 14.8, 8.0, 1.45, 14.83, MT.trim); deco(9.2, .95, 14.8, 9.22, 1.45, 14.83, MT.trim); });                               // the open front door
   rug(8.1, 6, 9.1, 15, 0, 0x5e7d8e);
   box(9.6, 0, 13.3, 10.1, .45, 14.8, MT.woodLight);
   cyl(7.4, 0, 14.6, .03, 1.8, MT.trim); ball(7.4, 1.8, 14.6, .07, MT.trim);
-  box(7.06, 0, 8.5, 7.45, .8, 10.2, MT.woodDark); deco(7.07, 1.1, 8.8, 7.1, 2.0, 9.9, MT.metal);
+  box(7.06, 0, 8.5, 7.45, .8, 10.2, MT.woodDark); keep(() => { deco(7.07, 1.1, 8.8, 7.1, 2.0, 9.9, MT.metal); });
   plant(9.8, 6.0, 0, 1);
   // Mom's art studio (right): easels and canvases, a long table of paints, her finished work all over the walls.
   rug(10.6, 4, 15.6, 11.5, 0, 0xeee6d8);
@@ -789,10 +824,11 @@ function buildWorld(mirror) {
   box(14.9, 0, 9.2, 15.85, .85, 13.6, MT.woodLight);
   { const r = rng(5); for (let i = 0; i < 12; i++) cyl(lerp(15.05, 15.7, r()), .85, lerp(9.4, 13.4, r()), .06, .12, C([0xe86f68, 0x6cc3c9, 0xf2c14e, 0x9d7ed6, 0x3f5d8a, 0x7fbf7f][i % 6])); }
   cyl(13.2, 0, 7.6, .22, .65, MT.dark, { solid: true });
-  [[11, 1.6, .12, 1.4, 1.1], [13, 1.7, .12, 1.0, 1.4], [14.9, 1.5, .12, 1.4, 1.0]].forEach(([x, y, z, w, h], i) => picture(x, y, z, w, h, art(30 + i), 's'));
-  [[10.75, 1.6, 2.5, 1.2, .9], [10.75, 1.6, 10.4, 1.2, .9]].forEach(([x, y, z, w, h], i) => picture(x - .45, y, z, w, h, art(50 + i), 'e'));
+  keep(() => { [[11, 1.6, .12, 1.4, 1.1], [13, 1.7, .12, 1.0, 1.4], [14.9, 1.5, .12, 1.4, 1.0]].forEach(([x, y, z, w, h], i) => picture(x, y, z, w, h, art(30 + i), 's')); });
+  keep(() => { [[10.75, 1.6, 2.5, 1.2, .9], [10.75, 1.6, 10.4, 1.2, .9]].forEach(([x, y, z, w, h], i) => picture(x - .45, y, z, w, h, art(50 + i), 'e')); });
   [[10.9, 13.5], [10.9, 14.3], [11.1, 14.9]].forEach(([x, z], i) => { const g = new THREE.Group(); g.position.set(x, .5, z); g.rotation.set(0, Math.PI / 2, .2); const p = new THREE.Mesh(new THREE.PlaneGeometry(.9, 1), new THREE.MeshStandardMaterial({ map: art(60 + i), side: THREE.DoubleSide })); g.add(p); W.root.add(g); });
   plant(15.5, .5, 0, 1.2); plant(15.5, 15, 0, 1.2);
+  furnEnd(downstairs, 0, F2 - .2);
 
   // ---------------------------------------------------------------- signs over the doors
   function sign(text, color, x, y, z) { const s = nameTag(text, color); s.material.depthTest = true; s.scale.set(1.2, .3, 1); s.position.set(x, y, z); W.root.add(s); }
@@ -961,6 +997,11 @@ const clouds = [];
   for (let i = 0; i < 24; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: .85 })); s.position.set(-160 + r() * 320, MID - 14 + r() * 28, -160 + r() * 320); const k = 30 + r() * 40; s.scale.set(k, k * .5, 1); W.root.add(s); clouds.push(s); }
 }
 
+// Each collider gets an upside-down twin (y negated), used by anyone walking on the ceiling: see physics()
+const flipCol = b => { b.f.y0 = -b.y1; b.f.y1 = -b.y0; };
+WORLDS.forEach(w => { w.colF = w.col.map(b => { b.f = { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 }; flipCol(b); return b.f; }); });
+const colsOf = c => c.ceil ? WORLDS[c.world].colF : WORLDS[c.world].col;
+
 // ---------------------------------------------------------------- where am I?
 const ROOMS = [
   { f: 2, n: "Lucio's Room", r: [0, 0, 7, 4.5] }, { f: 2, n: "Arduan's Room", r: [10.2, 0, 16, 4.5] },
@@ -973,9 +1014,14 @@ const ROOMS = [
 ];
 const inR = (p, r) => p.x >= r[0] && p.x <= r[2] && p.z >= r[1] && p.z <= r[3];
 // w: which world p is in (its own coordinates): 0 the ground, 1 the upside-down house
-function whereAmI(p, w = 0) {
+// ceil: they are walking on the ceiling, so p is their feet and their head hangs h below
+function whereAmI(p, w = 0, ceil = false, h = 1.75) {
   if (p.y > 14) return 'In the clouds, between the two houses';
-  if (w) return 'Upside down · ' + whereAmI(p).replace('Upstairs · ', '').replace('Downstairs · ', '');
+  if (w) return 'Upside down · ' + whereAmI(p, 0, ceil, h).replace('Upstairs · ', '').replace('Downstairs · ', '');
+  if (ceil) {
+    const floor = p.y - h >= F2 - .4 ? 2 : 1, room = ROOMS.find(R => R.f === floor && inR(p, R.r));
+    return 'On the ceiling · ' + (room ? room.n : 'over the stairs');
+  }
   if (p.y > ROOF + 2.5) return 'Flying over the house';
   const portal = PORTALS.find(P => Math.hypot(p.x - P.x, p.z - P.z) < 4);
   if (portal && p.y < 3) return 'The ' + portal.name + ' portal';
@@ -1004,7 +1050,7 @@ CAST.forEach(k => {
   scene.add(rig.root);
   const s = startAt[k];
   chars[k] = { k, rig, tag, p: new THREE.Vector3(s.x, s.y, s.z), v: new THREE.Vector3(), yaw: s.yaw, face: s.yaw, grounded: true, airJumps: 1, phase: 0, h: k === 'cat' ? .5 : 1.75, r: k === 'cat' ? .22 : PR, wander: 0, goal: null,
-    world: 0, floating: false, drift: false, ghost: false, ghostUntil: null };
+    world: 0, floating: false, drift: false, ghost: false, ghostUntil: null, ceil: false, ceilT: 0 };
 });
 let who = 'arduan';
 const me = () => chars[who];
@@ -1017,7 +1063,7 @@ chars.arduan.sprite = new SpriteBody(scene, ARDUAN_SHEETS);
 // ---------------------------------------------------------------- movement and collisions
 function pushOut(c) {
   const p = c.p, r = c.r;
-  for (const b of WORLDS[c.world].col) {
+  for (const b of colsOf(c)) {
     if (b.y1 <= p.y + STEP || b.y0 >= p.y + c.h) continue;
     const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1);
     const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
@@ -1031,7 +1077,7 @@ function pushOut(c) {
 }
 function groundUnder(c) {
   const p = c.p, r = c.r * .8; let g = -Infinity;
-  for (const b of WORLDS[c.world].col) {
+  for (const b of colsOf(c)) {
     if (b.y1 > p.y + STEP || b.y1 <= g) continue;
     if (p.x + r < b.x0 || p.x - r > b.x1 || p.z + r < b.z0 || p.z - r > b.z1) continue;
     const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1);
@@ -1042,7 +1088,7 @@ function groundUnder(c) {
 }
 function overlapsSomething(c) {   // still inside a wall or floor (after floating through it)?
   const p = c.p, r = c.r * .9;
-  for (const b of WORLDS[c.world].col) {
+  for (const b of colsOf(c)) {
     if (b.y1 <= p.y + STEP || b.y0 >= p.y + c.h) continue;
     const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1);
     if ((p.x - cx) ** 2 + (p.z - cz) ** 2 < r * r) return true;
@@ -1051,7 +1097,7 @@ function overlapsSomething(c) {   // still inside a wall or floor (after floatin
 }
 function ceilingOver(c, from) {
   const p = c.p, r = c.r * .8; let ceil = Infinity;
-  for (const b of WORLDS[c.world].col) {
+  for (const b of colsOf(c)) {
     if (b.y0 < from + c.h - .02 || b.y0 >= ceil) continue;
     const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1);
     if ((p.x - cx) ** 2 + (p.z - cz) ** 2 > r * r) continue;
@@ -1061,12 +1107,71 @@ function ceilingOver(c, from) {
 }
 const S = { fly: false, lowG: false, cam: 'third', map: true };
 
+// ---------------------------------------------------------------- walking on the ceiling
+// Inside the house (either house), press U and gravity turns over for you alone: you fall up onto the ceiling and
+// walk about on it, head down, and the view rolls over so the ceiling is your floor. Walk off its edge into the
+// stairwell and you fall up to the next ceiling. The physics runs with every height negated against the colliders'
+// upside-down twins, so on the ceiling it's ordinary walking. The camera works in the same turned-over frame (a half
+// turn about z, so x is negated too, which keeps it a true rotation and the picture the right way round).
+const INSIDE = { x0: 0, x1: 16, z0: 0, z1: 15.5 };
+function indoors(c) {
+  const p = c.p;
+  if (p.x <= INSIDE.x0 || p.x >= INSIDE.x1 || p.z <= INSIDE.z0 || p.z >= INSIDE.z1) return false;
+  return c.ceil ? p.y > .2 && p.y < ROOF + .45 : p.y > -.05 && p.y < ROOF - .4;
+}
+function setCeil(c, on, quiet = false) {
+  if (on === c.ceil) return true;
+  const mine = c === me();
+  if (on) {
+    if (c.floating || c.drift) { if (mine && !quiet) toast('Land first, then you can walk on the ceiling'); return false; }
+    if (!indoors(c)) { if (mine && !quiet) toast('Ceiling walking only works indoors: go inside the house first'); return false; }
+    if (mine && S.fly) setFly(false, true);
+    // turn over in place: your feet go where your head was (or up to the ceiling, if that's nearer)
+    c.p.y = Math.min(c.p.y + c.h, ceilingOver(c, c.p.y));
+  } else c.p.y -= c.h;
+  c.ceil = on; c.v.y = 0; c.grounded = false; c.flip = 0; c.goal = null; c.airJumps = 1;
+  if (reduceMotion) c.ceilT = on ? 1 : 0;
+  if (mine) {
+    // keep the view where it was, then roll it over smoothly (as when crossing to the other house)
+    yaw = -yaw; pitch = clamp(-pitch, -1.35, 1.2); roll = Math.PI; camShiftPending = true;
+    ceilUI();
+    if (!quiet) toast(on ? (FURN.on ? 'Up you go! Walking on the ceiling, with the furniture' : 'Up you go! Walking on the ceiling. Press I to float the furniture up too') : 'Back on the floor');
+  }
+  return true;
+}
+function ceilUI() { const on = me().ceil; hud.ceil.setAttribute('aria-pressed', on); hud.ceil.firstChild.textContent = on ? 'On the ceiling ' : 'Ceiling walk '; }
+
+// ---------------------------------------------------------------- the furniture floats up (see furnEnd)
+const FURN = { on: false, k: 0, up: false };
+const easeIO = s => s * s * (3 - 2 * s), fq = new THREE.Quaternion();
+function setFurniture(on) {
+  FURN.on = on; hud.furn.setAttribute('aria-pressed', on);
+  toast(on ? 'The furniture is floating up… it lands on the ceilings upside down' : 'The furniture is drifting back down to the floors');
+}
+function furniture(dt) {
+  const goal = FURN.on ? 1 : 0; if (FURN.k === goal) return;
+  FURN.k = reduceMotion ? goal : clamp(FURN.k + (goal ? dt : -dt) / 3.4, 0, 1);
+  WORLDS.forEach(w => w.furn.forEach(p => {
+    const s = easeIO(clamp(FURN.k * 1.8 - p.delay, 0, 1));
+    fq.setFromAxisAngle(p.u, Math.PI * s);
+    p.o.quaternion.copy(p.Q0).premultiply(fq);
+    p.o.position.copy(p.P0).sub(p.K).applyQuaternion(fq).add(p.K); p.o.position.y += p.dy * s;
+  }));
+  // what you bump into and stand on moves over once it's mostly there
+  const up = FURN.k > .6;
+  if (up !== FURN.up) {
+    FURN.up = up;
+    WORLDS.forEach(w => w.furnCol.forEach(e => { e.b.y0 = up ? e.Y + e.C - e.y1 : e.y0; e.b.y1 = up ? e.Y + e.C - e.y0 : e.y1; flipCol(e.b); }));
+  }
+}
+
 // ---------------------------------------------------------------- floating between the two houses
 // Press R (or ⇅) and you float straight up, through ceilings and roofs, like a balloon. Halfway, in the clouds, the
 // world turns over: the house you left is now overhead, and you drift gently down onto the other one and land.
 // Press R again on the way up to stop and drift back down.
 const FLOAT_V = 9;
 function startFloat(c) {
+  if (c.ceil) setCeil(c, false, true);
   if (c.floating) { c.floating = false; c.drift = c.p.y > 4; if (c === me()) { floatUI(); toast('Stopped floating: drifting back down'); } return; }
   c.floating = true; c.grounded = false; c.v.y = Math.max(c.v.y, 2.5); c.goal = null;
   if (c === me()) {
@@ -1096,7 +1201,9 @@ function landed(c) {
 }
 
 function physics(c, dt, wish, up, down, jumpPressed) {
-  const flying = S.fly && c === me(), J = c.k === 'cat' ? 7.2 : 8.1;
+  const inv = c.ceil;   // on the ceiling: run everything below with heights negated (see colsOf)
+  if (inv) { c.p.y = -c.p.y; c.v.y = -c.v.y; }
+  const flying = S.fly && c === me() && !inv, J = c.k === 'cat' ? 7.2 : 8.1;
   // drifting between the houses, gravity is gentle and you come down slowly
   const G = c.drift ? 5 : S.lowG ? 7 : 22, fall = c.drift ? -7.5 : -34;
   const passing = c.floating || (c.ghostUntil != null && c.p.y > c.ghostUntil);
@@ -1130,6 +1237,12 @@ function physics(c, dt, wish, up, down, jumpPressed) {
   }
   // after floating through a wall or a floor, walls only work again once you are clear of them
   c.ghost = passing || (c.ghost && overlapsSomething(c));
+  if (inv) {
+    c.p.y = -c.p.y; c.v.y = -c.v.y;
+    // wandered outside (or fell up out of the house)? gravity is the right way up again out there
+    if (!indoors(c)) { setCeil(c, false, true); if (c === me()) toast('Outside the house, gravity pulls the usual way again'); }
+    return;
+  }
   // halfway up, in the clouds, you turn over into the other world
   if (c.p.y > MID) crossOver(c);
   if (c.world) {
@@ -1145,7 +1258,7 @@ function physics(c, dt, wish, up, down, jumpPressed) {
 
 // ---------------------------------------------------------------- input
 const keys = new Set(), tapped = new Set();
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyF', 'KeyG', 'KeyV', 'KeyM', 'Tab', 'KeyH', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyR']);
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyF', 'KeyG', 'KeyV', 'KeyM', 'Tab', 'KeyH', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyR', 'KeyU', 'KeyI']);
 addEventListener('keydown', e => {
   if (!started || e.target.closest?.('input,textarea')) return;
   if (GAME_KEYS.has(e.code)) e.preventDefault();
@@ -1193,10 +1306,11 @@ if (touchMode) {
 
 // ---------------------------------------------------------------- HUD
 const $ = id => document.getElementById(id);
-const hud = { where: $('where'), fly: $('btnFly'), float: $('btnFloat'), low: $('btnLow'), cam: $('btnCam'), who: $('btnWho'), map: $('btnMap'), toast: $('toast'), mapCv: $('map') };
+const hud = { where: $('where'), fly: $('btnFly'), float: $('btnFloat'), low: $('btnLow'), cam: $('btnCam'), who: $('btnWho'), map: $('btnMap'), toast: $('toast'), mapCv: $('map'), ceil: $('btnCeil'), furn: $('btnFurn') };
 let toastT = 0;
 function toast(msg) { hud.toast.textContent = msg; hud.toast.classList.add('show'); toastT = 2.2; }
 function setFly(on, quiet = false) {
+  if (on && me().ceil) setCeil(me(), false, true);
   S.fly = on; hud.fly.setAttribute('aria-pressed', on); document.body.classList.toggle('flying', on);
   if (on && me().floating) { me().floating = false; floatUI(); }
   if (!quiet) toast(on ? (touchMode ? 'Flying! ▲ to rise, ▼ to sink. Keep going to build up speed' : 'Flying! Space to rise, Shift to sink. Hold a direction to build up speed') : 'Flying off: back down to earth');
@@ -1209,8 +1323,8 @@ function setLow(on) { S.lowG = on; hud.low.setAttribute('aria-pressed', on); toa
 function setCam() { S.cam = S.cam === 'third' ? 'first' : 'third'; hud.cam.textContent = S.cam === 'third' ? 'Camera: behind' : 'Camera: eyes'; toast(S.cam === 'first' ? 'Seeing through their eyes' : 'Camera behind'); }
 function setWho(k) {
   const prev = me(); prev.v.set(0, prev.v.y, 0); who = k; const c = me(); c.goal = null;
-  yaw = c.face; roll = 0; hud.who.textContent = 'Playing: ' + LOOKS[k].name; floatUI();
-  toast('Now playing as ' + LOOKS[k].name + (c.world ? ', up in the upside-down house' : ''));
+  yaw = c.ceil ? -c.face : c.face; roll = 0; hud.who.textContent = 'Playing: ' + LOOKS[k].name; floatUI(); ceilUI();
+  toast('Now playing as ' + LOOKS[k].name + (c.world ? ', up in the upside-down house' : '') + (c.ceil ? ', on the ceiling' : ''));
 }
 function setMap() { S.map = !S.map; hud.map.setAttribute('aria-pressed', S.map); hud.mapCv.hidden = !S.map; }
 hud.fly.addEventListener('click', () => setFly(!S.fly));
@@ -1219,18 +1333,21 @@ hud.low.addEventListener('click', () => setLow(!S.lowG));
 hud.cam.addEventListener('click', setCam);
 hud.who.addEventListener('click', () => setWho(CAST[(CAST.indexOf(who) + 1) % CAST.length]));
 hud.map.addEventListener('click', setMap);
-$('btnHome').addEventListener('click', () => { const c = me(); c.p.set(8.6, F2, .6); c.v.set(0, 0, 0); c.floating = c.drift = c.ghost = false; floatUI(); yaw = Math.PI; toast('Back to the top of the stairs'); });
+hud.ceil.addEventListener('click', () => setCeil(me(), !me().ceil));
+hud.furn.addEventListener('click', () => setFurniture(!FURN.on));
+$('btnHome').addEventListener('click', () => { const c = me(); if (c.ceil) { setCeil(c, false, true); roll = 0; camShiftPending = false; } c.p.set(8.6, F2, .6); c.v.set(0, 0, 0); c.floating = c.drift = c.ghost = false; floatUI(); yaw = Math.PI; pitch = -.12; toast('Back to the top of the stairs'); });
 
 // the floor plan in the corner, drawn from the room list, with you on it
 const mctx = hud.mapCv.getContext('2d');
 function drawMap(c) {
-  const W = hud.mapCv.width, H = hud.mapCv.height, s = W / 21, ox = 2.3, oz = 1.6, floor = c.p.y >= F2 - .4 && c.p.y < ROOF + 1 ? 2 : 1;
+  const bodyY = o => o.ceil ? o.p.y - o.h : o.p.y;   // on the ceiling, go by where their head is
+  const W = hud.mapCv.width, H = hud.mapCv.height, s = W / 21, ox = 2.3, oz = 1.6, floor = bodyY(c) >= F2 - .4 && bodyY(c) < ROOF + 1 ? 2 : 1;
   const X = x => (x + ox) * s, Z = z => (z + oz) * s;
   mctx.clearRect(0, 0, W, H);
   mctx.fillStyle = 'rgba(14,20,24,.72)'; mctx.beginPath(); mctx.roundRect(0, 0, W, H, 14); mctx.fill();
   mctx.font = '600 10px Fredoka, sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
   ROOMS.filter(R => R.f === floor).forEach(R => {
-    const [a, b, cc, d] = R.r, here = inR(c.p, R.r) && whereAmI(c.p, c.world).endsWith(R.n);
+    const [a, b, cc, d] = R.r, here = inR(c.p, R.r) && whereAmI(c.p, c.world, c.ceil, c.h).endsWith(R.n);
     mctx.fillStyle = R.out ? 'rgba(160,190,210,.18)' : here ? 'rgba(255,211,107,.35)' : 'rgba(255,255,255,.08)';
     mctx.fillRect(X(a), Z(b), (cc - a) * s, (d - b) * s);
     mctx.strokeStyle = 'rgba(255,255,255,.55)'; mctx.lineWidth = 1; mctx.strokeRect(X(a), Z(b), (cc - a) * s, (d - b) * s);
@@ -1239,7 +1356,7 @@ function drawMap(c) {
   mctx.fillStyle = 'rgba(255,255,255,.25)'; mctx.fillRect(X(STAIR.x0), Z(STAIR.zTop), (STAIR.x1 - STAIR.x0) * s, (STAIR.zBot - STAIR.zTop) * s);
   mctx.fillStyle = '#cfd8dc'; mctx.font = '700 10px Fredoka, sans-serif'; mctx.textAlign = 'left'; mctx.fillText((c.world ? 'UPSIDE DOWN · ' : '') + (floor === 2 ? 'SECOND FLOOR' : 'FIRST FLOOR'), 8, H - 9);
   CAST.forEach(k => {
-    const o = chars[k], of = o.p.y >= F2 - .4 && o.p.y < ROOF + 1 ? 2 : 1; if ((of !== floor || o.world !== c.world) && o !== c) return;
+    const o = chars[k], of = bodyY(o) >= F2 - .4 && bodyY(o) < ROOF + 1 ? 2 : 1; if ((of !== floor || o.world !== c.world) && o !== c) return;
     const x = X(o.p.x), y = Z(o.p.z); if (x < 0 || y < 0 || x > W || y > H) return;
     mctx.fillStyle = LOOKS[k].tag; mctx.beginPath();
     if (o === c) { const a = o.face; mctx.moveTo(x - Math.sin(a) * 7, y - Math.cos(a) * 7); mctx.lineTo(x + Math.cos(a) * 4.5 + Math.sin(a) * 3, y - Math.sin(a) * 4.5 + Math.cos(a) * 3); mctx.lineTo(x - Math.cos(a) * 4.5 + Math.sin(a) * 3, y + Math.sin(a) * 4.5 + Math.cos(a) * 3); mctx.closePath(); mctx.fill(); mctx.strokeStyle = '#fff'; mctx.stroke(); }
@@ -1309,6 +1426,7 @@ function sparkle(dt) {
 // ---------------------------------------------------------------- the loop
 const camRay = new THREE.Raycaster(), tmpV = new THREE.Vector3(), target = new THREE.Vector3();
 const lc = new THREE.PerspectiveCamera(), MQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+const MZ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);   // the ceiling walker's frame
 const camLocal = [new THREE.Vector3(), new THREE.Vector3()];   // where the camera is, in each world's own coordinates
 const FOG_DAY = new THREE.Color(0xd6e6f2), FOG_DUSK = new THREE.Color(0xc7b6ef);
 let upMix = 0;   // 0: you're on the ground, 1: you're up in the upside-down house. Light and sky follow it.
@@ -1342,6 +1460,8 @@ function step(dt) {
   if (tapped.has('Tab')) setWho(CAST[(CAST.indexOf(who) + 1) % CAST.length]);
   ['Digit1', 'Digit2', 'Digit3', 'Digit4'].forEach((d, i) => { if (tapped.has(d) && CAST[i] !== who) setWho(CAST[i]); });
   if (tapped.has('KeyR')) startFloat(me());
+  if (tapped.has('KeyU')) setCeil(me(), !me().ceil);
+  if (tapped.has('KeyI')) setFurniture(!FURN.on);
   if (tapped.has('Space') && S.fly) tapped.delete('Space');
 
   // movement relative to where the camera looks
@@ -1355,6 +1475,7 @@ function step(dt) {
   const wish = new THREE.Vector3(fx, 0, fz);
   if (wish.lengthSq() > 1) wish.normalize();
   wish.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+  if (c.ceil) wish.x = -wish.x;   // yaw is measured in the turned-over frame up there
   const up = keys.has('Space') || touchHeld.has('jump'), down = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyC') || touchHeld.has('down');
   physics(c, dt, wish, up, down, tapped.has('Space'));
   tapped.clear();
@@ -1362,6 +1483,7 @@ function step(dt) {
 
   // everyone else
   CAST.forEach(k => { if (k !== who) npc(chars[k], dt); });
+  furniture(dt);
 
   // animate
   CAST.forEach(k => {
@@ -1371,37 +1493,41 @@ function step(dt) {
     const flying = S.fly && k === who && !o.grounded;
     const mode = flying ? 'air' : !o.grounded ? (o.flip > 0 ? 'tuck' : 'air') : hs > .4 ? 'run' : 'idle';
     pose(o.rig, mode, o.phase, hs * 2.6, dt, t);
-    o.rig.root.position.copy(o.p);
-    o.rig.root.rotation.set(0, o.face, 0);
+    // on the ceiling the body hangs from the feet; turning over, it rolls about its middle
+    o.ceilT = reduceMotion ? (o.ceil ? 1 : 0) : clamp(o.ceilT + (o.ceil ? dt : -dt) * 2.4, 0, 1);
+    const phi = Math.PI * easeIO(o.ceilT), mid = o.p.y + (o.ceil ? -o.h : o.h) / 2;
+    o.rig.root.rotation.set(0, o.face, phi);
+    o.rig.root.position.set(o.p.x, mid, o.p.z).sub(tmpV.set(0, o.h / 2, 0).applyEuler(o.rig.root.rotation));
     if (flying) o.rig.pivot.rotation.x += ((hs > 1 ? -.9 * Math.min(1, hs / 14) : 0) - o.rig.pivot.rotation.x) * damp(dt, 6);
     else if (o.flip > 0) { o.flip = Math.max(0, o.flip - dt * 1.9); o.rig.pivot.rotation.x = (1 - o.flip) * -TAU; if (o.flip === 0 || o.grounded) { o.flip = 0; o.rig.pivot.rotation.x = 0; } }
     else o.rig.pivot.rotation.x *= 1 - damp(dt, 10);
     o.tag.visible = k !== who;
-    const asSprite = !!o.sprite?.update({ pos: o.p, face: o.face, camera: { position: camLocal[o.world] }, speed: hs, dt, grounded: o.grounded, hide: flying || o.flip > 0 || mode === 'tuck' || (S.cam === 'first' && k === who) });
+    const asSprite = !!o.sprite?.update({ pos: o.p, face: o.face, camera: { position: camLocal[o.world] }, speed: hs, dt, grounded: o.grounded, hide: flying || o.flip > 0 || mode === 'tuck' || (S.cam === 'first' && k === who) || (o.ceilT > 0 && o.ceilT < 1), roll: o.ceil ? Math.PI : 0, mirror: o.ceil });
     o.rig.pivot.visible = !asSprite;
   });
 
   // camera: worked out in the coordinates of the world you're in (lc), then carried into the sky if that's the
   // upside-down house. Up there "up" is the world's down, so the upside-down house looks the right way up to you.
-  const eye = c.k === 'cat' ? .45 : 1.6, w = c.world;
-  target.set(c.p.x, c.p.y + eye, c.p.z);
+  // On the ceiling it's worked out in a frame turned over about z (x and y negated: F below), then turned back.
+  const eye = c.k === 'cat' ? .45 : 1.6, w = c.world, inv = c.ceil, F = v => (inv ? v.set(-v.x, -v.y, v.z) : v);
+  target.set(inv ? -c.p.x : c.p.x, (inv ? -c.p.y : c.p.y) + eye, c.p.z);
   const first = S.cam === 'first';
   c.rig.root.visible = !first;
   if (first) {
     lc.position.copy(target);
     lc.rotation.set(pitch, yaw, 0, 'YXZ');
-    if (Math.hypot(c.v.x, c.v.z) > .3 && !S.fly) c.face = yaw;
+    if (Math.hypot(c.v.x, c.v.z) > .3 && !S.fly) c.face = inv ? -yaw : yaw;
   } else {
     const dir = tmpV.set(Math.sin(yaw) * Math.cos(-pitch), Math.sin(-pitch), Math.cos(yaw) * Math.cos(-pitch)).normalize();
-    camRay.set(toWorld(w, target.clone()), dirToWorld(w, dir.clone())); camRay.far = camDist;
+    camRay.set(toWorld(w, F(target.clone())), dirToWorld(w, F(dir.clone()))); camRay.far = camDist;
     const hit = camRay.intersectObjects(WORLDS[w].cam, false)[0];
     const want = hit ? Math.max(.35, hit.distance - .25) : camDist;
     camNow = want < camNow ? want : lerp(camNow, want, damp(dt, 4));
     lc.position.copy(target).addScaledVector(dir, camNow);
     lc.lookAt(target.x, target.y + (camNow < 1 ? 0 : .1), target.z);
   }
-  camera.position.copy(toWorld(w, lc.position.clone()));
-  camera.quaternion.copy(lc.quaternion); if (w) camera.quaternion.premultiply(MQ);
+  camera.position.copy(toWorld(w, F(lc.position.clone())));
+  camera.quaternion.copy(lc.quaternion); if (inv) camera.quaternion.premultiply(MZ); if (w) camera.quaternion.premultiply(MQ);
   // crossing over: the view starts where it was and rolls the world over around you
   if (camShiftPending) { camShift.copy(prevCam).sub(camera.position); camShiftPending = false; }
   camera.position.add(camShift); camShift.multiplyScalar(1 - damp(dt, 2.2));
@@ -1418,7 +1544,7 @@ function step(dt) {
   skyMat.uniforms.flip.value = 1 - 2 * upMix; scene.fog.color.lerpColors(FOG_DAY, FOG_DUSK, upMix);
 
   // HUD
-  hud.where.textContent = whereAmI(c.p, c.world);
+  hud.where.textContent = whereAmI(c.p, c.world, c.ceil, c.h);
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) hud.toast.classList.remove('show'); }
   if (S.map) drawMap(c);
 }
@@ -1461,4 +1587,4 @@ if (reduceMotion) t = 1;
 requestAnimationFrame(frame);
 
 // a handle for checking the house from the console or a test page
-window.House3D = { chars, COL, WORLDS, UP, MID, ROOMS, PORTALS, playPortal, whereAmI, physics, startFloat, crossOver, S, get racing() { return racing; }, get who() { return who; }, setWho, setFly, setLow, step, view(y, p = pitch) { yaw = y; pitch = p; } };
+window.House3D = { chars, COL, WORLDS, UP, MID, ROOMS, PORTALS, playPortal, whereAmI, physics, startFloat, crossOver, S, get racing() { return racing; }, get who() { return who; }, setWho, setFly, setLow, setCeil, setFurniture, FURN, indoors, step, view(y, p = pitch) { yaw = y; pitch = p; } };

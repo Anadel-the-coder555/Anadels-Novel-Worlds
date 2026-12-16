@@ -38,10 +38,11 @@ export class SpriteBody {
   get ready() { return Object.values(this.parts).every(p => p.ready); }
   // Draw for this frame. Returns what it showed ({ view, frame, flip }), or null if hidden or still loading.
   // pace: how fast the legs go, in m/s (defaults to speed; the races cap it so he doesn't blur).
-  // roll: a turn about the view axis, for running on walls or upside down.
-  update({ pos, face, camera, speed = 0, dt = 0, grounded = true, hide = false, pace = speed, roll = 0 }) {
+  // roll: a turn about the view axis, for running on walls or upside down. mirror: swap which way the side sheet
+  // faces, for a camera that is itself turned upside down (walking on a ceiling).
+  update({ pos, face, camera, speed = 0, dt = 0, grounded = true, hide = false, pace = speed, roll = 0, mirror = false }) {
     this.dist += pace * dt;
-    const { view, flip } = viewOf(face, pos, camera.position), part = this.parts[view];
+    const v = viewOf(face, pos, camera.position), view = v.view, flip = v.flip !== mirror, part = this.parts[view];
     if (hide || !part || !part.ready) { this.g.visible = false; return null; }
     Object.values(this.parts).forEach(p => { p.m.visible = p === part; });
     const S = part.S;
@@ -50,7 +51,7 @@ export class SpriteBody {
     part.tex.offset.set((flip ? frame + 1 : frame) / S.frames, 0);
     part.m.position.x = (flip ? -1 : 1) * (S.fw / 2 - S.ax) / S.fw * part.w;
     this.g.position.copy(pos);
-    this.g.rotation.set(0, Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z), roll, 'ZYX');
+    this.g.rotation.set(0, Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z), roll, 'YXZ');
     this.g.visible = true;
     return { view, frame, flip };
   }
