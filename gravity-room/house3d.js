@@ -8,7 +8,7 @@
 // y is up. The house fills x 0–16, z 0–15.5. The first floor is at y 0, the second floor at y 3.2.
 import * as THREE from 'three';
 import { LOOKS, makeRig, pose, canvasTex, nameTag } from './cast3d.js';
-import { SpriteBody, ARDUAN_SHEETS } from './sprite3d.js';
+import { SpriteBody, PHOTO_SHEETS } from './sprite3d.js';
 import './race3d.js';   // the two 3D races: walk into a portal in the garden to start one (window.GravityRace)
 import { Arcade } from './arcade3d.js';   // the Gravity Arcade: three more games through portals in the garden
 
@@ -990,12 +990,12 @@ function whereAmI(p, w = 0) {
 }
 
 // ---------------------------------------------------------------- the family
-const CAST = ['arduan', 'lucio', 'day', 'cat'];
+const CAST = ['arduan', 'lucio', 'day', 'lilith', 'cat'];   // Lilith is over visiting; she hangs out in the living room
 const PR = .3, STEP = .36;
 const chars = {};
 const startAt = {
   arduan: { x: 8.6, y: 0, z: 26, yaw: 0 }, lucio: { x: 4.2, y: F2, z: 2.6, yaw: 1.2 },
-  day: { x: 12.4, y: F2, z: 7.2, yaw: -2.2 }, cat: { x: 13.6, y: F2, z: 13.6, yaw: 2.4 },
+  day: { x: 12.4, y: F2, z: 7.2, yaw: -2.2 }, lilith: { x: 12.2, y: F2, z: 12.6, yaw: -.6 }, cat: { x: 13.6, y: F2, z: 13.6, yaw: 2.4 },
 };
 CAST.forEach(k => {
   const rig = makeRig(k), tag = nameTag(LOOKS[k].name, LOOKS[k].tag);
@@ -1009,10 +1009,10 @@ CAST.forEach(k => {
 let who = 'arduan';
 const me = () => chars[who];
 
-// ---------------------------------------------------------------- Arduan's walk sheets
-// Arduan walks as a cut-out from his photo walk sheets (front, back and side; see sprite3d.js), turned to face
-// the camera. Flying and flipping he switches to his 3D model, since the sheets only walk.
-chars.arduan.sprite = new SpriteBody(scene, ARDUAN_SHEETS);
+// ---------------------------------------------------------------- photo walk sheets
+// Arduan and Lilith walk as cut-outs from their photo walk sheets (front, back and side; see sprite3d.js), turned to
+// face the camera. Flying and flipping they switch to their 3D models, since the sheets only walk.
+CAST.forEach(k => { if (PHOTO_SHEETS[k]) chars[k].sprite = new SpriteBody(scene, PHOTO_SHEETS[k]); });
 
 // ---------------------------------------------------------------- movement and collisions
 function pushOut(c) {
@@ -1145,7 +1145,7 @@ function physics(c, dt, wish, up, down, jumpPressed) {
 
 // ---------------------------------------------------------------- input
 const keys = new Set(), tapped = new Set();
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyF', 'KeyG', 'KeyV', 'KeyM', 'Tab', 'KeyH', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyR']);
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyF', 'KeyG', 'KeyV', 'KeyM', 'Tab', 'KeyH', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'KeyR']);
 addEventListener('keydown', e => {
   if (!started || e.target.closest?.('input,textarea')) return;
   if (GAME_KEYS.has(e.code)) e.preventDefault();
@@ -1248,7 +1248,7 @@ function drawMap(c) {
 }
 
 // ---------------------------------------------------------------- the others: they potter about their own rooms
-const HOME = { arduan: [10.8, .6, 15.4, 4], lucio: [2.6, .6, 6.4, 4], day: [10.9, 4.9, 15, 8.4], cat: [8, 10, 15, 15] };
+const HOME = { arduan: [10.8, .6, 15.4, 4], lucio: [2.6, .6, 6.4, 4], day: [10.9, 4.9, 15, 8.4], lilith: [8.6, 10.6, 15, 14.8], cat: [8, 10, 15, 15] };
 function npc(c, dt) {
   c.wander -= dt;
   const box4 = HOME[c.k], homeFloor = c.p.y >= F2 - .4;
@@ -1340,7 +1340,7 @@ function step(dt) {
   if (tapped.has('KeyM')) setMap();
   if (tapped.has('KeyH')) $('btnHome').click();
   if (tapped.has('Tab')) setWho(CAST[(CAST.indexOf(who) + 1) % CAST.length]);
-  ['Digit1', 'Digit2', 'Digit3', 'Digit4'].forEach((d, i) => { if (tapped.has(d) && CAST[i] !== who) setWho(CAST[i]); });
+  ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].forEach((d, i) => { if (tapped.has(d) && CAST[i] !== who) setWho(CAST[i]); });
   if (tapped.has('KeyR')) startFloat(me());
   if (tapped.has('Space') && S.fly) tapped.delete('Space');
 
@@ -1448,7 +1448,7 @@ $('go').addEventListener('click', () => {
   started = true; $('intro').hidden = true; document.body.classList.add('playing');
   const c = me(); yaw = c.face; hud.who.textContent = 'Playing: ' + LOOKS[who].name;
   if (!touchMode) canvas.requestPointerLock?.();
-  toast(who === 'arduan' ? 'Welcome home. Five portals glow in the garden: two races and the Gravity Arcade. Walk into one to play' : 'Welcome home, ' + LOOKS[who].name + '. The game portals are in the front garden');
+  toast(who === 'arduan' ? 'Welcome home. Five portals glow in the garden: two races and the Gravity Arcade. Walk into one to play' : who === 'lilith' ? 'Lilith’s come over. The game portals are in the front garden' : 'Welcome home, ' + LOOKS[who].name + '. The game portals are in the front garden');
 });
 $('loading').hidden = true; $('go').hidden = false;
 { // house.html?play=orbit or house.html#orbit (or skyfall, cube) opens that game straight away
