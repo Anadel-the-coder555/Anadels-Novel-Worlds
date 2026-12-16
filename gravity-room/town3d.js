@@ -1,7 +1,7 @@
 // Gravity Thief · Celedonia, the town in 3D.
 // Built from Anadel's notebook map. The top street: the High School, two tall buildings, the Middle School, the
-// café (black and white outside, two chairs and a table by the front window inside) and the Oval. Below it, street
-// after street of houses: Arduan's and Tayden's (the starred ones), the tennis courts, and Lilith and Brayden's
+// café (black and white outside, two chairs and a table by the front window inside) and the ice skating rink. Below it, street
+// after street of houses: Arduan's and Taytum's (the starred ones), the tennis courts, and Lilith and Brayden's
 // three-story mansion at the bottom right. Off the west end, a long boardwalk over the sea to Mr. Walker's
 // blue-and-white apartment building.
 //
@@ -198,7 +198,7 @@ function addPlot(b, x, z, rot, label) {
 const RING_C = new V3(75, 280, 50), RING_R = 280;   // the gravity ring: every city faces this point
 const town = makeBody('town', 'Celedonia', new V3(), new THREE.Quaternion(), { kill: -30 });
 const ROADS = [];   // for the map
-let taydenAt = 150;
+let taytumAt = 150;
 const TREES = [], LAMPS = [];
 (function buildTown() {
   const G = town.group;
@@ -236,24 +236,34 @@ const TREES = [], LAMPS = [];
   buildCafe();
   // a narrow shop next to the café, windows stacked up its front, as on the map
   box(G, 5, 12, 20, towerMat('#ece7df'), 127.5, 0, -19); solid(town, 125, 130, -29, -9, 0, 12);
-  // the Oval: a white domed rotunda with a gold ring
+  // the ice skating rink: an oval of ice inside white boards, under a glass canopy on slim gold posts.
+  // The ice is slippery: see ICE in the loop.
   { const o = new THREE.Group(); o.position.set(152, 0, -24); o.scale.set(1.35, 1, 1); G.add(o);
-    cyl(o, 11, 11, 6, mat('#f3f1ec', { roughness: .4 }), 0, 0, 0, 48);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(11, 48, 16, 0, TAU, 0, Math.PI / 2), GLASS); dome.position.y = 6; dome.scale.y = .55; o.add(dome);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(11.1, .25, 8, 64), GOLD); ring.rotation.x = Math.PI / 2; ring.position.y = 6; o.add(ring);
-    sign(G, 'The Oval', '#ffd36b', 152, 15, -12, 1.4); solid(town, 138, 166, -34, -14, 0, 11); }
+    const ice = new THREE.Mesh(new THREE.CircleGeometry(10.4, 64).rotateX(-Math.PI / 2), mat(0xe6f6ff, { roughness: .04, metalness: .25, emissive: 0x9fd8f0, emissiveIntensity: .25 }));
+    ice.position.y = .08; ice.receiveShadow = true; o.add(ice);
+    const marks = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.35, 48).rotateX(-Math.PI / 2), mat(0xd04a5a)); marks.position.y = .09; o.add(marks);
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(.18, 20.6).rotateX(-Math.PI / 2), mat(0xd04a5a)); line.position.y = .09; o.add(line);
+    const boards = new THREE.Mesh(new THREE.CylinderGeometry(10.6, 10.6, 1.1, 64, 1, true), mat(0xffffff, { side: THREE.DoubleSide, roughness: .4 })); boards.position.y = .55; o.add(boards);
+    const cap = new THREE.Mesh(new THREE.TorusGeometry(10.6, .1, 6, 64), mat(0x3f7fb5)); cap.rotation.x = Math.PI / 2; cap.position.y = 1.1; o.add(cap);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; cyl(o, .12, .12, 7, GOLD, Math.cos(a) * 11.6, 0, Math.sin(a) * 11.6, 8); }
+    const roof = new THREE.Mesh(new THREE.SphereGeometry(12, 48, 12, 0, TAU, 0, Math.PI / 2), mat(0xcfe8f2, { transparent: true, opacity: .35, roughness: .05, metalness: .3, side: THREE.DoubleSide, depthWrite: false }));
+    roof.position.y = 7; roof.scale.y = .3; o.add(roof);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(12, .18, 8, 64), GOLD); rim.rotation.x = Math.PI / 2; rim.position.y = 7; o.add(rim);
+    sign(G, 'Ice Skating Rink', '#bfe9ff', 152, 12, -11, 1.4); }
+  // the gap in the boards is the gate, on the street side
+
 
   // ---- the houses, row by row. Lots are 11 m wide; rows face their road.
   const WALLS = ['#f4efe6', '#e9dcc9', '#dfe8ee', '#f3e1d6', '#e5efe2', '#f6f1dc', '#d9e2e8', '#efe6da'];
   const ROOFS = ['#5b6470', '#8a5a44', '#3d4652', '#a8693f', '#6e7d6a', '#4a5560'];
   const named = {
     'b2s:60': { who: 'arduan' },
-    'b2n:150': { who: 'Tayden', color: '#4fe0d8', make: () => taydenHouse() },
+    'b2n:150': { who: 'Taytum', color: '#4fe0d8', make: () => taytumHouse() },
     'b1s:72': { who: 'Daire', color: '#ffb48a', house: { wall: '#cfdcc6', roof: '#3f4a3c', door: '#2f3b2d' } },
-    'b3n:40': { who: 'Ibro', color: '#ffd36b', house: { wall: '#ecd9b6', roof: '#7a4a32', door: '#5a3a26', flat: true } },
-    'b4n:94': { who: 'Gunner', color: '#ff8f8f', house: { wall: '#b9c2cb', roof: '#2f3640', door: '#b0302a' } },
+    'b1n:140': { who: 'Ihro', color: '#ffd36b', house: { wall: '#ecd9b6', roof: '#7a4a32', door: '#5a3a26', flat: true } },
+    'b2n:50': { who: 'Gunner', color: '#ff8f8f', house: { wall: '#b9c2cb', roof: '#2f3640', door: '#b0302a' } },
   };
-  const free = new Set(['b1n:116', 'b2n:94', 'b3n:150', 'b1n:50']);
+  const free = new Set(['b1n:116', 'b2n:94', 'b3n:150', 'b1n:50', 'b3n:40']);
   const rows = [
     { key: 'b1n', z: 11, rot: Math.PI, x0: 28, x1: 172 }, { key: 'b1s', z: 23, rot: 0, x0: 28, x1: 172 },
     { key: 'b2n', z: 47, rot: Math.PI, x0: 28, x1: 172 }, { key: 'b2s', z: 59, rot: 0, x0: 28, x1: 172 },
@@ -273,7 +283,7 @@ const TREES = [], LAMPS = [];
       if (n && n.who === 'arduan') { const p = addPlot(town, x, row.z, row.rot, "Arduan's lot, Celedonia"); p.home = true; return; }
       if (frees.has(x)) { addPlot(town, x, row.z, row.rot, 'Celedonia, ' + streetName(row.z)); return; }
       let made;
-      if (n && n.make) { made = n.make(); taydenAt = x; }
+      if (n && n.make) { made = n.make(); taytumAt = x; }
       else made = makeHouse(n && n.house ? n.house : { wall: WALLS[r() * WALLS.length | 0], roof: ROOFS[r() * ROOFS.length | 0], flat: r() < .3, h: 5 + r() * 1.2 });
       placeHouse(town, made.g, x, row.z, row.rot, made.w || 8, made.d || 8, made.top);
       if (n) { sign(G, n.who + "'s house", n.color, x, made.top + 2.2, row.z); town.zones.push({ x0: x - 6, x1: x + 6, z0: row.z - 7, z1: row.z + 7, name: n.who + "'s house" }); }
@@ -308,7 +318,7 @@ const TREES = [], LAMPS = [];
   town.zones.push(
     { x0: 4, x1: 36, z0: -42, z1: -6, name: 'The High School' }, { x0: 40, x1: 72, z0: -42, z1: -6, name: 'The top street' },
     { x0: 76, x1: 108, z0: -42, z1: -6, name: 'The Middle School' }, { x0: 111, x1: 125, z0: -31, z1: -6, name: 'The café' },
-    { x0: 136, x1: 170, z0: -40, z1: -6, name: 'The Oval' }, { x0: 2, x1: 26, z0: 4, z1: 66, name: 'The park' },
+    { x0: 136, x1: 170, z0: -40, z1: -6, name: 'The ice skating rink' }, { x0: 2, x1: 26, z0: 4, z1: 66, name: 'The park' },
     { x0: 134, x1: 178, z0: 112, z1: 150, name: "Lilith and Brayden's mansion" },
     { x0: -160, x1: -30, z0: 14, z1: 56, name: "The boardwalk to Mr. Walker's" },
   );
@@ -376,8 +386,8 @@ function buildCafe() {
   [-6, 0, 6].forEach(dz => { const pend = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8), mat(0xfff4d8, { emissive: 0xffdc9a, emissiveIntensity: 2 })); pend.position.set(cx, 3.4, (z0 + z1) / 2 + dz); G.add(pend); });
 }
 
-// ---- Tayden's house: aqua-themed, but more navy blue
-function taydenHouse() {
+// ---- Taytum's house: aqua-themed, but more navy blue
+function taytumHouse() {
   const g = new THREE.Group(), navy = houseMat('#2a4f8c'), aqua = mat(0x4fe0d8, { emissive: 0x1aa59e, emissiveIntensity: .55, roughness: .3 });
   box(g, 9, 5.6, 8.4, navy, 0, 0, 0);
   box(g, 9.6, .4, 9, mat(0x172f57), 0, 5.6, 0);
@@ -742,7 +752,7 @@ const DESTS = () => [
     { label: 'The café', sub: 'the top street', body: town, x: 119, z: -3, yaw: 0 },
     { label: 'The High School', sub: 'the top street', body: town, x: 20, z: -3, yaw: 0 },
     { label: 'The Middle School', sub: 'the top street', body: town, x: 92, z: -3, yaw: 0 },
-    { label: "Tayden's house", sub: 'second street', body: town, x: taydenAt, z: 37, yaw: Math.PI },
+    { label: "Taytum's house", sub: 'second street', body: town, x: taytumAt, z: 37, yaw: Math.PI },
     { label: 'The tennis courts', sub: 'third street', body: town, x: 112, z: 107, yaw: 0 },
     { label: "Lilith and Brayden's mansion", sub: 'the bottom of the map', body: town, x: 156, z: 106, yaw: Math.PI },
     { label: "Mr. Walker's boardwalk", sub: 'over the sea, out west', body: town, x: -112, z: 35, yaw: Math.PI / 2 },
@@ -983,7 +993,8 @@ function step(dt, t) {
     if (travel.t >= 1) landTravel();
   } else {
     const b = P.body, p = P.p;
-    const kxz = damp(dt, P.grounded || P.fly ? 12 : 3);
+    const onIce = b === town && P.grounded && ((p.x - 152) / 1.35) ** 2 + (p.z + 24) ** 2 < 10.3 ** 2;   // the rink: you glide
+    const kxz = damp(dt, onIce ? 1.6 : P.grounded || P.fly ? 12 : 3);
     P.v.x += (wx - P.v.x) * kxz; P.v.z += (wz - P.v.z) * kxz;
     if (P.fly) { const up = keys.has(' ') || hold.has('jump'), dn = keys.has('shift') || hold.has('down'); P.v.y += ((up ? 12 : dn ? -12 : 0) - P.v.y) * damp(dt, 6); }
     else if (!sleeping) P.v.y -= (P.low ? 7 : 24) * dt;

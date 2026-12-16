@@ -865,73 +865,13 @@ function animatePortals(t) {
   for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.ConeGeometry(120 + r() * 80, 140 + r() * 120, 7), mat(0x7f97a8, { roughness: 1 })); m.position.set(-520 + i * 95 + r() * 40, 60, -560 - r() * 120); W.root.add(m); }
 }
 
-// ---------------------------------------------------------------- the upside-down house
-// Float up out of the garden, through the clouds, and you turn over and land on it: the same house, the same garden,
-// the same street and neighbours, hanging upside down over the real ones. It feels like a different place: walls of
-// pearl that shimmer, aqua light lines instead of gold, lavender moss for grass, glowing teal trees, flowers that shine,
-// sparkles drifting up past you, and a cool violet light coming from the sky "below". It grows on an island with a
-// crystal rail round the rim; step over the rail and the breeze carries you back.
+// ---------------------------------------------------------------- no upside-down twin
+// There is only one of Arduan's house (Anadel's notes): the upside-down copy that used to hang over the garden is gone.
+// You move his house yourself in the town (town.html). WORLDS[1] stays, empty, so the physics code is unchanged.
 const ISLE = { x: 6, z: 20, r: 68 };
-const MT_GROUND = MT;
+const motes = null;
 const moteTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(220,250,255,.6)'); gr.addColorStop(1, 'rgba(200,240,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
-let motes;
-{
-  THEME = { wash: new THREE.Color(0xb7a4ff), k: .4, glow: .08 };
-  W = WORLDS[1];
-  const moss = canvasTex(256, 256, (g, w, h) => {
-    const r = rng(23); g.fillStyle = '#6a5bb0'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 4200; i++) { const c = r(); g.fillStyle = c > .6 ? 'rgba(150,130,230,.55)' : c > .3 ? 'rgba(80,66,150,.5)' : 'rgba(120,220,210,.35)'; g.fillRect(r() * w, r() * h, 1.5, 4); }
-    for (let i = 0; i < 60; i++) { g.fillStyle = r() > .5 ? 'rgba(170,255,250,.95)' : 'rgba(255,220,255,.9)'; g.beginPath(); g.arc(r() * w, r() * h, .8 + r() * 1.4, 0, TAU); g.fill(); }
-  }, true);
-  const pearl = (o = {}) => new THREE.MeshPhysicalMaterial({ color: 0xece4ff, roughness: .28, metalness: .05, iridescence: 1, iridescenceIOR: 1.5, iridescenceThicknessRange: [180, 620], emissive: 0x3a2e7a, emissiveIntensity: .3, ...o });
-  MT = makeMT();
-  Object.assign(MT, {
-    plaster: pearl(), roof: pearl({ color: 0xf2ecff }), marble: pearl({ color: 0xdcd3fb, roughness: .18 }), inner: pearl({ color: 0xe2dcf8, iridescence: .5 }),
-    trim: mat(0xaef6ff, { metalness: .7, roughness: .25, emissive: 0x4fd8ff, emissiveIntensity: .35 }),
-    gold: mat(0xc4f9ff, { emissive: 0x5ff0ff, emissiveIntensity: 1.9, roughness: .3 }),
-    lampGlow: mat(0xe8fbff, { emissive: 0x9ff3ff, emissiveIntensity: 1.7 }),
-    glass: new THREE.MeshPhysicalMaterial({ color: 0xb9a8ff, emissive: 0x6a4cff, emissiveIntensity: .3, transparent: true, opacity: .26, roughness: .05, metalness: .2, depthWrite: false, side: THREE.DoubleSide }),
-    grass: new THREE.MeshStandardMaterial({ map: moss, emissive: 0xffffff, emissiveMap: moss, emissiveIntensity: .22, roughness: 1 }),
-    leaf: mat(0x52e0c4, { emissive: 0x2fbfa6, emissiveIntensity: .5 }), leaf2: mat(0x9b8cff, { emissive: 0x6f5cff, emissiveIntensity: .5 }),
-    hedge: mat(0x40378a, { roughness: .9 }), cypress: mat(0x2f8290, { emissive: 0x1f7280, emissiveIntensity: .4 }),
-    blossom: mat(0x9ff3ff, { emissive: 0x6fe8ff, emissiveIntensity: 1.2 }), bloom: mat(0xfff0ff, { emissive: 0xffc8ff, emissiveIntensity: 1 }),
-    trunk: mat(0x3f3266), sage: mat(0x7d6fc4, { roughness: .4, metalness: .2 }),
-  });
-  buildWorld(true);
 
-  // the island: a disc of moss, its rim rail, and a crag of violet rock with crystals under it (above, from the house)
-  moss.repeat.set(36, 36);
-  const isle = new THREE.Mesh(new THREE.CylinderGeometry(ISLE.r, ISLE.r - 1.5, 2.5, 96), [mat(0x5a4a9c, { roughness: .9 }), MT.grass, MT.grass]);
-  isle.position.set(ISLE.x, -1.25, ISLE.z); isle.receiveShadow = true; W.root.add(isle);
-  for (let x = ISLE.x - ISLE.r; x < ISLE.x + ISLE.r; x += 2.5) {   // walkable strips, in the shape of the disc
-    const dx = Math.max(Math.abs(x - ISLE.x), Math.abs(x + 2.5 - ISLE.x)); if (dx >= ISLE.r) continue;
-    const hz = Math.sqrt(ISLE.r * ISLE.r - dx * dx); box(x, -2.5, ISLE.z - hz, x + 2.5, 0, ISLE.z + hz, MT.grass, { hidden: true, cam: false });
-  }
-  const crag = new THREE.Mesh(new THREE.ConeGeometry(ISLE.r - 1.5, 46, 40, 4), mat(0x4b3d82, { roughness: .95, flatShading: true }));
-  { const pos = crag.geometry.attributes.position, r = rng(41); for (let i = 0; i < pos.count; i++) { const k = .85 + r() * .3; pos.setX(i, pos.getX(i) * k); pos.setZ(i, pos.getZ(i) * k); } crag.geometry.computeVertexNormals(); }
-  crag.rotation.x = Math.PI; crag.position.set(ISLE.x, -2.5 - 23, ISLE.z); W.root.add(crag);
-  { const r = rng(42), cm = mat(0xa8f4ff, { emissive: 0x52d6ff, emissiveIntensity: 1.1, roughness: .2, flatShading: true });
-    for (let i = 0; i < 34; i++) { const a = r() * TAU, d = r() * (ISLE.r - 8), k = 1 - d / ISLE.r, len = 3 + r() * 7; const c = new THREE.Mesh(new THREE.ConeGeometry(.6 + r(), len, 5), cm); c.rotation.set(Math.PI + (r() - .5) * .5, 0, (r() - .5) * .5); c.position.set(ISLE.x + Math.cos(a) * d, -2.5 - (1 - k) * 4 - len / 2 - 8 * k * r(), ISLE.z + Math.sin(a) * d); W.root.add(c); } }
-  // the crystal rail round the rim (the physics keeps you inside it unless you jump it)
-  const rail = new THREE.Mesh(new THREE.CylinderGeometry(ISLE.r - .4, ISLE.r - .4, 1.3, 128, 1, true), MT.glass); rail.position.set(ISLE.x, .65, ISLE.z); W.root.add(rail);
-  const railTop = new THREE.Mesh(new THREE.TorusGeometry(ISLE.r - .4, .05, 6, 160), MT.gold); railTop.rotation.x = Math.PI / 2; railTop.position.set(ISLE.x, 1.32, ISLE.z); W.root.add(railTop);
-  for (let i = 0; i < 90; i++) { const a = i / 90 * TAU; cyl(ISLE.x + Math.sin(a) * (ISLE.r - .4), 0, ISLE.z + Math.cos(a) * (ISLE.r - .4), .05, 1.32, MT.trim); }
-  // glowing crystals growing in the planters and round the garden
-  { const r = rng(43), cm = mat(0xd9c8ff, { emissive: 0xa98cff, emissiveIntensity: .9, roughness: .2, flatShading: true });
-    [[13.6, 21.6], [13.6, 27.4], [-3.2, 21.6], [-3.2, 27.4], [19.6, 8], [-4, 12], [22, 20], [-9, 22], [4, -4], [12, -4]].forEach(([x, z]) => {
-      for (let j = 0; j < 4; j++) { const h = .6 + r() * 1.3, c = new THREE.Mesh(new THREE.ConeGeometry(.12 + r() * .14, h, 5), cm); c.position.set(x + (r() - .5) * .9, h / 2, z + (r() - .5) * .9); c.rotation.set((r() - .5) * .5, r() * TAU, (r() - .5) * .5); W.root.add(c); }
-    }); }
-  // a cool light in a few of the rooms, instead of the warm ones below
-  [[8.6, 2.3, 8], [13, 2.3, 7], [8.6, F2 + 2.4, 5], [8.6, F2 + 2.3, 12.5], [8.6, 3.5, 24]].forEach(([x, y, z]) => { const l = new THREE.PointLight(0xbfe9ff, 8, 10, 1.6); l.position.set(x, y, z); W.root.add(l); });
-  // sparkles drifting slowly upwards (towards the real house) all over the garden
-  const N = 520, pos = new Float32Array(N * 3), r = rng(44);
-  for (let i = 0; i < N; i++) { const a = r() * TAU, d = Math.sqrt(r()) * (ISLE.r - 4); pos.set([ISLE.x + Math.cos(a) * d, r() * 16, ISLE.z + Math.sin(a) * d], i * 3); }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  motes = new THREE.Points(geo, new THREE.PointsMaterial({ map: moteTex, size: .32, color: 0xd6f6ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  W.root.add(motes);
-
-  W = WORLDS[0]; MT = MT_GROUND; THEME = null;
-}
 // The light from below that the upside-down house lives in. The sun and this light trade places as you cross over,
 // and only the world you are in redraws its shadows.
 const hemiUp = new THREE.HemisphereLight(0xcbb8ff, 0x000000, .15); hemiUp.position.set(0, -1, 0); scene.add(hemiUp);
@@ -1202,7 +1142,7 @@ function setFly(on, quiet = false) {
   if (!quiet) toast(on ? (touchMode ? 'Flying! ▲ to rise, ▼ to sink. Keep going to build up speed' : 'Flying! Space to rise, Shift to sink. Hold a direction to build up speed') : 'Flying off: back down to earth');
 }
 function floatUI() {
-  const c = me(); hud.float.setAttribute('aria-pressed', c.floating);
+  const c = me(); if (!hud.float) return; hud.float.setAttribute('aria-pressed', c.floating);
   hud.float.firstChild.textContent = c.floating ? 'Floating… ' : c.world ? 'Float home ' : 'Float up ';
 }
 function setLow(on) { S.lowG = on; hud.low.setAttribute('aria-pressed', on); toast(on ? 'Low gravity: the Gravity Thief took most of it' : 'Gravity is back to normal'); }
@@ -1214,7 +1154,7 @@ function setWho(k) {
 }
 function setMap() { S.map = !S.map; hud.map.setAttribute('aria-pressed', S.map); hud.mapCv.hidden = !S.map; }
 hud.fly.addEventListener('click', () => setFly(!S.fly));
-hud.float.addEventListener('click', () => startFloat(me()));
+hud.float?.addEventListener('click', () => startFloat(me()));
 hud.low.addEventListener('click', () => setLow(!S.lowG));
 hud.cam.addEventListener('click', setCam);
 hud.who.addEventListener('click', () => setWho(CAST[(CAST.indexOf(who) + 1) % CAST.length]));
@@ -1326,7 +1266,7 @@ function frame(now) {
     CAST.forEach(k => { const c = chars[k]; c.rig.root.position.copy(c.p); c.rig.root.rotation.y = c.face; pose(c.rig, 'idle', 0, 0, dt, t); });
   }
   clouds.forEach((s, i) => { s.position.x += dt * (1 + i % 3) * .6; if (s.position.x > 180) s.position.x = -180; });
-  if (!reduceMotion) { const a = motes.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) + dt * (.25 + (i % 7) * .06); if (y > 16) y = 0; a.setY(i, y); } a.needsUpdate = true; }
+  if (!reduceMotion && motes) { const a = motes.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) + dt * (.25 + (i % 7) * .06); if (y > 16) y = 0; a.setY(i, y); } a.needsUpdate = true; }
   sparkle(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -1341,7 +1281,6 @@ function step(dt) {
   if (tapped.has('KeyH')) $('btnHome').click();
   if (tapped.has('Tab')) setWho(CAST[(CAST.indexOf(who) + 1) % CAST.length]);
   ['Digit1', 'Digit2', 'Digit3', 'Digit4'].forEach((d, i) => { if (tapped.has(d) && CAST[i] !== who) setWho(CAST[i]); });
-  if (tapped.has('KeyR')) startFloat(me());
   if (tapped.has('Space') && S.fly) tapped.delete('Space');
 
   // movement relative to where the camera looks
