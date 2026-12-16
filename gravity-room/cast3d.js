@@ -10,7 +10,7 @@ const LOOKS = {
   arduan:  { name: 'Arduan',  tag: '#7fd3ff', skin: 0xe2b38c, hair: 0xb48a52, top: 0x3d4a35, pants: 0x222428, shoes: 0x141518, shades: true },
   lucio:   { name: 'Lucio',   tag: '#9cf29c', skin: 0xd6a27a, hair: 0x26180f, top: 0x23272d, pants: 0x1b1c20, shoes: 0x111111, sole: 0xf2f2f2, cap: 0x17191d },
   day:     { name: 'Day',     tag: '#ffd36b', skin: 0xe4b48c, hair: 0x6b4128, top: 0xece6dc, inner: 0x2a2a2a, pants: 0xe8e1d5, shoes: 0xf4f4f4, sole: 0x2a2a2a, big: true },
-  lilith:  { name: 'Lilith',  tag: '#ff8fd0', skin: 0xeac2a0, hair: 0x5a3420, top: 0x9fd9c6, pants: 0x9fd9c6, shoes: 0xf0f0f0, longHair: true },
+  lilith:  { name: 'Lilith',  tag: '#ff8fd0', skin: 0xeac2a0, hair: 0x5a3420, top: 0x9fd9c6, pants: 0x9fd9c6, shoes: 0xf0f0f0, longHair: true, size: .91 },   // size: a head shorter than Arduan
   brayden: { name: 'Brayden', tag: '#b48cff', skin: 0xe2b292, hair: 0x6b4128, top: 0xc8201c, inner: 0x9ab4d0, pants: 0x2d2e33, shoes: 0x151515, sole: 0xf0f0f0 },
   brennan: { name: 'Brennan', tag: '#ffa36b', skin: 0xdcae88, hair: 0x3a2418, top: 0x9c958d, inner: 0xe8e2d8, pants: 0xd6cbbd, shoes: 0x7a7a7a },
   cat:     { name: 'Cat',     tag: '#ffffff', cat: true },
@@ -24,6 +24,7 @@ function joint(parent, x, y, z = 0) { const g = new THREE.Group(); g.position.se
 
 function makeHuman(L) {
   const root = new THREE.Group(), pivot = joint(root, 0, 1.0);
+  if (L.size) root.scale.setScalar(L.size);
   const glow = L.glow ? { emissive: L.glow, emissiveIntensity: .45 } : {};
   const skin = M(L.skin, glow), top = M(L.top, { roughness: .45, ...glow }), pants = M(L.pants, glow), shoe = M(L.shoes, { roughness: .35 }), hair = M(L.hair, { roughness: .85, ...glow });
   const hips = joint(pivot, 0, 0), torso = joint(hips, 0, 0);

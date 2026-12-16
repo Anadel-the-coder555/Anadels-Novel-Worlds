@@ -15,11 +15,14 @@ export const ARDUAN_SHEETS = {
   side: { src: 'arduan-side-walk.png', frames: 8, fw: 181, fh: 420, ax: 90, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .2 },    // suede jacket, facing right
 };
 
-// Lilith in her aqua suit and white boots. Front and back: frame 0 stands, 1–7 walk both steps; side: all 8 frames walk.
+// Lilith in her aqua suit and white boots, a head shorter than Arduan (height in metres; his are the default 1.86).
+// Front and back: frame 0 stands, 1–7 walk both steps. Side: all 8 frames walk and none stands, so she stops on
+// frame 6, where her feet come together.
 export const LILITH_SHEETS = {
-  front: { src: 'lilith-front-walk.png', frames: 8, fw: 132, fh: 420, ax: 66, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .2 },
-  back: { src: 'lilith-back-walk.png', frames: 8, fw: 142, fh: 420, ax: 71, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .2 },
-  side: { src: 'lilith-walk.png', frames: 8, fw: 259, fh: 420, ax: 120, walk: [0, 1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .2 },   // facing right
+  height: 1.7,
+  front: { src: 'lilith-front-walk.png', frames: 8, fw: 132, fh: 420, ax: 66, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .18 },
+  back: { src: 'lilith-back-walk.png', frames: 8, fw: 142, fh: 420, ax: 71, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .18 },
+  side: { src: 'lilith-walk.png', frames: 8, fw: 259, fh: 420, ax: 120, walk: [0, 1, 2, 3, 4, 5, 6, 7], idle: 6, stride: .18 },   // facing right
 };
 
 // who walks as a photo cut-out in 3D, and their sheets
@@ -32,10 +35,10 @@ export function viewOf(face, from, camPos) {
 }
 
 export class SpriteBody {
-  constructor(scene, sheets, height = 1.86, base = '') {
+  constructor(scene, sheets, height = sheets.height || 1.86, base = '') {
     this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g);
     this.parts = {}; this.dist = 0; this.height = height;
-    Object.entries(sheets).forEach(([view, S]) => {
+    Object.entries(sheets).filter(([, S]) => S.src).forEach(([view, S]) => {
       const part = { S, ready: false };
       part.tex = new THREE.TextureLoader().load(base + S.src, () => { part.ready = true; });
       part.tex.colorSpace = THREE.SRGBColorSpace; part.tex.anisotropy = 4;
