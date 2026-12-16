@@ -30,7 +30,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xcfe0ee, 90, 520);
+scene.fog = new THREE.Fog(0xd6e6f2, 140, 950);
 const camera = new THREE.PerspectiveCamera(62, 1, .05, 1400);
 
 // sky: a soft gradient dome
@@ -99,14 +99,17 @@ function poster(title, sub, a, b) {
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .75, metalness: 0, ...o });
 const tmat = (map, o = {}) => new THREE.MeshStandardMaterial({ map, roughness: .8, ...o });
 const MT = {
-  plaster: mat(0xf1ebe1), inner: mat(0xf8f5ef), trim: mat(0x3c4046, { roughness: .5 }), dark: mat(0x2a2d33, { roughness: .5 }),
+  plaster: mat(0xf7f4ee, { roughness: .35 }), inner: mat(0xf8f5ef), trim: mat(0xc9a66b, { metalness: .65, roughness: .3 }), dark: mat(0x2a2d33, { roughness: .5 }),
   wood: tmat(T.wood), woodDark: mat(0x6b4a33), woodLight: mat(0xc99d6c), tile: tmat(T.tile, { roughness: .35 }),
   concrete: tmat(T.concrete), grass: tmat(T.grass, { roughness: 1 }), paving: tmat(T.paving), road: tmat(T.road),
-  ceiling: mat(0xfbf8f3), glass: new THREE.MeshPhysicalMaterial({ color: 0xbfe6ff, transparent: true, opacity: .22, roughness: .05, metalness: .1, depthWrite: false }),
+  ceiling: mat(0xfbf8f3), glass: new THREE.MeshPhysicalMaterial({ color: 0xd4eef2, transparent: true, opacity: .16, roughness: .04, metalness: .15, depthWrite: false, side: THREE.DoubleSide }),
   metal: mat(0xb9bec4, { metalness: .8, roughness: .3 }), white: mat(0xf4f4f2, { roughness: .45 }), black: mat(0x18191c, { roughness: .4 }),
   counter: mat(0xe7e2d8, { roughness: .3 }), screen: mat(0x0b1630, { emissive: 0x2a6bd6, emissiveIntensity: .55, roughness: .2 }),
   lampGlow: mat(0xfff2d2, { emissive: 0xffd9a0, emissiveIntensity: 1.6 }), leaf: mat(0x4f8a45), leaf2: mat(0x6aa55a), trunk: mat(0x6e5038),
-  hedge: mat(0x3f7038), roof: mat(0x51575f, { roughness: .9 }), solar: mat(0x1c2c4a, { metalness: .5, roughness: .25 }),
+  hedge: mat(0x35602f, { roughness: .9 }), roof: mat(0xf5f2ec, { roughness: .4 }),
+  gold: mat(0xf3d29a, { emissive: 0xffc067, emissiveIntensity: 1.5, roughness: .3 }), sage: mat(0x8f9e8b, { roughness: .45, metalness: .15 }),
+  marble: mat(0xefece6, { roughness: .25 }), cypress: mat(0x2f5a2c, { roughness: .9 }), blossom: mat(0xf2a9c6, { roughness: .9 }), bloom: mat(0xfbfbf6, { roughness: .8 }),
+  spire: mat(0xf4f2f6, { roughness: .3, metalness: .1 }), spireGlass: mat(0x9fc8e8, { emissive: 0x6fb6e8, emissiveIntensity: .35, roughness: .2 }), solar: mat(0x1c2c4a, { metalness: .5, roughness: .25 }),
   windowsCity: new THREE.MeshStandardMaterial({ map: T.windows, emissive: 0xffffff, emissiveMap: T.windows, emissiveIntensity: .7, roughness: .4 }),
 };
 const colorMats = new Map();
@@ -126,6 +129,7 @@ function box(x0, y0, z0, x1, y1, z1, m, o = {}) {
   const mesh = new THREE.Mesh(geo, m);
   mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   mesh.castShadow = o.shadow !== false && m !== MT.glass; mesh.receiveShadow = true;
+  if (o.hidden) mesh.visible = false;
   (o.parent || scene).add(mesh);
   if (o.solid !== false) {
     COL.push({ x0: Math.min(x0, x1), y0: Math.min(y0, y1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), y1: Math.max(y0, y1), z1: Math.max(z0, z1) });
@@ -165,8 +169,11 @@ function wall(axis, at, a0, a1, y0, h, t, m, openings = []) {
       const pane = axis === 'x' ? [s0, y0 + lo, at - .02, s1, y0 + hi, at + .02] : [at - .02, y0 + lo, s0, at + .02, y0 + hi, s1];
       box(...pane, MT.glass, { shadow: false });
       // a slim frame and sill
-      if (axis === 'x') { trim(s0, y0 + lo - .05, at - t / 2 - .05, s1, y0 + lo, at + t / 2 + .05); trim(s0, y0 + hi - .01, at - t / 2 - .015, s1, y0 + hi + .04, at + t / 2 + .015); trim((s0 + s1) / 2 - .025, y0 + lo, at - .04, (s0 + s1) / 2 + .025, y0 + hi, at + .04); }
-      else { trim(at - t / 2 - .05, y0 + lo - .05, s0, at + t / 2 + .05, y0 + lo, s1); trim(at - t / 2 - .015, y0 + hi - .01, s0, at + t / 2 + .015, y0 + hi + .04, s1); trim(at - .04, y0 + lo, (s0 + s1) / 2 - .025, at + .04, y0 + hi, (s0 + s1) / 2 + .025); }
+      // mullions about every 1.4 m, so big glass walls read as panes
+      const panes = Math.max(2, Math.round((s1 - s0) / 1.4)), mull = [];
+      for (let k = 1; k < panes; k++) mull.push(s0 + (s1 - s0) * k / panes);
+      if (axis === 'x') { trim(s0, y0 + lo - .05, at - t / 2 - .05, s1, y0 + lo, at + t / 2 + .05); trim(s0, y0 + hi - .01, at - t / 2 - .015, s1, y0 + hi + .04, at + t / 2 + .015); mull.forEach(m => trim(m - .025, y0 + lo, at - .04, m + .025, y0 + hi, at + .04)); }
+      else { trim(at - t / 2 - .05, y0 + lo - .05, s0, at + t / 2 + .05, y0 + lo, s1); trim(at - t / 2 - .015, y0 + hi - .01, s0, at + t / 2 + .015, y0 + hi + .04, s1); mull.forEach(m => trim(at - .04, y0 + lo, m - .025, at + .04, y0 + hi, m + .025)); }
     } else if (lo === 0) {
       // a door frame
       if (axis === 'x') { trim(s0 - .06, y0, at - t / 2 - .02, s0 + .012, y0 + hi, at + t / 2 + .02); trim(s1 - .012, y0, at - t / 2 - .02, s1 + .06, y0 + hi, at + t / 2 + .02); }
@@ -201,45 +208,131 @@ function railing(x0, z0, x1, z1, y) {
   else { box(Math.min(x0, x1), y, z0 - .03, Math.max(x0, x1), y + .96, z0 + .03, MT.glass); deco(Math.min(x0, x1), y + .96, z0 - .04, Math.max(x0, x1), y + 1.02, z0 + .04, MT.trim); }
 }
 
+// ---------------------------------------------------------------- curves: the villa's rounded slabs, railings and light lines
+// Plan shapes are drawn as THREE.Shapes in (x, -z) and stood up with a -90° turn about x, so they extrude upwards.
+function roundRect(x0, z0, x1, z1, r) {   // r: one radius, or { nw, ne, se, sw }
+  const R = typeof r === 'number' ? { nw: r, ne: r, se: r, sw: r } : { nw: 0, ne: 0, se: 0, sw: 0, ...r };
+  const sh = new THREE.Shape();
+  sh.moveTo(x0 + R.nw, -z0); sh.lineTo(x1 - R.ne, -z0); if (R.ne) sh.quadraticCurveTo(x1, -z0, x1, -z0 - R.ne);
+  sh.lineTo(x1, -z1 + R.se); if (R.se) sh.quadraticCurveTo(x1, -z1, x1 - R.se, -z1);
+  sh.lineTo(x0 + R.sw, -z1); if (R.sw) sh.quadraticCurveTo(x0, -z1, x0, -z1 + R.sw);
+  sh.lineTo(x0, -z0 - R.nw); if (R.nw) sh.quadraticCurveTo(x0, -z0, x0 + R.nw, -z0);
+  return sh;
+}
+function slabShape(shape, y0, h, mats) {
+  const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 18 }), mats);
+  mesh.rotation.x = -Math.PI / 2; mesh.position.y = y0; mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh); return mesh;
+}
+// a glowing gold line round the edge of a plan shape, at height y (the LED strips under the villa's slabs)
+function glowEdge(shape, y, inset = 0) {
+  const pts = shape.getPoints(10).map(v => new THREE.Vector3(v.x, y, -v.y));
+  if (inset) { const c = pts.reduce((a, q) => a.add(q), new THREE.Vector3()).multiplyScalar(1 / pts.length); pts.forEach(q => { const d = c.clone().sub(q).setY(0); q.addScaledVector(d.normalize(), inset); }); }
+  const path = new THREE.CurvePath(); for (let i = 0; i < pts.length; i++) path.add(new THREE.LineCurve3(pts[i], pts[(i + 1) % pts.length]));
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(path, pts.length * 2, .035, 6, true), MT.gold); scene.add(tube); return tube;
+}
+// a quarter-round railing at a slab's rounded corner: curved glass, a gold rail, and a few hidden boxes to bump into.
+// theta follows three.js cylinders: 0 points +z (south), π/2 points +x (east)
+class ArcCurve extends THREE.Curve {
+  constructor(cx, cz, r, a0, len, y) { super(); Object.assign(this, { cx, cz, r, a0, len, y }); }
+  getPoint(t, out = new THREE.Vector3()) { const a = this.a0 + this.len * t; return out.set(this.cx + this.r * Math.sin(a), this.y, this.cz + this.r * Math.cos(a)); }
+}
+function railArc(cx, cz, r, a0, len, y) {
+  const g = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .96, 16, 1, true, a0, len), MT.glass); g.position.set(cx, y + .48, cz); scene.add(g);
+  scene.add(new THREE.Mesh(new THREE.TubeGeometry(new ArcCurve(cx, cz, r, a0, len, y + .99), 12, .03, 6, false), MT.trim));
+  for (let i = 0; i < 5; i++) { const a = a0 + len * (i + .5) / 5, x = cx + r * Math.sin(a), z = cz + r * Math.cos(a); box(x - .12, y, z - .12, x + .12, y + .96, z + .12, MT.glass, { hidden: true }); }
+}
+
 // ---------------------------------------------------------------- the ground and the garden
 box(-200, -1, -200, 200, 0, 200, MT.grass, { uv: 4, cam: false });
-deco(.6, 0, 15.5, 6.4, .02, 35.5, MT.concrete, { uv: 3 });          // driveway
-deco(7.9, 0, 15.5, 9.3, .025, 35.5, MT.paving, { uv: 1.4 });        // front path
-deco(16, 0, 5.6, 21, .025, 10.4, MT.paving, { uv: 1.4 });           // studio patio
-deco(-60, 0, 37, 80, .02, 45, MT.road, { uv: 8 });                  // the street
-deco(-60, 0, 35.5, 80, .12, 37, MT.paving, { uv: 1.5 });            // pavement
+// white stone everywhere you walk: the drive, a wide path to the door, the patio and the pavements
+deco(.6, 0, 15.5, 6.4, .02, 35.5, MT.marble);                       // driveway
+deco(7.3, 0, 18.8, 9.9, .025, 35.5, MT.marble);                     // front path
+deco(16, 0, 5.6, 21, .025, 10.4, MT.marble);                        // studio patio
+deco(-60, 0, 37, 80, .02, 45, mat(0x3a3d42, { roughness: .22, metalness: .1 }));   // the street, polished dark
+[40.6, 41.4].forEach(z => deco(-60, .021, z - .04, 80, .025, z + .04, MT.marble, { shadow: false }));
+deco(-60, 0, 35.5, 80, .12, 37, MT.marble);                         // pavement
+deco(-60, 0, 45, 80, .12, 46.5, MT.marble);
+// the porch: a low white platform and a step up to the front door, with topiaries in pots either side
+box(7.0, 0, 15.6, 10.2, .12, 18.4, MT.marble); box(7.2, 0, 18.4, 10.0, .06, 18.8, MT.marble);
+[[7.35, 16.1], [9.85, 16.1]].forEach(([x, z]) => { cyl(x, .12, z, .22, .5, MT.white, { r2: .26, solid: true }); ball(x, 1.0, z, .34, MT.hedge); ball(x, 1.55, z, .24, MT.hedge); });
 // hedge round the garden, with gaps for the drive and the path
-[[-12, -10, 28, -9.2], [-12.8, -10, -12, 35], [28, -10, 28.8, 35], [-12.8, 34.2, .4, 35], [9.6, 34.2, 28.8, 35], [6.6, 34.2, 7.7, 35]]
-  .forEach(([a, b, c, d]) => box(a, 0, b, c, 1.05, d, MT.hedge, { cam: false }));
-function tree(x, z, s = 1) {
-  cyl(x, 0, z, .18 * s, 2.6 * s, MT.trunk, { r2: .13 * s, solid: true });
-  ball(x, 3.1 * s, z, 1.3 * s, MT.leaf, 1, .9, 1); ball(x + .6 * s, 3.6 * s, z + .3 * s, .9 * s, MT.leaf2); ball(x - .5 * s, 3.8 * s, z - .4 * s, .8 * s, MT.leaf2);
+[[-12, -10, 28, -9.2], [-12.8, -10, -12, 35], [28, -10, 28.8, 35], [-12.8, 34.2, .4, 35], [9.9, 34.2, 28.8, 35], [6.6, 34.2, 7.3, 35]]
+  .forEach(([a, b, c, d]) => box(a, 0, b, c, .9, d, MT.hedge, { cam: false }));
+function tree(x, z, s = 1, leaf = MT.leaf) {   // a neat round-crowned garden tree
+  cyl(x, 0, z, .12 * s, 2.4 * s, mat(0x8a7560), { r2: .08 * s, solid: true });
+  ball(x, 2.7 * s, z, 1.0 * s, leaf, 1, .9, 1); ball(x + .5 * s, 3.0 * s, z + .2 * s, .7 * s, leaf); ball(x - .45 * s, 3.1 * s, z - .3 * s, .65 * s, leaf === MT.leaf ? MT.leaf2 : leaf);
 }
-[[-6, 4, 1.2], [-7, 20, 1.4], [23, 1, 1.1], [24, 22, 1.3], [-4, 30, 1], [20, 30, 1], [5, -6, 1.2], [14, -6, 1]].forEach(([x, z, s]) => tree(x, z, s));
-// flower beds along the front
-[[11, 18.2, 15.6, 19], [-4, 15, -1, 16]].forEach(([a, b, c, d]) => {
-  box(a, 0, b, c, .3, d, MT.woodDark, { cam: false });
-  const r = rng(a * 7 | 0); for (let i = 0; i < 18; i++) ball(lerp(a + .2, c - .2, r()), .38, lerp(b + .15, d - .15, r()), .1, C([0xf27aa6, 0xffd36b, 0xffffff, 0xb48cff][i % 4]));
-});
+function cypress(x, z, h = 6) { cyl(x, 0, z, .1, .6, MT.trunk); const c = new THREE.Mesh(new THREE.ConeGeometry(.55, h, 12), MT.cypress); c.position.set(x, .4 + h / 2, z); c.castShadow = true; scene.add(c); box(x - .3, 0, z - .3, x + .3, 2, z + .3, MT.cypress, { hidden: true, cam: false }); }
+function blooms(x0, z0, x1, z1, y, n, seed, pink = false) {   // a bed of white (or pink) flowering shrubs
+  const r = rng(seed);
+  for (let i = 0; i < n; i++) { const x = lerp(x0, x1, r()), z = lerp(z0, z1, r()), k = .22 + r() * .16; ball(x, y + k * .6, z, k, MT.leaf2, 1, .75, 1); for (let j = 0; j < 4; j++) ball(x + (r() - .5) * k * 1.3, y + k * (.9 + r() * .4), z + (r() - .5) * k * 1.3, .07 + r() * .04, r() < .25 && pink ? MT.blossom : MT.bloom); }
+}
+// clipped box-hedge planters full of white flowers, each round a little tree, like the front garden in the picture
+function planter(x0, z0, x1, z1, seed, withTree = true) {
+  const t = .35, h = .5;
+  box(x0, 0, z0, x1, h, z0 + t, MT.hedge, { cam: false }); box(x0, 0, z1 - t, x1, h, z1, MT.hedge, { cam: false });
+  box(x0, 0, z0 + t, x0 + t, h, z1 - t, MT.hedge, { cam: false }); box(x1 - t, 0, z0 + t, x1, h, z1 - t, MT.hedge, { cam: false });
+  deco(x0 + t, 0, z0 + t, x1 - t, .2, z1 - t, mat(0x5b4a3a, { roughness: 1 }));
+  blooms(x0 + t + .2, z0 + t + .2, x1 - t - .2, z1 - t - .2, .2, Math.round((x1 - x0) * (z1 - z0) * 1.4), seed, seed % 2 === 0);
+  if (withTree) tree((x0 + x1) / 2, (z0 + z1) / 2, .9);
+}
+planter(10.8, 19.6, 16.4, 23.6, 3); planter(10.8, 25.4, 16.4, 29.4, 4); planter(-6, 19.6, -.4, 23.6, 5); planter(-6, 25.4, -.4, 29.4, 6, false);
+blooms(10.7, 15.75, 15.6, 16.6, 0, 14, 7);                                   // white shrubs along the front of the studio
+blooms(-.3, 16.0, .5, 17.9, 0, 4, 8);
+[[-1.9, 18.6, 6.5], [18.6, 18.6, 7], [-7, 8, 7.5], [23, 6, 8], [-9, 30, 6], [26, 30, 6.5], [-6, -4, 7], [20, -5, 6.5]].forEach(([x, z, h]) => cypress(x, z, h));
+[[-8, 14, 1.2, MT.blossom], [22, 24, 1.3, MT.blossom], [-5, 2, 1.1, MT.blossom], [24, 14, 1.2], [5, -6, 1.2], [14, -6, 1.1, MT.blossom]].forEach(([x, z, k, m]) => tree(x, z, k, m || MT.leaf));
 // a garden bench
-deco(19.6, .45, 12, 20.2, .52, 14, MT.woodLight); box(19.6, 0, 12, 20.2, .5, 14, MT.woodLight, { solid: true }).visible = false;
-deco(20.1, .52, 12, 20.2, 1.0, 14, MT.woodLight); deco(19.7, 0, 12.1, 20.1, .45, 12.2, MT.dark); deco(19.7, 0, 13.8, 20.1, .45, 13.9, MT.dark);
-// street lamps
-[-20, 0, 20, 40].forEach(x => { cyl(x, 0, 36, .08, 4.2, MT.trim, { solid: true }); ball(x, 4.3, 36, .25, MT.lampGlow); });
-// the neighbours: simple modern houses over the road and further along
-[[-40, 50, 14, 10, 7], [-16, 52, 12, 11, 8], [6, 50, 16, 10, 6.5], [30, 52, 13, 12, 9], [48, 5, 12, 14, 7], [-36, 4, 12, 12, 6]]
-  .forEach(([x, z, w, d, h], i) => {
-    box(x, 0, z, x + w, h, z + d, C([0xe9e2d6, 0xdfe6ea, 0xf0e4d8][i % 3]));
-    deco(x - .3, h, z - .3, x + w + .3, h + .25, z + d + .3, MT.roof);
-    const side = z > 30 ? z - .02 : z + d + .02; deco(x + 1.5, h * .35, side - .03, x + w - 1.5, h * .75, side + .03, MT.glass);
-  });
+deco(19.6, .45, 12, 20.2, .52, 14, MT.white); box(19.6, 0, 12, 20.2, .5, 14, MT.white, { hidden: true });
+deco(20.1, .52, 12, 20.2, 1.0, 14, MT.white); deco(19.7, 0, 12.1, 20.1, .45, 12.2, MT.trim); deco(19.7, 0, 13.8, 20.1, .45, 13.9, MT.trim);
+// street lamps: slim white posts with a gold glow
+[-20, 0, 20, 40].forEach(x => { cyl(x, 0, 36.2, .07, 4.2, MT.white, { solid: true }); cyl(x, 4.2, 36.2, .22, .12, MT.gold); });
+
+// the neighbours: villas in the same style (white, rounded, glass upstairs, gold light lines)
+function villa(x, z, w, d, facing) {   // facing: 1 = front to the south (+z), -1 = front to the north
+  box(x, 0, z, x + w, 3.0, z + d, MT.plaster);
+  const fz = facing > 0 ? z + d : z;
+  deco(x + 1, .1, fz - .06, x + w * .45, 2.6, fz + .06, MT.sage);                     // garage door
+  deco(x + w * .55, .3, fz - .06, x + w - 1, 2.6, fz + .06, mat(0xffe9c4, { emissive: 0xffd9a0, emissiveIntensity: .5 }));   // lit glass room
+  box(x + .8, 3.0, z + .8, x + w - .8, 5.8, z + d - .8, mat(0xd9e9ec, { roughness: .1, metalness: .3, emissive: 0xffe2b8, emissiveIntensity: .18 }));
+  const sh = roundRect(x - .4, z - .4, x + w + .4, z + d + .4, 2.2);
+  slabShape(roundRect(x - .2, z - .2, x + w + .2, z + d + .2, 1.6), 2.85, .3, MT.plaster); glowEdge(roundRect(x - .2, z - .2, x + w + .2, z + d + .2, 1.6), 2.84);
+  slabShape(sh, 5.8, .45, MT.roof); glowEdge(sh, 5.78);
+  box(x - .4, 5.8, z - .4, x + w + .4, 6.25, z + d + .4, MT.roof, { hidden: true });
+}
+villa(-40, 50, 16, 11, -1); villa(-14, 52, 15, 11, -1); villa(10, 50, 17, 11, -1); villa(36, 52, 15, 12, -1); villa(36, -2, 14, 15, 1); villa(-34, 0, 14, 14, 1);
+
+// far off: the white spires of the city, forested hills and mountains, as behind the house in the picture
+{
+  const r = rng(31);
+  for (let i = 0; i < 30; i++) {
+    const x = -520 + r() * 1040, z = -430 - r() * 220, h = 45 + r() * 110, w = 2.2 + r() * 3.6;
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(w * .55, w, h, 10), MT.spire); tower.position.set(x, h / 2, z); scene.add(tower);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(w * .62, w * .7, h * .12, 10), MT.spireGlass); band.position.set(x, h * .55, z); scene.add(band);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(w * .55, h * .45, 10), MT.spire); tip.position.set(x, h + h * .225, z); scene.add(tip);
+  }
+  for (let i = 0; i < 26; i++) { const x = -400 + i * 32 + r() * 20, z = -130 - r() * 60, k = 18 + r() * 26; ball(x, -k * .35, z, k, mat([0x4f7d45, 0x5d8c4f, 0x466f3e][i % 3], { roughness: 1 }), 1.4, .7, 1); }
+  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.ConeGeometry(120 + r() * 80, 140 + r() * 120, 7), mat(0x7f97a8, { roughness: 1 })); m.position.set(-520 + i * 95 + r() * 40, 60, -560 - r() * 120); scene.add(m); }
+}
 
 // ---------------------------------------------------------------- the house: floors, walls, roof
 // Floor 1 (y 0). Laundry (top left), garage (left), entrance hall (middle) with the stairs, Mom's art studio (right).
 deco(.1, 0, .1, 6.95, .02, 15.4, MT.concrete, { uv: 3 });          // garage + laundry floor
 deco(7, 0, .1, 15.9, .025, 15.4, MT.wood, { uv: 2.2 });            // hall + studio floor
 wall('x', 0, -.1, 16.1, 0, 3.0, EXT, MT.plaster, [[2, 4.5, 1.2, 2.2, true], [8.1, 9.1, 1.2, 2.4, true], [11.5, 14.5, .8, 2.5, true]]);
-wall('x', 15.5, -.1, 16.1, 0, 3.0, EXT, MT.plaster, [[1, 6, 0, 2.6], [7.9, 9.3, 0, 2.3], [11, 15, .5, 2.6, true]]);
+wall('x', 15.5, -.1, 16.1, 0, 3.0, EXT, MT.plaster, [[1, 6, 0, 2.6], [7.3, 7.85, .12, 2.3, true], [7.9, 9.3, 0, 2.3], [9.35, 9.95, .12, 2.3, true], [10.6, 15.5, .1, 2.75, true]]);
+// rounded white arches standing out round the garage, the front door and the studio glass
+function arch(s0, s1, top, r, z, depth = .22, rim = .32) {
+  const sh = new THREE.Shape();
+  sh.moveTo(s0 - rim, 0); sh.lineTo(s0 - rim, top + rim); sh.lineTo(s1 + rim, top + rim); sh.lineTo(s1 + rim, 0); sh.lineTo(s1, 0);
+  sh.lineTo(s1, top - r); sh.quadraticCurveTo(s1, top, s1 - r, top); sh.lineTo(s0 + r, top); sh.quadraticCurveTo(s0, top, s0, top - r); sh.lineTo(s0, 0);
+  const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 14 }), MT.plaster); m.position.z = z; m.castShadow = m.receiveShadow = true; scene.add(m);
+  // a thin gold light line just inside the arch
+  const g = new THREE.Shape();
+  g.moveTo(s0 - .06, 0); g.lineTo(s0 - .06, top - r); g.quadraticCurveTo(s0 - .06, top + .06, s0 + r, top + .06); g.lineTo(s1 - r, top + .06); g.quadraticCurveTo(s1 + .06, top + .06, s1 + .06, top - r); g.lineTo(s1 + .06, 0);
+  g.lineTo(s1, 0); g.lineTo(s1, top - r); g.quadraticCurveTo(s1, top, s1 - r, top); g.lineTo(s0 + r, top); g.quadraticCurveTo(s0, top, s0, top - r); g.lineTo(s0, 0);
+  const glow = new THREE.Mesh(new THREE.ExtrudeGeometry(g, { depth: .03, bevelEnabled: false, curveSegments: 14 }), MT.gold); glow.position.z = z + depth; scene.add(glow);
+}
+arch(1, 6, 2.6, .9, 15.6); arch(7.3, 9.95, 2.3, .6, 15.6); arch(10.6, 15.5, 2.75, .9, 15.6);
 wall('z', 0, .1, 15.4, 0, 3.0, EXT, MT.plaster, [[1.5, 3, 1.2, 2.2, true], [8, 11, 1.3, 2.3, true]]);
 wall('z', 16, .1, 15.4, 0, 3.0, EXT, MT.plaster, [[1.5, 6, .6, 2.6, true], [7, 9, 0, 2.4], [10, 14, .6, 2.6, true]]);
 wall('z', 7, .1, 15.4, 0, 3.0, INT, MT.inner, [[2.4, 3.4, 0, DOOR_H], [11, 12.2, 0, DOOR_H]]);
@@ -266,9 +359,10 @@ slab(-.1, -.1, 16.1, 15.6, F2 - .2, F2, slabMats, [[STAIR.x0, STAIR.zTop, STAIR.
 deco(.1, F2, 9.56, 6.94, F2 + .012, 15.4, MT.tile, { uv: 1.2 });
 // outside walls, second floor
 wall('x', 0, -.1, 16.1, F2, ROOF - F2, EXT, MT.plaster, [[2, 5, 1, 2.3, true], [8.1, 9.1, 1, 2.4, true], [11.5, 14.5, 1, 2.3, true]]);
-wall('x', 15.5, -.1, 16.1, F2, ROOF - F2, EXT, MT.plaster, [[2.5, 4.5, 0, 2.3], [8, 11, 0, 2.4], [12.5, 15, .9, 2.4, true]]);
-wall('z', 0, .1, 15.4, F2, ROOF - F2, EXT, MT.plaster, [[1, 3.5, 1, 2.3, true], [6, 7.6, 0, 2.3], [11, 13, 1.1, 2.3, true]]);
-wall('z', 16, .1, 15.4, F2, ROOF - F2, EXT, MT.plaster, [[1.5, 3, 0, 2.3], [6, 8.5, 1, 2.3, true], [12.5, 14.5, 0, 2.4]]);
+wall('x', 15.5, -.1, 16.1, F2, ROOF - F2, EXT, MT.plaster, [[.15, 2.45, .05, 2.7, true], [2.5, 4.5, 0, 2.4], [4.55, 6.7, .05, 2.7, true], [7.3, 7.95, .05, 2.7, true], [8, 11, 0, 2.4], [11.05, 15.85, .05, 2.7, true]]);
+for (let i = 0; i < 6; i++) deco(6.68 + i * .13, F2, 15.6, 6.73 + i * .13, ROOF, 15.82, MT.plaster);   // the white fins between kitchen and living room
+wall('z', 0, .1, 15.4, F2, ROOF - F2, EXT, MT.plaster, [[1, 3.5, 1, 2.3, true], [6, 7.6, 0, 2.3], [9.9, 15.25, .05, 2.7, true]]);
+wall('z', 16, .1, 15.4, F2, ROOF - F2, EXT, MT.plaster, [[1.5, 3, 0, 2.3], [6, 8.5, 1, 2.3, true], [9.9, 12.4, .05, 2.7, true], [12.5, 14.5, 0, 2.4]]);
 // inside walls, second floor
 wall('z', 7, .1, 9.5, F2, ROOF - F2, INT, MT.inner, [[2.5, 3.5, 0, DOOR_H], [7.5, 8.5, 0, DOOR_H]]);
 wall('z', 7, 9.5, 15.4, F2, ROOF - F2, INT, MT.inner, [[10.5, 13, 0, 2.4]]);
@@ -283,24 +377,38 @@ railing(STAIR.x1 + .03, STAIR.zTop + .3, STAIR.x1 + .03, STAIR.zBot, F2);
 railing(STAIR.x0, STAIR.zBot + .03, STAIR.x1, STAIR.zBot + .03, F2);
 
 // the roof: flat, with a skylight over the stairs and a few solar panels. Fly up and stand on it.
-slab(-.4, -.4, 16.4, 15.9, ROOF, ROOF + .25, [MT.roof, MT.roof, MT.roof, MT.ceiling, MT.roof, MT.roof], [[7.7, .6, 9.5, 4.4]]);
-box(7.7, ROOF + .1, .6, 9.5, ROOF + .14, 4.4, MT.glass);
-[[-.4, -.4, 16.4, -.1], [-.4, 15.6, 16.4, 15.9], [-.4, -.1, -.1, 15.6], [16.1, -.1, 16.4, 15.6]].forEach(([a, b, c, d]) => box(a, ROOF + .25, b, c, ROOF + .6, d, MT.roof));
-for (let i = 0; i < 4; i++) { const x = 1.5 + i * 1.6; deco(x, ROOF + .3, 2, x + 1.4, ROOF + .38, 7, MT.solar); }
+const ROOF_SH = roundRect(-.8, -.6, 16.8, 16.9, 2.6); ROOF_SH.holes.push(roundRect(7.7, .6, 9.5, 4.4, 0));
+slabShape(ROOF_SH, ROOF, .5, [MT.roof, MT.roof]); glowEdge(roundRect(-.8, -.6, 16.8, 16.9, 2.6), ROOF - .02, .12);
+slab(-.8, -.6, 16.8, 16.9, ROOF, ROOF + .5, MT.roof, [[7.7, .6, 9.5, 4.4]], { hidden: true });
+[[3, 16.1], [8.6, 16.1], [14, 16.1]].forEach(([x, z]) => [[.55, .64], [.95, 1.0]].forEach(([a, b]) => { const ring = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), MT.gold); ring.rotation.x = Math.PI / 2; ring.position.set(x, ROOF - .01, z); scene.add(ring); }));
+box(7.7, ROOF + .3, .6, 9.5, ROOF + .34, 4.4, MT.glass);
 
 // ---------------------------------------------------------------- the balconies (hatched on the sketch)
 // Arduan's, off his room on the right
-box(16, F2 - .2, .5, 17.6, F2, 4, slabMats, { uv: 2.2 });
-railing(17.6, .5, 17.6, 4, F2); railing(16.1, .5, 17.6, .5, F2); railing(16.1, 4, 17.6, 4, F2);
+box(16, F2 - .2, .5, 17.6, F2, 4, MT.marble, { hidden: true });
+{ const sh = roundRect(16, .5, 17.6, 4, { ne: .6, se: .6 }); slabShape(sh, F2 - .25, .25, [MT.marble, MT.plaster]); glowEdge(sh, F2 - .27, .05); }
+railing(17.6, 1.1, 17.6, 3.4, F2); railing(16.1, .5, 17.0, .5, F2); railing(16.1, 4, 17.0, 4, F2);
+railArc(17.0, 1.1, .6, Math.PI / 2, Math.PI / 2, F2); railArc(17.0, 3.4, .6, 0, Math.PI / 2, F2);
 // Mom's, off her room on the left
-box(-1.6, F2 - .2, 5, 0, F2, 9, slabMats, { uv: 2.2 });
-railing(-1.6, 5, -1.6, 9, F2); railing(-1.6, 5, -.1, 5, F2); railing(-1.6, 9, -.1, 9, F2);
+box(-1.6, F2 - .2, 5, 0, F2, 9, MT.marble, { hidden: true });
+{ const sh = roundRect(-1.6, 5, 0, 9, { nw: .6, sw: .6 }); slabShape(sh, F2 - .25, .25, [MT.marble, MT.plaster]); glowEdge(sh, F2 - .27, .05); }
+railing(-1.6, 5.6, -1.6, 8.4, F2); railing(-1.0, 5, -.1, 5, F2); railing(-1.0, 9, -.1, 9, F2);
+railArc(-1.0, 5.6, .6, Math.PI, Math.PI / 2, F2); railArc(-1.0, 8.4, .6, -Math.PI / 2, Math.PI / 2, F2);
 // the long one, right round the kitchen and the living room
-box(-.1, F2 - .2, 15.6, 17.8, F2, 17.3, slabMats, { uv: 2.2 });
-box(16.1, F2 - .2, 9.5, 17.8, F2, 15.6, slabMats, { uv: 2.2 });
-railing(-.1, 17.3, 17.8, 17.3, F2); railing(17.8, 9.5, 17.8, 17.3, F2); railing(-.1, 15.6, -.1, 17.3, F2); railing(16.1, 9.5, 17.8, 9.5, F2);
+box(-.1, F2 - .2, 15.6, 17.8, F2, 17.3, MT.marble, { hidden: true });
+box(16.1, F2 - .2, 9.5, 17.8, F2, 15.6, MT.marble, { hidden: true });
+{ // the L of the big balcony, its outside corners rounded
+  const sh = new THREE.Shape(), q = (x, z) => [x, -z];
+  sh.moveTo(...q(-.1, 15.5)); sh.lineTo(...q(16.1, 15.5)); sh.lineTo(...q(16.1, 9.5)); sh.lineTo(...q(17.2, 9.5)); sh.quadraticCurveTo(...q(17.8, 9.5), ...q(17.8, 10.1));
+  sh.lineTo(...q(17.8, 16.1)); sh.quadraticCurveTo(...q(17.8, 17.3), ...q(16.6, 17.3)); sh.lineTo(...q(1.1, 17.3)); sh.quadraticCurveTo(...q(-.1, 17.3), ...q(-.1, 16.1)); sh.lineTo(...q(-.1, 15.5));
+  slabShape(sh, F2 - .25, .25, [MT.marble, MT.plaster]); glowEdge(sh, F2 - .27, .05);
+}
+railing(1.1, 17.3, 16.6, 17.3, F2); railing(17.8, 10.1, 17.8, 16.1, F2); railing(-.1, 15.6, -.1, 16.1, F2); railing(16.1, 9.5, 17.2, 9.5, F2);
+railArc(1.1, 16.1, 1.2, -Math.PI / 2, Math.PI / 2, F2); railArc(16.6, 16.1, 1.2, 0, Math.PI / 2, F2); railArc(17.2, 10.1, .6, Math.PI / 2, Math.PI / 2, F2);
+// warm downlights in the underside of the balcony, over the porch
+for (let x = 1; x < 17; x += 1.6) { const d = new THREE.Mesh(new THREE.CircleGeometry(.11, 16), MT.gold); d.rotation.x = Math.PI / 2; d.position.set(x, F2 - .26, 16.5); scene.add(d); }
 // columns holding it up, which turn the bit by the front door into a porch
-[[.1, 17.1], [6.75, 17.1], [10.5, 17.1], [14, 17.1], [17.6, 17.1], [17.6, 13], [17.6, 9.7]].forEach(([x, z]) => box(x - .1, 0, z - .1, x + .1, F2 - .2, z + .1, MT.trim));
+[[.5, 16.9], [6.7, 16.9], [10.4, 16.9], [16.9, 16.6], [17.3, 10.4]].forEach(([x, z]) => { box(x - .17, 0, z - .17, x + .17, F2 - .25, z + .17, MT.plaster, { hidden: true }); cyl(x, 0, z, .17, F2 - .25, MT.plaster, { seg: 24 }); cyl(x, 0, z, .2, .06, MT.trim); });
 // outdoor furniture on the balconies
 deco(16.4, F2, 11, 17.4, F2 + .45, 12.6, MT.woodLight); box(16.4, F2, 11, 17.4, F2 + .45, 12.6, MT.woodLight).visible = false;
 cyl(16.9, F2, 13.6, .3, .7, MT.trim); cyl(16.9, F2 + .7, 13.6, .38, .04, MT.glass);
@@ -442,9 +550,10 @@ cyl(5, 0, 1.5, .28, .5, C(0xd9c6a5), { solid: true });
   [x0 + .5, x1 - .5].forEach(x => { deco(x - .25, .65, z1 - .01, x + .25, .8, z1 + .02, C(0xff4d4d)); deco(x - .25, .65, z0 - .02, x + .25, .8, z0 + .01, MT.lampGlow); });
 }
 desk(.15, 5, .9, 8, 0, MT.woodDark); shelf(.12, 8.5, .5, 11, 0, 2.0, 4, 14);
-deco(1, 2.6, 15.2, 6, 3.0, 15.45, C(0xd7d7d2));                                // the rolled-up garage door
+deco(1, 2.55, 15.1, 6, 3.0, 15.45, MT.sage);                                // the rolled-up garage door
 // The entrance hall: a coat rack, a bench for shoes, a runner rug, and the front door standing open.
-deco(7.9, 0, 15.4, 7.96, 2.3, 16.5, MT.woodDark);                               // the open front door
+deco(7.92, 0, 14.72, 7.98, 2.3, 15.42, MT.sage); deco(9.22, 0, 14.72, 9.28, 2.3, 15.42, MT.sage);   // the double front doors, both open
+deco(7.98, .95, 14.8, 8.0, 1.45, 14.83, MT.trim); deco(9.2, .95, 14.8, 9.22, 1.45, 14.83, MT.trim);                               // the open front door
 rug(8.1, 6, 9.1, 15, 0, 0x5e7d8e);
 box(9.6, 0, 13.3, 10.1, .45, 14.8, MT.woodLight);
 cyl(7.4, 0, 14.6, .03, 1.8, MT.trim); ball(7.4, 1.8, 14.6, .07, MT.trim);
