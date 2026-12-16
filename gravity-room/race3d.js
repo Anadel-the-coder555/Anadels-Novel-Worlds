@@ -22,14 +22,17 @@ const fmt = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`
 
 // the cast, poses and canvas textures live in cast3d.js, shared with the 3D house
 import { LOOKS, CAST, M, capsule, joint, makeRig, pose, canvasTex, nameTag } from './cast3d.js';
-import { SpriteBody, ARDUAN_SHEETS } from './sprite3d.js';
+import { SpriteBody, PHOTO_SHEETS } from './sprite3d.js';
 
-// Arduan runs as his photo cut-out (the walk sheets) whenever his feet are on the track; in the air, flipping or
-// wiping out he's his 3D model, since the sheets only walk. Everyone else is always the 3D model.
+// Arduan and Lilith run as their photo cut-outs (their walk sheets) whenever their feet are on the track; in the air,
+// flipping or wiping out they're their 3D model, since the sheets only walk. Everyone else is always the 3D model.
 function photoRunner(game, R, mode, speed, roll, dt) {
-  if (game.runner !== 'arduan') { R.pivot.visible = true; if (game.photo) game.photo.g.visible = false; return; }
-  game.photo ||= new SpriteBody(game.scene, ARDUAN_SHEETS);
-  const shown = game.photo.update({ pos: R.root.position, face: 0, camera: game.app.camera, speed, dt, grounded: true,
+  game.photos ||= {};
+  Object.entries(game.photos).forEach(([k, b]) => { if (k !== game.runner) b.g.visible = false; });
+  const sheets = PHOTO_SHEETS[game.runner];
+  if (!sheets) { R.pivot.visible = true; return; }
+  const photo = game.photos[game.runner] ||= new SpriteBody(game.scene, sheets);
+  const shown = photo.update({ pos: R.root.position, face: 0, camera: game.app.camera, speed, dt, grounded: true,
     pace: Math.min(speed * .3, 6), roll, hide: !['run', 'idle', 'win'].includes(mode) });
   R.pivot.visible = !shown;
 }
