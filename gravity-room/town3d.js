@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { LOOKS, makeRig, pose, canvasTex, nameTag } from './cast3d.js';
-import { SpriteBody, ARDUAN_SHEETS } from './sprite3d.js';
+import { SpriteBody, PHOTO_SHEETS } from './sprite3d.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildWorld as buildVilla, setWorld as setVillaWorld } from './villa.js';
@@ -685,11 +685,12 @@ Object.keys(NPC_SPOTS).forEach(k => {
   c.rig.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const [bid, x, z, yaw] = NPC_SPOTS[k]; c.home = { body: byId[bid], x, z, yaw };
 });
-const sprite = new SpriteBody(scene, ARDUAN_SHEETS); playerFrame.add(sprite.g);
+// Arduan and Lilith walk as their photo cut-outs (see sprite3d.js); everyone else is their 3D model
+const sprites = Object.fromEntries(Object.entries(PHOTO_SHEETS).map(([k, sh]) => { const s = new SpriteBody(scene, sh); playerFrame.add(s.g); return [k, s]; }));
 function seatNPCs() {
   Object.values(chars).forEach(c => {
     const R = c.rig.root;
-    if (c.k === who) { playerFrame.add(R); R.visible = who !== 'arduan'; c.tag.visible = false; return; }
+    if (c.k === who) { playerFrame.add(R); R.visible = !sprites[who]; c.tag.visible = false; return; }
     c.home.body.group.add(R); R.visible = true; c.tag.visible = true; R.position.set(c.home.x, 0, c.home.z); R.rotation.y = c.home.yaw;
   });
 }
@@ -1123,9 +1124,10 @@ function step(dt, t) {
   // ---- the character
   camLocal.copy(camera.position).sub(playerFrame.position).applyQuaternion(playerFrame.quaternion.clone().invert());
   const mode = travel ? 'air' : sleeping ? 'idle' : !P.grounded && !P.fly ? 'air' : P.speed > .5 ? 'run' : 'idle';
-  if (who === 'arduan') sprite.update({ pos: lp, face: P.face, camera: { position: camLocal }, speed: P.speed, dt, grounded: P.grounded || P.fly, hide: !playing || close });
-  else { sprite.update({ pos: lp, face: P.face, camera: { position: camLocal }, hide: true }); }
-  const me = chars[who].rig; me.root.visible = who !== 'arduan' && !close;
+  Object.entries(sprites).forEach(([k, s]) => k === who
+    ? s.update({ pos: lp, face: P.face, camera: { position: camLocal }, speed: P.speed, dt, grounded: P.grounded || P.fly, hide: !playing || close })
+    : s.update({ pos: lp, face: P.face, camera: { position: camLocal }, hide: true }));
+  const me = chars[who].rig; me.root.visible = !sprites[who] && !close;
   me.root.position.copy(lp); me.root.rotation.y = P.face;
   P.phase += dt * P.speed * 2.2;
   pose(me, mode, P.phase, P.speed * 2.6, dt, t);
