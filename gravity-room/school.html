@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gravity Thief · Celedonia Academy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="house.css">
+  <link rel="stylesheet" href="race.css">
+  <style>
+    #map{width:170px;height:250px}
+    body.touch #map{width:120px;height:176px}
+    .intro{background:linear-gradient(180deg,rgba(20,30,48,.1),rgba(20,30,48,.5))}
+  </style>
+</head>
+<body>
+  <canvas id="view" aria-label="A 3D model of Celedonia Academy: a two-storey hall of white stone and gold light, a long glass-vaulted atrium with classrooms off it, and a plaza on a mesa above a lake ringed by white spires"></canvas>
+
+  <div class="top">
+    <a class="pill back" href="index.html">← Gravity Thief</a>
+    <p class="pill where" id="where" role="status">The Front Plaza</p>
+  </div>
+  <div class="tools" role="toolbar" aria-label="Academy controls">
+    <button class="pill" id="btnWho" type="button">Playing: Arduan</button>
+    <button class="pill" id="btnFly" type="button" aria-pressed="false">Fly <kbd>F</kbd></button>
+    <button class="pill" id="btnLow" type="button" aria-pressed="false">Low gravity <kbd>G</kbd></button>
+    <button class="pill" id="btnCam" type="button">Camera: behind</button>
+    <button class="pill" id="btnMap" type="button" aria-pressed="true">Map <kbd>M</kbd></button>
+    <button class="pill" id="btnHome" type="button">Main hall <kbd>H</kbd></button>
+  </div>
+  <canvas id="map" width="170" height="250" aria-hidden="true"></canvas>
+  <p class="toast" id="toast" aria-live="polite"></p>
+
+  <div class="stick" id="stick" aria-hidden="true"><i></i></div>
+  <div class="tbtns">
+    <button class="tb down" data-hold="down" type="button" aria-label="Fly down">▼</button>
+    <button class="tb jump" data-hold="jump" type="button" aria-label="Jump, or fly up">▲</button>
+  </div>
+
+  <section class="intro" id="intro" aria-labelledby="introTitle">
+    <div class="card">
+      <p class="kicker">Gravity Thief · 3D</p>
+      <h1 id="introTitle">Celedonia Academy</h1>
+      <p>The Academy from the paintings, to walk round. <b>The Hall</b>: two floors of white stone and gold light, blue lockers, star-map screens and navy banners, with glass-railed lounges upstairs and gold ring chandeliers under the skylights.</p>
+      <p><b>The Atrium</b>: a long corridor under a glass vault, with windows onto the lake and the spires, little trees down the middle and the gold armillary at the far end. Look in on classrooms A1 and A2. In <b>A3, the Gravity Lab</b>, most of the gravity has gone missing.</p>
+      <p class="arcade-note"><b>⚡ Races:</b> the <b>Gravity Tube</b> portal glows at the end of the atrium, and <b>Skyline Sprint</b> waits on the front plaza. The golden arch across the plaza takes you home to the family house.</p>
+      <p class="pick-label">Who's going to school?</p>
+      <div class="picks">
+        <button type="button" data-pick="arduan" aria-pressed="true">Arduan</button>
+        <button type="button" data-pick="lucio" aria-pressed="false">Lucio</button>
+        <button type="button" data-pick="day" aria-pressed="false">Day</button>
+        <button type="button" data-pick="lilith" aria-pressed="false">Lilith</button>
+        <button type="button" data-pick="brayden" aria-pressed="false">Brayden</button>
+        <button type="button" data-pick="brennan" aria-pressed="false">Brennan</button>
+        <button type="button" data-pick="cat" aria-pressed="false">The cat</button>
+      </div>
+      <ul class="keys">
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: walk · hold <kbd>Shift</kbd> to run</li>
+        <li>Mouse: look around (click to grab the mouse, <kbd>Esc</kbd> lets go) · scroll to zoom</li>
+        <li><kbd>Space</kbd> jump, press again in the air for a flip. The stairs by the hall's side walls go up to the gallery</li>
+        <li><kbd>F</kbd> fly: <kbd>Space</kbd> up, <kbd>Shift</kbd> down · <kbd>G</kbd> low gravity · <kbd>V</kbd> camera</li>
+        <li><kbd>Tab</kbd> or <kbd>1</kbd>–<kbd>7</kbd> switch who you play · <kbd>M</kbd> map · <kbd>H</kbd> back to the main hall</li>
+      </ul>
+      <p class="touch-help">Drag the left side to walk, the right side to look. ▲ jumps (and flies up), ▼ flies down.</p>
+      <p class="loading" id="loading" role="status">Building the Academy…</p>
+      <button class="go" id="go" type="button" hidden>Walk up to the doors ▶</button>
+      <p class="demo-link"><a href="house.html">Or go home to the family house →</a></p>
+    </div>
+  </section>
+
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+  <script type="module" src="school3d.js"></script>
+</body>
+</html>
