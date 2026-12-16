@@ -996,9 +996,11 @@ $('go').addEventListener('click', () => {
   toast(who === 'arduan' ? 'Welcome home. Three gravity portals glow in the garden: walk into one to play' : 'Welcome home, ' + LOOKS[who].name + '. The gravity portals are in the front garden');
 });
 $('loading').hidden = true; $('go').hidden = false;
-{ // house.html?play=orbit (or skyfall, cube) opens that game straight away: handy for testing
-  const play = new URLSearchParams(location.search).get('play');
-  if (PORTALS.some(P => P.game === play)) playPortal(play);
+{ // house.html?play=orbit or house.html#orbit (or skyfall, cube) opens that game straight away
+  const open = play => { if (PORTALS.some(P => P.game === play) && !Arcade.active) playPortal(play); };
+  open(new URLSearchParams(location.search).get('play') || location.hash.slice(1));
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  addEventListener('hashchange', () => { open(location.hash.slice(1)); history.replaceState(null, '', location.pathname + location.search); });
 }
 if (reduceMotion) t = 1;
 requestAnimationFrame(frame);
