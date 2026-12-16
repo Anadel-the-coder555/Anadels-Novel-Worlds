@@ -538,6 +538,53 @@ CAST.forEach(k => {
 let who = 'arduan';
 const me = () => chars[who];
 
+// ---------------------------------------------------------------- Arduan's walk sheets
+// Arduan walks as a cut-out from his photo walk sheets, turned to face the camera: from behind
+// (arduan-back-walk.png, 8 frames, two full steps) and side-on (arduan-walk.png, 4 frames, the sheet the
+// 2D game uses, mirrored when he walks to the left). There is no sheet from the front yet, so facing the camera,
+// flying and flipping he switches to his 3D model.
+const SHEETS = {
+  back: { src: 'arduan-back-walk.png', frames: 8, fw: 160, fh: 420, ax: 80, stride: .22, idle: 3 },
+  side: { src: 'arduan-walk.png', frames: 4, fw: 226, fh: 420, ax: 97, stride: .2, idle: 1 },
+};
+const SPRITE_H = 1.86;
+function spriteBody(c) {
+  const g = new THREE.Group(); g.visible = false; scene.add(g);
+  const parts = {};
+  Object.entries(SHEETS).forEach(([view, S]) => {
+    const tex = new THREE.TextureLoader().load(S.src, () => { parts[view].ready = true; });
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const w = SPRITE_H * S.fw / S.fh;
+    const geo = new THREE.PlaneGeometry(w, SPRITE_H); geo.translate(0, SPRITE_H / 2, 0);
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, alphaTest: .45, transparent: false, side: THREE.DoubleSide, roughness: 1 }));
+    m.castShadow = true; m.visible = false; g.add(m);
+    parts[view] = { S, m, tex, w, ready: false };
+  });
+  c.sprite = { g, parts, dist: 0 };
+}
+spriteBody(chars.arduan);
+// which view the camera has of someone: 0 = their face, ±π = their back, -π/2 = their right side
+function viewAngle(o) { return wrap(Math.atan2(-(camera.position.x - o.p.x), -(camera.position.z - o.p.z)) - o.face); }
+function drawSprite(o, hs, dt, useRig) {
+  const sp = o.sprite; if (!sp) return false;
+  sp.dist += hs * dt;
+  const rel = viewAngle(o), a = Math.abs(rel);
+  const view = useRig || a < .95 ? null : a > 2.2 ? 'back' : 'side';
+  const part = view && sp.parts[view];
+  if (!part || !part.ready) { sp.g.visible = false; return false; }
+  Object.values(sp.parts).forEach(p => { p.m.visible = p === part; });
+  const S = part.S, moving = hs > .4;
+  const f = !o.grounded ? 1 : moving ? Math.floor(sp.dist / S.stride) % S.frames : S.idle;
+  const flip = view === 'side' && rel > 0;   // camera on his left: he walks to the left of the screen
+  part.tex.repeat.set((flip ? -1 : 1) / S.frames, 1);
+  part.tex.offset.set((flip ? f + 1 : f) / S.frames, 0);
+  part.m.position.x = (flip ? -1 : 1) * (S.fw / 2 - S.ax) / S.fw * part.w;
+  sp.g.position.copy(o.p);
+  sp.g.rotation.set(0, Math.atan2(camera.position.x - o.p.x, camera.position.z - o.p.z), 0);
+  sp.g.visible = true;
+  return true;
+}
+
 // ---------------------------------------------------------------- movement and collisions
 function pushOut(c) {
   const p = c.p, r = c.r;
@@ -774,6 +821,8 @@ function step(dt) {
     else if (o.flip > 0) { o.flip = Math.max(0, o.flip - dt * 1.9); o.rig.pivot.rotation.x = (1 - o.flip) * -TAU; if (o.flip === 0 || o.grounded) { o.flip = 0; o.rig.pivot.rotation.x = 0; } }
     else o.rig.pivot.rotation.x *= 1 - damp(dt, 10);
     o.tag.visible = k !== who;
+    const asSprite = drawSprite(o, hs, dt, flying || o.flip > 0 || mode === 'tuck');
+    o.rig.pivot.visible = !asSprite;
   });
 
   // camera
@@ -781,6 +830,7 @@ function step(dt) {
   target.set(c.p.x, c.p.y + eye, c.p.z);
   const first = S.cam === 'first';
   c.rig.root.visible = !first;
+  if (first && c.sprite) c.sprite.g.visible = false;
   if (first) {
     camera.position.copy(target);
     camera.rotation.set(pitch, yaw, 0, 'YXZ');

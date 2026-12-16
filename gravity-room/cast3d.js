@@ -7,7 +7,7 @@ const damp = (dt, k) => 1 - Math.exp(-dt * k);
 
 // ---------------------------------------------------------------- the cast, in 3D
 const LOOKS = {
-  arduan:  { name: 'Arduan',  tag: '#7fd3ff', skin: 0xe2b38c, hair: 0x9a6a3a, top: 0x3d4a35, pants: 0x222428, shoes: 0x141518, shades: true },
+  arduan:  { name: 'Arduan',  tag: '#7fd3ff', skin: 0xe2b38c, hair: 0xb48a52, top: 0x3d4a35, pants: 0x222428, shoes: 0x141518, shades: true },
   lucio:   { name: 'Lucio',   tag: '#9cf29c', skin: 0xd6a27a, hair: 0x26180f, top: 0x23272d, pants: 0x1b1c20, shoes: 0x111111, sole: 0xf2f2f2, cap: 0x17191d },
   day:     { name: 'Day',     tag: '#ffd36b', skin: 0xe4b48c, hair: 0x6b4128, top: 0xece6dc, inner: 0x2a2a2a, pants: 0xe8e1d5, shoes: 0xf4f4f4, sole: 0x2a2a2a, big: true },
   lilith:  { name: 'Lilith',  tag: '#ff8fd0', skin: 0xeac2a0, hair: 0x5a3420, top: 0x9fd9c6, pants: 0x9fd9c6, shoes: 0xf0f0f0, longHair: true },
