@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { LOOKS, makeRig, pose, canvasTex, nameTag } from './cast3d.js';
 import { SpriteBody, ARDUAN_SHEETS } from './sprite3d.js';
+import './race3d.js';   // the two 3D races: walk into a portal in the garden to start one (window.GravityRace)
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -365,16 +366,15 @@ function buildWorld(mirror) {
     for (let i = 0; i <= 8; i++) { const u = i / 8, z = lerp(STAIR.zBot, STAIR.zTop, u), y = u * F2; deco(x - .02, y, z - .02, x + .02, y + .95, z + .02, MT.trim); }
   });
 
-  // Floor 2 (y 3.2), as drawn: a hole for the stairs, wood everywhere, tiles in the kitchen.
-  const slabMats = [MT.plaster, MT.plaster, MT.wood, MT.ceiling, MT.plaster, MT.plaster];
+  // Floor 2 (y 3.2), as drawn, with a hole for the stairs.
+  const slabMats = [MT.plaster, MT.plaster, MT.wood, MT.ceiling, MT.plaster, MT.plaster];   // the top becomes marble below, with the rooms
   slab(-.1, -.1, 16.1, 15.6, F2 - .2, F2, slabMats, [[STAIR.x0, STAIR.zTop, STAIR.x1, STAIR.zBot]], { uv: 2.2 });
-  deco(.1, F2, 9.56, 6.94, F2 + .012, 15.4, MT.tile, { uv: 1.2 });
   // outside walls, second floor
   wall('x', 0, -.1, 16.1, F2, ROOF - F2, EXT, MT.plaster, [[2, 5, 1, 2.3, true], [8.1, 9.1, 1, 2.4, true], [11.5, 14.5, 1, 2.3, true]]);
   wall('x', 15.5, -.1, 16.1, F2, ROOF - F2, EXT, MT.plaster, [[.15, 2.45, .05, 2.7, true], [2.5, 4.5, 0, 2.4], [4.55, 6.7, .05, 2.7, true], [7.3, 7.95, .05, 2.7, true], [8, 11, 0, 2.4], [11.05, 15.85, .05, 2.7, true]]);
   for (let i = 0; i < 6; i++) deco(6.68 + i * .13, F2, 15.6, 6.73 + i * .13, ROOF, 15.82, MT.plaster);   // the white fins between kitchen and living room
   wall('z', 0, .1, 15.4, F2, ROOF - F2, EXT, MT.plaster, [[1, 3.5, 1, 2.3, true], [6, 7.6, 0, 2.3], [9.9, 15.25, .05, 2.7, true]]);
-  wall('z', 16, .1, 15.4, F2, ROOF - F2, EXT, MT.plaster, [[1.5, 3, 0, 2.3], [6, 8.5, 1, 2.3, true], [9.9, 12.4, .05, 2.7, true], [12.5, 14.5, 0, 2.4]]);
+  wall('z', 16, .1, 15.4, F2, ROOF - F2, EXT, MT.plaster, [[1.5, 3, 0, 2.3], [6, 8.5, 1, 2.3, true], [12.5, 14.5, 0, 2.4]]);
   // inside walls, second floor
   wall('z', 7, .1, 9.5, F2, ROOF - F2, INT, MT.inner, [[2.5, 3.5, 0, DOOR_H], [7.5, 8.5, 0, DOOR_H]]);
   wall('z', 7, 9.5, 15.4, F2, ROOF - F2, INT, MT.inner, [[10.5, 13, 0, 2.4]]);
@@ -469,81 +469,283 @@ function buildWorld(mirror) {
   function plant(x, z, y, s = 1) { cyl(x, y, z, .18 * s, .38 * s, C(0xd9cfc0), { r2: .22 * s, solid: true }); ball(x, y + .62 * s, z, .34 * s, MT.leaf); ball(x + .14 * s, y + .82 * s, z, .22 * s, MT.leaf2); }
   function screen(x0, y0, z0, x1, y1, z1) { deco(x0, y0, z0, x1, y1, z1, MT.screen); }
 
-  // ---------------------------------------------------------------- the rooms
-  // Lucio's room (top left): dark tones and a green glow, a gaming desk under the window.
-  bed(.15, 2.2, 2.15, 4.4, 'w', F2, 0x2f6b4a, 0xe8e8e8);
-  desk(3, .12, 5.4, .85, F2);
-  screen(3.35, F2 + .82, .2, 4.1, F2 + 1.25, .26); screen(4.25, F2 + .82, .2, 5.0, F2 + 1.25, .26);
-  deco(3.9, F2 + .76, .45, 4.5, F2 + .78, .65, MT.black);
-  chair(4.2, 1.35, F2, MT.dark, 's');
-  wardrobe(5.6, .12, 6.9, .8, F2, C(0x3a3f45));
-  rug(2.6, 2, 5.6, 4, F2, 0x24332c);
-  shelf(5.9, 3.7, 6.9, 4.42, F2, 1.6, 4, 12);
-  picture(3.6, F2 + 1.7, 4.43, .9, 1.2, poster('SKYLINE', 'SPRINT', '#0e1b3a', '#1f9e7a'), 'n');
-  picture(1.15, F2 + 1.65, 4.43, .7, .9, poster('LUCIO', '#23', '#1b1c20', '#3c8c52'), 'n');
-  lamp(.5, 1.9, F2, .5);
-  // Arduan's room (top right): olive and sky blue, a desk under the window, the door out to his balcony.
-  bed(11.8, 2.3, 13.8, 4.4, 's', F2, 0x3d4a35, 0xdfe9ef);
-  desk(11.6, .12, 14.4, .8, F2);
-  deco(12.6, F2 + .76, .3, 13.2, F2 + .79, .7, MT.metal); deco(12.6, F2 + .79, .25, 13.2, F2 + 1.15, .3, MT.screen);
-  chair(13, 1.3, F2, C(0x3d4a35), 's');
-  lamp(14.1, .45, F2 + .76, .4);
-  shelf(10.3, .12, 11.3, .5, F2, 1.9, 5, 3);
-  deco(10.55, F2 + 1.12, .2, 10.75, F2 + 1.15, .3, MT.black); // his spare sunglasses
-  rug(11.4, 1.1, 15.4, 2.2, F2, 0x7fa0b8);
+  // ---------------------------------------------------------------- the rooms, in the look of the 2D game's room pictures
+  // White marble floors, ceilings with glowing gold rings, a coloured panel behind each bed framed in a gold light
+  // line, platform beds lit from underneath, lit shelf niches, round rugs ringed in gold and round white lounge chairs.
+  // Arduan's room is sage and gold, Lucio's navy with a star map, Day's black marble and gold, and the kitchen and
+  // living room are sage and gold round a curved white sofa.
+  function marbleTex(base, vein, seed) {
+    return canvasTex(512, 512, (g, w, h) => {
+      const r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 26; i++) {
+        g.strokeStyle = vein + (.05 + r() * .16) + ')'; g.lineWidth = .6 + r() * 2.2; g.beginPath();
+        let x = r() * w, y = r() * h; g.moveTo(x, y);
+        for (let k = 0; k < 6; k++) { const nx = x + (r() - .3) * 140, ny = y + (r() - .5) * 120; g.quadraticCurveTo((x + nx) / 2 + (r() - .5) * 40, (y + ny) / 2 + (r() - .5) * 40, nx, ny); x = nx; y = ny; }
+        g.stroke();
+      }
+    }, true);
+  }
+  function starTex(bg, line, seed) {   // a round star map, like the ceilings and Lucio's headboard in the pictures
+    return canvasTex(512, 512, (g, w, h) => {
+      const r = rng(seed), gr = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2);
+      gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.strokeStyle = line; g.globalAlpha = .35; g.lineWidth = 1.5;
+      for (let i = 1; i < 5; i++) { g.beginPath(); g.arc(w / 2, h / 2, i * w / 10, 0, TAU); g.stroke(); }
+      for (let i = 0; i < 12; i++) { const a = i * TAU / 12; g.beginPath(); g.moveTo(w / 2, h / 2); g.lineTo(w / 2 + Math.cos(a) * w / 2, h / 2 + Math.sin(a) * h / 2); g.stroke(); }
+      g.globalAlpha = .8; g.lineWidth = 1.2;
+      for (let c = 0; c < 7; c++) { let x = 60 + r() * 390, y = 60 + r() * 390; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (r() - .5) * 110; y += (r() - .5) * 110; g.lineTo(x, y); g.fillStyle = '#fff'; g.fillRect(x - 2, y - 2, 4, 4); } g.stroke(); }
+      g.globalAlpha = 1; for (let i = 0; i < 260; i++) { const s = r() < .08 ? 2.5 : 1.2; g.fillStyle = `rgba(255,255,255,${.4 + r() * .6})`; g.fillRect(r() * w, r() * h, s, s); }
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(w / 2, h / 2, 4, 0, TAU); g.fill();
+    });
+  }
+  Object.assign(MT, {
+    floorMarble: tmat(marbleTex('#f3f0ea', 'rgba(150,138,122,', 4), { roughness: .16, metalness: .05 }),
+    blackMarble: tmat(marbleTex('#1c1c21', 'rgba(222,196,150,', 9), { roughness: .2, metalness: .1 }),
+    navy: mat(0x24436f, { roughness: .45 }), navyDark: mat(0x1b3054, { roughness: .6 }),
+    sageDeep: mat(0x7a8f72, { roughness: .5 }), sageSoft: mat(0xbac6ae, { roughness: .9 }), cream: mat(0xefe9dc, { roughness: .9 }),
+    nicheGlow: mat(0xfff3da, { emissive: 0xffd9a0, emissiveIntensity: .75, roughness: .6 }),
+    whiteGloss: mat(0xfbfaf6, { roughness: .2 }), dropBand: mat(0xfbf8f3, { side: THREE.DoubleSide }),
+  });
+  slabMats[2] = MT.floorMarble;   // white marble upstairs, as in the pictures (the floor meshes share this list)
+  const STARS_NAVY = new THREE.MeshStandardMaterial({ map: starTex(['#2b4f88', '#132544'], '#cfe0ff', 3), emissive: 0xffffff, emissiveMap: null, roughness: .5 });
+  const STARS_DARK = new THREE.MeshStandardMaterial({ map: starTex(['#33302c', '#121216'], '#f3d29a', 8), roughness: .5 });
+  STARS_NAVY.emissiveMap = STARS_NAVY.map; STARS_NAVY.emissiveIntensity = .35;
+  STARS_DARK.emissive = new THREE.Color(0xffffff); STARS_DARK.emissiveMap = STARS_DARK.map; STARS_DARK.emissiveIntensity = .35;
+
+  // a glowing gold line round a rounded rectangle on a wall. plane 'x': the wall runs along x at z = at;
+  // plane 'z': it runs along z at x = at. u0..u1 is along the wall, y0..y1 up it.
+  function wallFrame(plane, at, u0, y0, u1, y1, r = .3, m = MT.gold, rad = .022) {
+    const pts = [];
+    [[u1 - r, y1 - r, 0], [u0 + r, y1 - r, Math.PI / 2], [u0 + r, y0 + r, Math.PI], [u1 - r, y0 + r, Math.PI * 1.5]].forEach(([cu, cy, a0]) => {
+      for (let i = 0; i <= 10; i++) { const a = a0 + i / 10 * Math.PI / 2; pts.push([cu + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+    });
+    const v = pts.map(([u, y]) => plane === 'x' ? new THREE.Vector3(u, y, at) : new THREE.Vector3(at, y, u));
+    const path = new THREE.CurvePath(); v.forEach((p, i) => path.add(new THREE.LineCurve3(p, v[(i + 1) % v.length])));
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(path, v.length * 2, rad, 6, true), m); W.root.add(tube); return tube;
+  }
+  // a coloured panel on a wall, framed in a gold light line. s: which way the room is (+1 or -1 along the wall's normal)
+  function wallPanel(plane, at, s, u0, y0, u1, y1, m, r = .35) {
+    if (plane === 'x') deco(u0, y0, at, u1, y1, at + s * .04, m, { shadow: false }); else deco(at, y0, u0, at + s * .04, y1, u1, m, { shadow: false });
+    wallFrame(plane, at + s * .06, u0 + .14, y0 + .14, u1 - .14, y1 - .14, r);
+  }
+  // part of a ring, extruded upwards: sofas, chair backs, ceiling bands. Angles as for railArc (0 = +z, π/2 = +x).
+  function ringSector(cx, cz, y, rIn, rOut, a0, len, h, m, solid = false) {
+    const sh = new THREE.Shape(), N = Math.max(10, Math.ceil(len * 12)), P = (r, a) => [cx + r * Math.sin(a), -(cz + r * Math.cos(a))];
+    for (let i = 0; i <= N; i++) { const [px, py] = P(rOut, a0 + len * i / N); i ? sh.lineTo(px, py) : sh.moveTo(px, py); }
+    for (let i = N; i >= 0; i--) { const [px, py] = P(rIn, a0 + len * i / N); sh.lineTo(px, py); }
+    const mesh = slabShape(sh, y, h, m);
+    if (solid) for (let i = 0; i < N; i += 2) {
+      const a = a0 + len * (i + 1) / N, rr = (rIn + rOut) / 2, x = cx + rr * Math.sin(a), z = cz + rr * Math.cos(a), k = (rOut - rIn) / 2;
+      W.col.push({ x0: x - k, y0: y, z0: z - k, x1: x + k, y1: y + h, z1: z + k });
+    }
+    return mesh;
+  }
+  const flatRing = (x, y, z, r, m = MT.gold, tube = .025) => { const t = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 6, Math.max(32, r * 40 | 0)), m); t.rotation.x = Math.PI / 2; t.position.set(x, y, z); W.root.add(t); return t; };
+  // the ceiling feature over each room: a lowered ring, glowing gold lines and a round recess (white, gold or a star map)
+  function ceilingRings(x, z, r, disc = MT.ceiling) {
+    ringSector(x, z, ROOF - .12, r * .64, r * 1.06, 0, TAU, .12, MT.ceiling);
+    flatRing(x, ROOF - .125, z, r * 1.06); flatRing(x, ROOF - .125, z, r * .64);
+    flatRing(x, ROOF - .03, z, r * 1.32, MT.gold, .02);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(r * .62, r * .62, .1, 48, 1, true), MT.dropBand); band.position.set(x, ROOF - .07, z); W.root.add(band);
+    const d = new THREE.Mesh(new THREE.CircleGeometry(r * .62, 48), disc); d.rotation.x = Math.PI / 2; d.position.set(x, ROOF - .012, z); W.root.add(d);
+  }
+  // warm light strips right round a room where the walls meet the ceiling
+  function cove(x0, z0, x1, z1) {
+    const y = ROOF - .1, g = o => deco(...o, MT.gold, { shadow: false });
+    g([x0, y, z0, x1, y + .025, z0 + .03]); g([x0, y, z1 - .03, x1, y + .025, z1]); g([x0, y, z0, x0 + .03, y + .025, z1]); g([x1 - .03, y, z0, x1, y + .025, z1]);
+  }
+  // a platform bed with a light strip glowing underneath and a padded headboard
+  function luxBed(x0, z0, x1, z1, head, y, { cover, pillow = 0xf7f4ee, base = MT.white, board = MT.white, throwC }) {
+    deco(x0 + .1, y, z0 + .1, x1 - .1, y + .1, z1 - .1, MT.dark, { shadow: false });
+    deco(x0 + .07, y + .03, z0 + .07, x1 - .07, y + .06, z1 - .07, MT.gold, { shadow: false });
+    box(x0, y + .1, z0, x1, y + .32, z1, base);
+    deco(x0 + .06, y + .32, z0 + .06, x1 - .06, y + .54, z1 - .06, MT.white);
+    const H = { n: [x0 - .05, z0, x1 + .05, z0 + .14], s: [x0 - .05, z1 - .14, x1 + .05, z1], w: [x0, z0 - .05, x0 + .14, z1 + .05], e: [x1 - .14, z0 - .05, x1, z1 + .05] }[head];
+    box(H[0], y, H[1], H[2], y + 1.15, H[3], board);
+    const cv = { n: [x0 + .02, z0 + .6, x1 - .02, z1 + .02], s: [x0 + .02, z0 - .02, x1 - .02, z1 - .6], w: [x0 + .6, z0 + .02, x1 + .02, z1 - .02], e: [x0 - .02, z0 + .02, x1 - .6, z1 - .02] }[head];
+    deco(cv[0], y + .52, cv[1], cv[2], y + .6, cv[3], C(cover));
+    if (throwC) { const L = .5, t = { n: [cv[0] - .01, z1 - L, cv[2] + .01, z1 + .03], s: [cv[0] - .01, z0 - .03, cv[2] + .01, z0 + L], w: [x1 - L, cv[1] - .01, x1 + .03, cv[3] + .01], e: [x0 - .03, cv[1] - .01, x0 + L, cv[3] + .01] }[head]; deco(t[0], y + .55, t[1], t[2], y + .62, t[3], C(throwC)); }
+    const across = head === 'n' || head === 's', mid = across ? (x0 + x1) / 2 : (z0 + z1) / 2, span = across ? x1 - x0 : z1 - z0;
+    const pc = { n: z0 + .38, s: z1 - .38, w: x0 + .38, e: x1 - .38 }[head];
+    for (let i = 0; i < 2; i++) { const m = mid + (i ? .4 : -.4) * span / 2; ball(across ? m : pc, y + .66, across ? pc : m, .3, C(pillow), 1.1 * (across ? 1 : .55), .32, (across ? .55 : 1.1)); }
+    ball(across ? mid : pc + ({ w: .25, e: -.25 }[head] || 0), y + .7, across ? pc + ({ n: .25, s: -.25 }[head] || 0) : mid, .2, C(throwC || cover), across ? 1.1 : .5, .55, across ? .5 : 1.1);
+  }
+  function globeLamp(x, z, y) { cyl(x, y, z, .07, .05, MT.trim); ball(x, y + .2, z, .15, MT.lampGlow); }
+  function nightstand(x0, z0, x1, z1, y, m = MT.white, lamp = true) {
+    box(x0, y, z0, x1, y + .5, z1, m); trim(x0, y + .5, z0, x1, y + .512, z1); trim(x0 + .03, y + .25, Math.max(z0, z1) + .002, x1 - .03, y + .262, Math.max(z0, z1) + .006);
+    if (lamp) globeLamp((x0 + x1) / 2, (z0 + z1) / 2, y + .512);
+  }
+  function pendant(x, z, yb) { cyl(x, yb + .15, z, .006, ROOF - yb - .15, MT.trim); ball(x, yb + .15, z, .14, MT.lampGlow); flatRing(x, yb + .15, z, .17, MT.trim, .012); }
+  function roundRug(x, z, y, r, m, ring = true) {
+    const rug = cyl(x, y + .004, z, r, .014, m, { seg: 56 }); rug.castShadow = false;
+    if (ring) flatRing(x, y + .012, z, r + .28, MT.trim, .014);
+  }
+  // a round white lounge chair, facing the way given (angle as for ringSector)
+  function lounge(x, z, y, face, m = MT.white, cushion = 0xefe9dc) {
+    cyl(x, y, z, .58, .36, m, { seg: 32 }); cyl(x, y + .36, z, .5, .08, C(cushion), { seg: 32 });
+    ringSector(x, z, y + .36, .46, .62, face + Math.PI - 1.75, 3.5, .42, m);
+    box(x - .45, y, z - .45, x + .45, y + .44, z + .45, m, { hidden: true });
+  }
+  function roundChair(x, z, y, face, m) {   // a dining or desk chair with a curved back
+    cyl(x, y + .38, z, .25, .08, m, { seg: 24 }); cyl(x, y, z, .03, .38, MT.trim); cyl(x, y, z, .18, .02, MT.trim);
+    ringSector(x, z, y + .46, .19, .26, face + Math.PI - .95, 1.9, .45, m);
+    box(x - .22, y, z - .22, x + .22, y + .46, z + .22, m, { hidden: true });
+  }
+  function stool(x, z, y) { cyl(x, y, z, .17, .02, MT.trim); cyl(x, y, z, .03, .64, MT.trim); cyl(x, y + .64, z, .2, .1, MT.whiteGloss, { seg: 24 }); flatRing(x, y + .38, z, .14, MT.trim, .01); box(x - .18, y, z - .18, x + .18, y + .74, z + .18, MT.white, { hidden: true }); }
+  // a lit shelf niche set against a wall: a coloured frame, a glowing back, white shelves with books, globes and vases.
+  // plane/at/s as for wallPanel; u0..u1 along the wall.
+  function niche(plane, at, s, u0, u1, y, h, frame, seed) {
+    const r = rng(seed), D = .36;
+    const B = (a0, d0, y0, a1, d1, y1, m, o) => plane === 'z' ? deco(at + s * d0, y0, a0, at + s * d1, y1, a1, m, o) : deco(a0, y0, at + s * d0, a1, y1, at + s * d1, m, o);
+    B(u0, 0, y, u1, .02, y + h, MT.nicheGlow, { shadow: false });
+    B(u0, 0, y, u0 + .07, D, y + h, frame); B(u1 - .07, 0, y, u1, D, y + h, frame);
+    B(u0, 0, y + h - .08, u1, D, y + h, frame); B(u0, 0, y, u1, D, y + .5, frame);
+    for (let i = 0; i < 3; i++) {
+      const yy = y + .5 + (i + 1) * (h - .58) / 4;
+      B(u0 + .07, .02, yy - .03, u1 - .07, D, yy, MT.white, { shadow: false });
+      let p = u0 + .12;
+      while (p < u1 - .25) {
+        const k = r();
+        if (k < .5) { const n = 3 + (r() * 4 | 0); for (let j = 0; j < n && p < u1 - .12; j++) { const w = .035 + r() * .03, bh = .16 + r() * .1; B(p, .06, yy, p + w, .26, yy + bh, C([0xf4efe4, 0xc9a66b, 0x9fb092, 0x2d4f86, 0x3a3a40][(r() * 5) | 0]), { shadow: false }); p += w + .008; } }
+        else if (k < .75) { const c = p + .1, d = .17; const [gx, gz] = plane === 'z' ? [at + s * d, c] : [c, at + s * d]; cyl(gx, yy, gz, .04, .04, MT.trim); ball(gx, yy + .14, gz, .1, r() < .5 ? MT.trim : C(0x6f9fd8)); p += .22; }
+        else { const c = p + .07, d = .17; const [gx, gz] = plane === 'z' ? [at + s * d, c] : [c, at + s * d]; cyl(gx, yy, gz, .05, .2 + r() * .12, MT.whiteGloss, { r2: .035 }); p += .17; }
+        p += .06;
+      }
+    }
+    if (plane === 'z') box(Math.min(at, at + s * D), y, u0, Math.max(at, at + s * D), y + h, u1, frame, { hidden: true });
+    else box(u0, y, Math.min(at, at + s * D), u1, y + h, Math.max(at, at + s * D), frame, { hidden: true });
+  }
+  // a white desk with a coloured drawer unit at one end
+  function luxDesk(x0, z0, x1, z1, y, drawers, drawerEnd = 'e') {
+    deco(x0, y + .72, z0, x1, y + .77, z1, MT.whiteGloss); box(x0, y + .7, z0, x1, y + .77, z1, MT.white, { hidden: true });
+    trim(x0, y + .705, Math.max(z0, z1) - .005, x1, y + .715, Math.max(z0, z1) + .005);
+    if (drawerEnd === 'e') { box(x1 - .55, y, z0 + .03, x1 - .02, y + .7, z1 - .03, drawers); box(x0 + .02, y, z0 + .05, x0 + .08, y + .7, z1 - .05, MT.white); }
+    else { box(x0 + .02, y, z0 + .03, x0 + .55, y + .7, z1 - .03, drawers); box(x1 - .08, y, z0 + .05, x1 - .02, y + .7, z1 - .05, MT.white); }
+  }
+  const starDisc = (x, y, z, r, m, rotY) => { const d = new THREE.Mesh(new THREE.CircleGeometry(r, 48), m); d.position.set(x, y, z); d.rotation.y = rotY; W.root.add(d); const t = new THREE.Mesh(new THREE.TorusGeometry(r + .03, .022, 6, 48), MT.gold); t.position.set(x, y, z); t.rotation.y = rotY; W.root.add(t); };
+
+  const y2 = F2, IN = INT / 2;
+  // Lucio's room (top left): navy, white and gold, with a star map over the bed and a gaming desk under the window.
+  wallPanel('x', 4.5 - IN, -1, 1.0, y2, 4.6, y2 + 2.55, MT.navy);
+  starDisc(2.8, y2 + 1.82, 4.5 - IN - .045, .55, STARS_NAVY, Math.PI);
+  luxBed(1.7, 2.2, 3.9, 4.36, 's', y2, { cover: 0x2d4f86, board: MT.navy, throwC: 0x1b3054, pillow: 0xf4f4f4 });
+  nightstand(1.12, 3.9, 1.62, 4.36, y2, MT.navy); nightstand(3.98, 3.9, 4.48, 4.36, y2, MT.navy);
+  luxDesk(2.3, .14, 5.0, .78, y2, MT.navy);
+  screen(2.75, y2 + .82, .22, 3.55, y2 + 1.27, .28); screen(3.7, y2 + .82, .22, 4.5, y2 + 1.27, .28);
+  deco(3.3, y2 + .77, .45, 3.95, y2 + .79, .65, MT.black);
+  roundChair(3.6, 1.35, y2, Math.PI, MT.navy);
+  wardrobe(5.6, .12, 6.9, .8, y2, MT.navy); wallFrame('x', .815, 5.72, y2 + .12, 6.78, y2 + 2.0, .3); trim(6.23, y2 + .9, .8, 6.27, y2 + 1.3, .83);
+  niche('z', 7 - IN, -1, 1.0, 2.35, y2, 2.4, MT.navy, 12);
+  lounge(.95, .95, y2, Math.atan2(2.8 - .95, 2.5 - .95), MT.white, 0xdfe6f2);
+  roundRug(2.8, 2.55, y2, 1.45, MT.navyDark);
+  ceilingRings(3.4, 2.25, 1.55, STARS_NAVY); cove(.1, .1, 7 - IN, 4.5 - IN);
+  // Arduan's room (top right): sage, white and gold, a desk under the window and the door out to his balcony.
+  wallPanel('x', 4.5 - IN, -1, 11.3, y2, 14.9, y2 + 2.55, MT.sage);
+  luxBed(12.05, 2.2, 14.15, 4.36, 's', y2, { cover: 0xa7b79a, throwC: 0x6f8466 });
+  nightstand(11.45, 3.9, 11.95, 4.36, y2); nightstand(14.25, 3.9, 14.75, 4.36, y2);
+  luxDesk(11.8, .14, 14.3, .78, y2, MT.sage);
+  deco(12.7, y2 + .77, .3, 13.3, y2 + .8, .7, MT.metal); deco(12.7, y2 + .8, .25, 13.3, y2 + 1.16, .3, MT.screen);
+  roundChair(13, 1.3, y2, Math.PI, MT.white);
+  globeLamp(11.95, .45, y2 + .77);
+  niche('z', 10.2 + IN, 1, .25, 2.3, y2, 2.4, MT.sage, 3);
+  deco(10.5, y2 + 1.69, 1.2, 10.6, y2 + 1.72, 1.4, MT.black);   // his spare sunglasses
+  lounge(15.2, .85, y2, Math.atan2(13.1 - 15.2, 2.3 - .85));
+  roundRug(13.1, 2.15, y2, 1.5, MT.sageSoft);
   { // a telescope by the balcony door, pointed at the Sky City
-    const tg = new THREE.Group(); tg.position.set(15.2, F2, 3.7);
+    const tg = new THREE.Group(); tg.position.set(15.2, y2, 3.7);
     [[-.25, -.15], [.25, -.15], [0, .25]].forEach(([dx, dz]) => { const l = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, 1.1), MT.trim); l.position.set(dx * .6, .52, dz * .6); l.rotation.set(dz * .45, 0, -dx * .45); tg.add(l); });
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(.07, .09, .9, 16), MT.white); tube.position.y = 1.15; tube.rotation.set(0, 0, -1.0); tg.add(tube); W.root.add(tg);
   }
-  picture(12.8, F2 + 1.8, 4.43, 1.4, .9, poster('GRAVITY', 'THIEF', '#2a1257', '#7a3cff'), 'n');
-  // Mom's room (middle left): a big bed under one of her own paintings, a vanity, an armchair by her balcony.
-  bed(2.2, 4.62, 4.8, 6.9, 'n', F2, 0xe8c5c8, 0xfaf3ee);
-  [[1.65, 4.62], [4.85, 4.62]].forEach(([x, z]) => { box(x, F2, z, x + .5, F2 + .5, z + .45, MT.woodLight); lamp(x + .25, z + .22, F2 + .5, .35); });
-  picture(3.5, F2 + 1.95, 4.58, 2.2, .9, art(21, 512, 200), 's');
-  deco(1, F2, 8.95, 2.4, F2 + .75, 9.44, MT.woodLight); box(1, F2, 8.95, 2.4, F2 + .75, 9.44, MT.woodLight).visible = false;
-  deco(1.2, F2 + .9, 9.38, 2.2, F2 + 1.9, 9.42, MT.metal);
-  chair(1.7, 8.5, F2, C(0xd9b8b0), 's');
-  box(4.4, F2, 8.9, 6.2, F2 + .9, 9.44, MT.white);
-  box(.4, F2, 8.1, 1.2, F2 + .45, 8.9, C(0xc98d8d)); deco(.4, F2 + .45, 8.75, 1.2, F2 + 1.0, 8.9, C(0xc98d8d));
-  rug(1.8, 7, 5.6, 8.6, F2, 0xf1d9d2);
-  plant(6.5, 5.1, F2, 1.1);
-  // Day's room (middle right): cream and sunshine yellow, books and a beanbag.
-  bed(13.7, 4.65, 15.88, 6.15, 'e', F2, 0xf6d47a, 0xffffff);
-  desk(11, 8.8, 13, 9.44, F2); chair(12, 8.4, F2, MT.white, 's');
-  lamp(12.7, 9.15, F2 + .76, .35);
-  shelf(10.3, 4.7, 10.7, 6.6, F2, 2.0, 5, 8);
-  ball(12.1, F2 + .3, 6.4, .5, C(0xf2c14e), 1, .6, 1);
-  rug(11.2, 5.4, 13.4, 7.6, F2, 0xf3ead6);
-  plant(15.4, 9, F2); plant(10.8, 7.1, F2, .8);
-  picture(14.7, F2 + 1.7, 9.43, 1, .7, art(5), 'n');
-  // The kitchen (bottom left): counters along the wall, an island, the dining table by the balcony doors.
-  box(.1, F2, 9.6, .75, F2 + .88, 15.0, MT.white); deco(.1, F2 + .88, 9.6, .8, F2 + .93, 15.0, MT.counter);
-  box(.1, F2, 9.6, 5.0, F2 + .88, 10.25, MT.white); deco(.1, F2 + .88, 9.6, 5.0, F2 + .93, 10.3, MT.counter);
-  deco(.2, F2 + .931, 11.5, .6, F2 + .94, 12.5, MT.metal);                       // sink under the window
-  deco(2.6, F2 + .931, 9.7, 3.4, F2 + .94, 10.2, MT.black);                       // hob
-  deco(2.5, F2 + 1.8, 9.6, 3.5, F2 + 2.4, 10.15, MT.metal);                       // hood
-  deco(.75, F2 + 1.5, 9.62, 2.3, F2 + 2.3, 9.95, MT.white); deco(3.7, F2 + 1.5, 9.62, 5, F2 + 2.3, 9.95, MT.white);
-  box(5.2, F2, 9.6, 6.25, F2 + 2.05, 10.4, MT.metal);                             // fridge
-  box(2.4, F2, 11.6, 4.8, F2 + .88, 12.6, MT.woodLight); deco(2.35, F2 + .88, 11.55, 4.85, F2 + .94, 12.65, MT.counter);
-  [11.85, 12.35].forEach(z => cyl(5.25, F2, z, .18, .72, MT.trim, { solid: true }));
-  [2.9, 4.3].forEach(x => { cyl(x, F2 + 1.9, 12.1, .015, .8, MT.trim); cyl(x, F2 + 1.7, 12.1, .18, .2, MT.lampGlow, { r2: .05 }); });
-  desk(1.5, 13.4, 4, 14.4, F2, MT.woodDark);
-  [[1.9, 13.1, 'n'], [3.5, 13.1, 'n'], [1.9, 14.75, 's'], [3.5, 14.75, 's']].forEach(([x, z, b]) => chair(x, z, F2, MT.woodLight, b));
-  ball(2.75, F2 + .86, 13.9, .14, C(0xf2a65a));
-  // The living room (bottom middle and right): the sofa faces the TV on the right-hand wall.
-  box(11.6, F2, 10.2, 12.5, F2 + .45, 12.8, C(0x8a9bb0)); deco(11.6, F2 + .45, 10.2, 11.85, F2 + .95, 12.8, C(0x8a9bb0));
-  deco(11.6, F2 + .45, 10.2, 12.5, F2 + .7, 10.4, C(0x8a9bb0)); deco(11.6, F2 + .45, 12.6, 12.5, F2 + .7, 12.8, C(0x8a9bb0));
-  box(13, F2, 10.8, 14.2, F2 + .42, 11.8, MT.woodLight);
-  box(15.4, F2, 10.2, 15.9, F2 + .5, 12.4, MT.dark);
-  screen(15.84, F2 + 1.0, 10.4, 15.9, F2 + 1.95, 12.2);
-  rug(11.3, 9.9, 14.8, 13.1, F2, 0xd8cdb8);
-  box(9.6, F2, 13.6, 10.4, F2 + .45, 14.4, C(0xc98d6b)); deco(9.6, F2 + .45, 14.2, 10.4, F2 + .9, 14.4, C(0xc98d6b));
-  shelf(11.2, 9.6, 13.4, 9.95, F2, 1.2, 3, 4);
-  plant(15.5, 9.95, F2, 1.2); plant(7.5, 15.0, F2, 1.1); plant(15.5, 15, F2);
-  picture(12.3, F2 + 1.95, 9.57, 1.4, .7, art(42), 's');
+  ceilingRings(13.1, 2.25, 1.55); cove(10.2 + IN, .1, 15.9, 4.5 - IN);
+  // Mom's room (middle left): blush and gold, a big bed under one of her own paintings, a vanity, an armchair by her balcony.
+  luxBed(2.2, 4.62, 4.8, 6.9, 'n', y2, { cover: 0xe8c5c8, pillow: 0xfaf3ee, board: C(0xf1d9d2), throwC: 0xd9a6a8 });
+  nightstand(1.62, 4.62, 2.12, 5.08, y2); nightstand(4.88, 4.62, 5.38, 5.08, y2);
+  picture(3.5, y2 + 1.95, 4.58, 2.2, .9, art(21, 512, 200), 's'); wallFrame('x', 4.6, 2.2, y2 + 1.3, 4.8, y2 + 2.6, .25);
+  deco(1, y2, 8.95, 2.4, y2 + .75, 9.44, MT.whiteGloss); box(1, y2, 8.95, 2.4, y2 + .75, 9.44, MT.white, { hidden: true }); trim(1, y2 + .75, 8.95, 2.4, y2 + .762, 9.44);
+  deco(1.2, y2 + .9, 9.38, 2.2, y2 + 1.9, 9.42, MT.metal); wallFrame('x', 9.37, 1.15, y2 + .85, 2.25, y2 + 1.95, .2);
+  roundChair(1.7, 8.45, y2, 0, C(0xe8c5c8));
+  box(4.4, y2, 8.9, 6.2, y2 + .9, 9.44, MT.white); trim(4.4, y2 + .9, 8.9, 6.2, y2 + .912, 9.44);
+  lounge(.85, 5.25, y2, Math.atan2(3.5 - .85, 7.5 - 5.25), MT.white, 0xf1d9d2);
+  roundRug(3.5, 7.75, y2, 1.25, C(0xf1d9d2));
+  plant(6.5, 5.1, y2, 1.1);
+  ceilingRings(3.5, 7, 1.4); cove(.1, 4.5 + IN, 7 - IN, 9.5 - IN);
+  // Day's room (middle right): black marble and gold, pendant globes either side of the bed, a desk and a lounge chair.
+  wallPanel('x', 4.5 + IN, 1, 11.4, y2, 15.0, y2 + 2.55, MT.blackMarble);
+  luxBed(12.1, 4.64, 14.3, 6.8, 'n', y2, { cover: 0xf4f1ea, board: MT.white, throwC: 0x1c1c21 });
+  nightstand(11.52, 4.64, 12.02, 5.1, y2, MT.black, false); nightstand(14.38, 4.64, 14.88, 5.1, y2, MT.black, false);
+  pendant(11.77, 4.87, y2 + 1.05); pendant(14.63, 4.87, y2 + 1.05);
+  box(12.4, y2 + .3, 6.95, 14.0, y2 + .45, 7.32, MT.white); [12.5, 13.9].forEach(x => deco(x - .03, y2, 6.98, x + .03, y2 + .3, 7.29, MT.trim));
+  luxDesk(11, 8.8, 13, 9.44, y2, MT.black, 'w');
+  deco(11.7, y2 + .77, 9.05, 12.4, y2 + .8, 9.35, MT.metal); deco(11.7, y2 + .8, 9.3, 12.4, y2 + 1.2, 9.35, MT.screen);
+  roundChair(12.1, 8.3, y2, Math.PI, MT.white);
+  globeLamp(12.75, 9.15, y2 + .77);
+  niche('z', 10.2 + IN, 1, 4.75, 7.2, y2, 2.4, MT.black, 8);
+  lounge(15.15, 9.0, y2, Math.atan2(13.2 - 15.15, 7 - 9), MT.white, 0x2a2a30);
+  roundRug(13.2, 7.25, y2, 1.45, MT.cream); flatRing(13.2, y2 + .02, 7.25, 1.2, MT.black, .03);
+  picture(14.7, y2 + 1.7, 9.43, 1, .7, art(5), 'n');
+  plant(15.45, 5.0, y2);
+  ceilingRings(13.1, 7.0, 1.5, STARS_DARK); cove(10.2 + IN, 4.5 + IN, 15.9, 9.5 - IN);
+  // The kitchen (bottom left): sage cabinets with gold lines, white marble tops, an island with stools.
+  {
+    const zb = 9.5 + IN;
+    box(.1, y2, zb, 5.0, y2 + .86, 10.22, MT.sage);
+    deco(.1, y2 + .02, 10.2, 5.0, y2 + .06, 10.24, MT.gold, { shadow: false });
+    deco(.1, y2 + .86, zb, 5.05, y2 + .92, 10.3, MT.whiteGloss);
+    for (let x = .7; x < 5; x += .6) trim(x, y2 + .12, 10.222, x + .012, y2 + .8, 10.232);
+    deco(1.0, y2 + .921, 9.75, 1.6, y2 + .93, 10.15, MT.metal);                        // sink
+    deco(2.6, y2 + .921, 9.7, 3.4, y2 + .93, 10.2, MT.black);                          // hob
+    deco(.1, y2 + .92, zb, 5.0, y2 + 1.52, zb + .02, MT.floorMarble, { shadow: false }); // marble splashback
+    [[.1, 2.3], [3.7, 5.0]].forEach(([a, b]) => { deco(a, y2 + 1.52, zb, b, y2 + 2.6, 9.92, MT.sage); deco(a, y2 + 1.49, zb, b, y2 + 1.52, 9.88, MT.gold, { shadow: false }); for (let x = a + .55; x < b - .1; x += .55) trim(x, y2 + 1.6, 9.922, x + .012, y2 + 2.52, 9.93); });
+    deco(2.45, y2 + 1.75, zb, 3.55, y2 + 2.6, 10.05, MT.white); trim(2.45, y2 + 1.75, 10.05, 3.55, y2 + 1.8, 10.06);   // hood
+    box(5.15, y2, zb, 6.9, y2 + 2.5, 10.25, MT.sage);                                    // tall cupboards, fridge and oven
+    wallFrame('x', 10.262, 5.25, y2 + .1, 6.0, y2 + 2.4, .2); wallFrame('x', 10.262, 6.05, y2 + .1, 6.8, y2 + 2.4, .2);
+    deco(5.35, y2 + 1.05, 10.25, 5.9, y2 + 1.55, 10.27, MT.black); deco(5.4, y2 + 1.1, 10.27, 5.85, y2 + 1.5, 10.275, MT.screen, { shadow: false });
+    box(1.5, y2, 11.45, 4.7, y2 + .86, 12.3, MT.sage);                                  // the island
+    deco(1.4, y2 + .86, 11.35, 4.8, y2 + .93, 12.6, MT.whiteGloss); box(1.4, y2 + .86, 11.35, 4.8, y2 + .93, 12.6, MT.white, { hidden: true });
+    deco(1.5, y2 + .02, 12.3, 4.7, y2 + .05, 12.33, MT.gold, { shadow: false }); trim(1.5, y2 + .82, 12.302, 4.7, y2 + .832, 12.31);
+    ball(2.2, y2 + 1.0, 11.8, .14, C(0xf2a65a)); cyl(4.1, y2 + .93, 11.8, .12, .06, MT.trim);
+    [1.95, 2.75, 3.55, 4.35].forEach(x => stool(x, 12.95, y2));
+    deco(1.6, y2 + 2.25, 11.85, 4.6, y2 + 2.3, 11.95, MT.gold, { shadow: false }); [1.8, 4.4].forEach(x => cyl(x, y2 + 2.3, 11.9, .006, ROOF - y2 - 2.3, MT.trim));
+    plant(.5, 15.0, y2, 1.1); plant(6.5, 15.0, y2, .9);
+    ceilingRings(3.1, 12.4, 1.45); cove(.1, 9.5 + IN, 7 - IN, 15.4);
+  }
+  // The living room (bottom middle and right): a curved white sofa faces the TV on the right-hand wall; the dining
+  // table sits between it and the kitchen under a chandelier of gold rings.
+  {
+    const cx = 13.5, cz = 11.45;
+    wallPanel('z', 16 - EXT / 2, -1, 9.65, y2, 12.4, y2 + 2.6, MT.sage);
+    { // the TV, showing the Sky City from the 2D game
+      const tv = new THREE.TextureLoader().load('sky-city.jpg'); tv.colorSpace = THREE.SRGBColorSpace; tv.repeat.set(.6, .285); tv.offset.set(.2, .03);
+      deco(15.8, y2 + .97, 10.17, 15.85, y2 + 1.88, 11.88, MT.black);
+      const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.62, .82), new THREE.MeshStandardMaterial({ map: tv, emissive: 0xffffff, emissiveMap: tv, emissiveIntensity: .8, roughness: .3 }));
+      pic.position.set(15.795, y2 + 1.425, 11.025); pic.rotation.y = -Math.PI / 2; W.root.add(pic);
+    }
+    box(15.42, y2, 10.0, 15.85, y2 + .42, 12.05, MT.whiteGloss); trim(15.42, y2 + .42, 10.0, 15.85, y2 + .432, 12.05); deco(15.4, y2 + .02, 10.02, 15.43, y2 + .05, 12.03, MT.gold, { shadow: false });
+    ringSector(cx, cz, y2, .98, 1.78, Math.PI + .3, Math.PI - .6, .42, MT.white, true);           // the curved sofa
+    ringSector(cx, cz, y2 + .42, 1.56, 1.8, Math.PI + .3, Math.PI - .6, .4, MT.white);
+    ringSector(cx, cz, y2 + .42, 1.0, 1.56, Math.PI + .32, Math.PI - .64, .07, C(0xf6f2ea));
+    for (let i = 0; i < 6; i++) { const a = Math.PI + .5 + i * (Math.PI - 1) / 5, x = cx + 1.42 * Math.sin(a), z = cz + 1.42 * Math.cos(a); const p = ball(x, y2 + .7, z, .2, i % 2 ? MT.sage : C(0xf3efe6), 1, .9, .45); p.rotation.y = a; }
+    cyl(cx, y2, cz, .2, .3, MT.trim); cyl(cx, y2 + .3, cz, .55, .07, MT.whiteGloss, { seg: 40 }); flatRing(cx, y2 + .335, cz, .55, MT.trim, .018);
+    box(cx - .45, y2, cz - .45, cx + .45, y2 + .37, cz + .45, MT.white, { hidden: true });
+    ball(cx + .1, y2 + .44, cz - .1, .08, MT.trim); deco(cx - .3, y2 + .37, cz, cx - .05, y2 + .4, cz + .2, C(0xc9a66b));
+    [[11.95, 14.55], [13.6, 14.8]].forEach(([x, z]) => lounge(x, z, y2, Math.atan2(cx - x, cz - z), MT.sage, 0xdbe3d2));
+    roundRug(cx, cz + .1, y2, 2.0, MT.cream);
+    ceilingRings(cx, cz + .1, 1.75, mat(0xe9cf98, { emissive: 0xd8b070, emissiveIntensity: .45, metalness: .3, roughness: .35 }));
+    // the dining table, oval, white on a gold stem, with sage chairs
+    const dx = 8.6, dz = 13.15;
+    cyl(dx, y2, dz, .32, .03, MT.trim); cyl(dx, y2, dz, .09, .72, MT.trim);
+    const top = cyl(dx, y2 + .72, dz, 1, .05, MT.whiteGloss, { seg: 48 }); top.scale.set(.58, 1, 1);
+    box(dx - .55, y2 + .7, dz - .95, dx + .55, y2 + .77, dz + .95, MT.white, { hidden: true });
+    [[dx - .95, dz - .45], [dx - .95, dz + .45], [dx + .95, dz - .45], [dx + .95, dz + .45], [dx, dz - 1.35], [dx, dz + 1.35]].forEach(([x, z]) => roundChair(x, z, y2, Math.atan2(dx - x, dz - z), MT.sage));
+    ball(dx, y2 + .86, dz, .12, MT.whiteGloss, 1, 1.2, 1); [[-.08, .05], [.07, -.04], [0, .09]].forEach(([a, b]) => ball(dx + a, y2 + 1.02, dz + b, .07, MT.bloom));
+    [.42, .66, .9].forEach((r, i) => { flatRing(dx, y2 + 1.95 + i * .18, dz, r, MT.gold, .02); for (let k = 0; k < 6 + i * 3; k++) { const a = k / (6 + i * 3) * TAU; cyl(dx + r * Math.sin(a), y2 + 1.75 + i * .18, dz + r * Math.cos(a), .006, .2, MT.trim); ball(dx + r * Math.sin(a), y2 + 1.74 + i * .18, dz + r * Math.cos(a), .035, MT.lampGlow); } });
+    cyl(dx, y2 + 2.31, dz, .008, ROOF - y2 - 2.31, MT.trim);
+    picture(12.3, y2 + 1.95, 9.57, 1.4, .7, art(42), 's'); wallFrame('x', 9.6, 11.45, y2 + 1.45, 13.15, y2 + 2.45, .2);
+    plant(7.5, 15.0, y2, 1.1); plant(15.5, 15, y2); plant(10.6, 9.95, y2, 1.1);
+    cove(10.2 + IN, 9.5 + IN, 15.9, 15.4);
+  }
   // a cat bed
-  cyl(14.6, F2, 14.4, .38, .12, C(0xb48cff));
+  cyl(10.95, F2, 15.0, .38, .12, C(0xb48cff));
   // the upstairs hall
   plant(9.8, .5, F2, 1); plant(7.35, .5, F2, .9);
 
@@ -600,6 +802,50 @@ function buildWorld(mirror) {
 
 }
 buildWorld(false);
+
+// ---------------------------------------------------------------- the race portals
+// Two glowing portals on the lawn, the same two as in the 2D city: walk into one to start that 3D race.
+const PORTALS = [
+  { game: 'skyline', tag: 'SKYLINE SPRINT', a: 0x7ff6ff, b: 0xffd36b, x: 20.8, z: 21 },
+  { game: 'tube', tag: 'GRAVITY TUBE', a: 0xff5fd2, b: 0x9b6bff, x: -8.6, z: 22.5 },
+];
+function swirlTex(a, b) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
+  const hex = n => '#' + n.toString(16).padStart(6, '0');
+  const rg = g.createRadialGradient(128, 128, 4, 128, 128, 128);
+  rg.addColorStop(0, 'rgba(255,255,255,.95)'); rg.addColorStop(.35, hex(a) + 'cc'); rg.addColorStop(.8, hex(b) + '88'); rg.addColorStop(1, hex(b) + '00');
+  g.fillStyle = rg; g.fillRect(0, 0, 256, 256);
+  g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  for (let i = 0; i < 7; i++) { g.strokeStyle = i % 2 ? 'rgba(255,255,255,.5)' : hex(a) + 'aa'; g.lineWidth = 7 - i * .6; g.beginPath(); for (let k = 0; k < 60; k++) { const u = k / 59, r = 10 + u * 110, th = i * .9 + u * 4.2; k ? g.lineTo(128 + Math.cos(th) * r, 128 + Math.sin(th) * r) : g.moveTo(128 + Math.cos(th) * r, 128 + Math.sin(th) * r); } g.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+PORTALS.forEach(P => {
+  const g = new THREE.Group(); g.position.set(P.x, 0, P.z); g.rotation.y = Math.atan2(8.6 - P.x, 26 - P.z);   // turned to face the front path
+  const glow = (c, k = 2) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: k, roughness: .3 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, .1, 40), MT.marble); base.position.y = .05; base.receiveShadow = true; g.add(base);
+  const baseRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, .035, 8, 60), glow(P.a)); baseRing.rotation.x = Math.PI / 2; baseRing.position.y = .11; g.add(baseRing);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, .1, 14, 64), glow(P.a, 2.4)); ring.position.y = 1.6; g.add(ring);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.08, .045, 10, 64, Math.PI * 1.4), glow(P.b, 2.2)); ring2.position.y = 1.6; g.add(ring2);
+  const ring3 = new THREE.Mesh(new THREE.TorusGeometry(1.42, .03, 8, 64, Math.PI * .9), glow(P.b, 2)); ring3.position.y = 1.6; g.add(ring3);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.18, 48), new THREE.MeshBasicMaterial({ map: swirlTex(P.a, P.b), transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false }));
+  disc.position.y = 1.6; g.add(disc);
+  const n = 70, pos = new Float32Array(n * 3), seeds = [];
+  for (let i = 0; i < n; i++) seeds.push([Math.random() * TAU, 1.3 + Math.random() * .5, Math.random()]);
+  const pts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ color: P.b, size: .07, transparent: true, opacity: .9, depthWrite: false }));
+  pts.position.y = 1.6; g.add(pts);
+  const light = new THREE.PointLight(P.a, 6, 7, 1.6); light.position.set(0, 1.6, .6); g.add(light);
+  const tag = nameTag(P.tag, '#' + P.a.toString(16)); tag.material.depthTest = true; tag.scale.set(2.4, .6, 1); tag.position.y = 3.35; g.add(tag);
+  W.root.add(g);
+  Object.assign(P, { g, ring2, ring3, disc, pts, seeds, cool: 0 });
+});
+function animatePortals(t) {
+  PORTALS.forEach(P => {
+    P.ring2.rotation.z = t * 1.7; P.ring3.rotation.z = -t * 1.1; P.disc.rotation.z = -t * 1.3;
+    const a = P.pts.geometry.attributes.position;
+    P.seeds.forEach(([th, r, u], i) => { const k = (u + t * .35) % 1, rr = r * (1 - k * .85), q = th + t * (1.5 + u); a.setXYZ(i, Math.cos(q) * rr, Math.sin(q) * rr, (k - .5) * .4); });
+    a.needsUpdate = true;
+  });
+}
 
 // far off: the white spires of the city, forested hills and mountains, as behind the house in the picture
 {
@@ -1011,6 +1257,25 @@ function npc(c, dt) {
   physics(c, dt, wish, false, false, false);
 }
 
+// ---------------------------------------------------------------- into a race
+let racing = false;
+function enterPortals(c, dt) {
+  if (c.world) return;   // the portals are only in the real garden
+  PORTALS.forEach(P => {
+    P.cool = Math.max(0, P.cool - dt);
+    if (P.cool || c.p.y > 2.5 || Math.hypot(c.p.x - P.x, c.p.z - P.z) > .85) return;
+    if (!window.GravityRace) { toast('The race is still warming up…'); return; }
+    racing = true; keys.clear(); tapped.clear(); touchHeld.clear(); stick.x = stick.y = 0; if (S.fly) setFly(false);
+    if (document.pointerLockElement) document.exitPointerLock?.();
+    window.GravityRace.start({ game: P.game, runner: who, muted: false, back: 'Back to the house', onExit: () => {
+      // step back out of the portal and turn to the house, so you don't walk straight back in
+      const a = P.g.rotation.y; c.p.set(P.x + Math.sin(a) * 2.6, 0, P.z + Math.cos(a) * 2.6); c.v.set(0, 0, 0);
+      c.face = yaw = Math.atan2(c.p.x - 8, c.p.z - 8); pitch = -.12;
+      P.cool = 1.5; keys.clear(); racing = false; last = performance.now(); toast('Back home');
+    } });
+  });
+}
+
 // ---------------------------------------------------------------- a trail of sparkles behind anyone floating
 const SPK = 160, spk = { pos: new Float32Array(SPK * 3), vel: new Float32Array(SPK * 3), life: new Float32Array(SPK), next: 0 };
 const spkPts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(spk.pos, 3)),
@@ -1042,7 +1307,9 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize); resize();
 
 function frame(now) {
+  if (racing) { last = now; requestAnimationFrame(frame); return; }   // the house holds still under a race
   const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
+  animatePortals(t);
   if (started) step(dt);
   else { // a slow turn round the house before you step in
     const a = t * .08; camera.position.set(8 + Math.sin(a) * 32, 14 + Math.sin(t * .1) * 2, 8 + Math.cos(a) * 32); camera.lookAt(8, 3, 8);
@@ -1081,6 +1348,7 @@ function step(dt) {
   const up = keys.has('Space') || touchHeld.has('jump'), down = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyC') || touchHeld.has('down');
   physics(c, dt, wish, up, down, tapped.has('Space'));
   tapped.clear();
+  enterPortals(c, dt);
 
   // everyone else
   CAST.forEach(k => { if (k !== who) npc(chars[k], dt); });
@@ -1154,11 +1422,11 @@ $('go').addEventListener('click', () => {
   started = true; $('intro').hidden = true; document.body.classList.add('playing');
   const c = me(); yaw = c.face; hud.who.textContent = 'Playing: ' + LOOKS[who].name;
   if (!touchMode) canvas.requestPointerLock?.();
-  toast(who === 'arduan' ? 'Welcome home. Walk in the front door, or press F to fly' : 'Welcome home, ' + LOOKS[who].name);
+  toast(who === 'arduan' ? 'Welcome home. Walk in the front door, press F to fly, or step into a race portal' : 'Welcome home, ' + LOOKS[who].name);
 });
 $('loading').hidden = true; $('go').hidden = false;
 if (reduceMotion) t = 1;
 requestAnimationFrame(frame);
 
 // a handle for checking the house from the console or a test page
-window.House3D = { chars, COL, WORLDS, UP, MID, ROOMS, whereAmI, physics, startFloat, crossOver, S, get who() { return who; }, setWho, setFly, setLow, step, view(y, p = pitch) { yaw = y; pitch = p; } };
+window.House3D = { chars, COL, WORLDS, UP, MID, ROOMS, PORTALS, whereAmI, physics, startFloat, crossOver, S, get racing() { return racing; }, get who() { return who; }, setWho, setFly, setLow, step, view(y, p = pitch) { yaw = y; pitch = p; } };
