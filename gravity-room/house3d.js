@@ -950,7 +950,7 @@ let who = 'arduan';
 const me = () => chars[who];
 
 // ---------------------------------------------------------------- photo walk sheets
-// Arduan and Lilith walk as cut-outs from their photo walk sheets (front, back and side; see sprite3d.js), turned to
+// Arduan, Lilith and Lucio walk as cut-outs from their photo walk sheets (front, back and side; see sprite3d.js), turned to
 // face the camera. Flying and flipping they switch to their 3D models, since the sheets only walk.
 CAST.forEach(k => { if (PHOTO_SHEETS[k]) chars[k].sprite = new SpriteBody(scene, PHOTO_SHEETS[k]); });
 

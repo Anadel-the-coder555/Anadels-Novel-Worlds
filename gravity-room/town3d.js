@@ -627,7 +627,7 @@ Object.keys(NPC_SPOTS).forEach(k => {
   c.rig.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const [bid, x, z, yaw] = NPC_SPOTS[k]; c.home = { body: byId[bid], x, z, yaw };
 });
-// Arduan and Lilith walk as their photo cut-outs (see sprite3d.js); everyone else is their 3D model
+// Arduan, Lilith and Lucio walk as their photo cut-outs (see sprite3d.js); everyone else is their 3D model
 const sprites = Object.fromEntries(Object.entries(PHOTO_SHEETS).map(([k, sh]) => { const s = new SpriteBody(scene, sh); playerFrame.add(s.g); return [k, s]; }));
 function seatNPCs() {
   Object.values(chars).forEach(c => {
