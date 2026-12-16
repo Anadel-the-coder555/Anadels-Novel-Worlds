@@ -1,6 +1,6 @@
 // Gravity Thief · photo cut-outs in 3D. A character drawn from walk sheets (front, back and side) on a flat card
 // that turns to face the camera; which sheet shows depends on which side of them the camera sees.
-// Used by the family house (house3d.js) and the walk-sheet demo (arduan.html).
+// Used by the family house (house3d.js), the 3D races (race3d.js) and the walk-sheet demo (arduan.html).
 import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
@@ -37,8 +37,10 @@ export class SpriteBody {
   }
   get ready() { return Object.values(this.parts).every(p => p.ready); }
   // Draw for this frame. Returns what it showed ({ view, frame, flip }), or null if hidden or still loading.
-  update({ pos, face, camera, speed = 0, dt = 0, grounded = true, hide = false }) {
-    this.dist += speed * dt;
+  // pace: how fast the legs go, in m/s (defaults to speed; the races cap it so he doesn't blur).
+  // roll: a turn about the view axis, for running on walls or upside down.
+  update({ pos, face, camera, speed = 0, dt = 0, grounded = true, hide = false, pace = speed, roll = 0 }) {
+    this.dist += pace * dt;
     const { view, flip } = viewOf(face, pos, camera.position), part = this.parts[view];
     if (hide || !part || !part.ready) { this.g.visible = false; return null; }
     Object.values(this.parts).forEach(p => { p.m.visible = p === part; });
@@ -48,7 +50,7 @@ export class SpriteBody {
     part.tex.offset.set((flip ? frame + 1 : frame) / S.frames, 0);
     part.m.position.x = (flip ? -1 : 1) * (S.fw / 2 - S.ax) / S.fw * part.w;
     this.g.position.copy(pos);
-    this.g.rotation.set(0, Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z), 0);
+    this.g.rotation.set(0, Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z), roll, 'ZYX');
     this.g.visible = true;
     return { view, frame, flip };
   }

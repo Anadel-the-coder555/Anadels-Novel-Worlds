@@ -22,6 +22,17 @@ const fmt = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`
 
 // the cast, poses and canvas textures live in cast3d.js, shared with the 3D house
 import { LOOKS, CAST, M, capsule, joint, makeRig, pose, canvasTex, nameTag } from './cast3d.js';
+import { SpriteBody, ARDUAN_SHEETS } from './sprite3d.js';
+
+// Arduan runs as his photo cut-out (the walk sheets) whenever his feet are on the track; in the air, flipping or
+// wiping out he's his 3D model, since the sheets only walk. Everyone else is always the 3D model.
+function photoRunner(game, R, mode, speed, roll, dt) {
+  if (game.runner !== 'arduan') { R.pivot.visible = true; if (game.photo) game.photo.g.visible = false; return; }
+  game.photo ||= new SpriteBody(game.scene, ARDUAN_SHEETS);
+  const shown = game.photo.update({ pos: R.root.position, face: 0, camera: game.app.camera, speed, dt, grounded: true,
+    pace: Math.min(speed * .3, 6), roll, hide: !['run', 'idle', 'win'].includes(mode) });
+  R.pivot.visible = !shown;
+}
 
 // ---------------------------------------------------------------- textures drawn on canvases
 const TEX = {};
@@ -484,6 +495,7 @@ class Skyline {
     pose(R, p.finished && p.fwd < 12 ? 'win' : mode, p.phase, p.fwd, dt, this.t);
     R.root.position.set(p.x, p.y, p.z); R.root.rotation.set(0, 0, p.roll);
     R.pivot.rotation.set(this.trick.rx, this.trick.ry, this.trick.rz);
+    photoRunner(this, R, mode, p.fwd, p.roll, dt);
     this.updateRivals(dt, live);
     this.fx.update(dt);
     this.updateShadow();
@@ -812,6 +824,7 @@ class Tube {
     pose(Rg, p.caught ? 'win' : mode, p.phase, p.fwd, dt, this.t);
     Rg.root.position.set(p.qx, p.qy, -p.s); Rg.root.rotation.set(0, 0, p.roll);
     Rg.pivot.rotation.set(this.trick.rx, this.trick.ry, this.trick.rz);
+    photoRunner(this, Rg, mode, p.fwd, p.roll, dt);
     this.obs.forEach(o => { if (o.type === 'gate') o.mesh.rotation.z = o.c0 + o.w * this.t - Math.PI / 2; if (o.type === 'blade') o.mesh.rotation.z = o.b0 + o.w * this.t; if (o.type === 'ring') o.mesh.rotation.z += dt; });
     this.lamp.position.set(p.qx * .5, p.qy * .5, -p.s + 3);
     this.fx.update(dt);
@@ -993,7 +1006,7 @@ const app = {
     card.innerHTML = `<p class="rc-kicker">⚡ 3D RACE · playing as ${LOOKS[this.opts.runner]?.name || 'Arduan'}</p><h2>${I.title}</h2><p class="rc-line">${I.line}</p>
       <ul class="rc-keys">${I.keys.map(([a, b, d]) => `<li><span>${a.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}${b ? b.split(' ').map(x => `<kbd>${x}</kbd>`).join('') : ''}</span>${d}</li>`).join('')}</ul>
       <p class="rc-tip">${I.tip}</p>
-      <div class="rc-btns"><button class="rc-go" type="button">Start · <kbd>SPACE</kbd></button><button class="rc-out" type="button">Back to the city · <kbd>ESC</kbd></button></div>`;
+      <div class="rc-btns"><button class="rc-go" type="button">Start · <kbd>SPACE</kbd></button><button class="rc-out" type="button">${this.opts.back || 'Back to the city'} · <kbd>ESC</kbd></button></div>`;
     card.hidden = false;
     card.querySelector('.rc-go').addEventListener('click', () => { this.sound.init(); this.go(); });
     card.querySelector('.rc-out').addEventListener('click', () => this.exit());
@@ -1005,7 +1018,7 @@ const app = {
     if (this.phase !== 'race' && this.phase !== 'count') return;
     this.prevPhase = this.phase; this.phase = 'paused'; this.sound.stopMusic();
     const card = this.q('.race-card');
-    card.innerHTML = `<h2>PAUSED</h2><div class="rc-btns"><button class="rc-go" type="button">Resume · <kbd>ESC</kbd></button><button class="rc-re" type="button">Restart · <kbd>R</kbd></button><button class="rc-out" type="button">Back to the city</button></div>`;
+    card.innerHTML = `<h2>PAUSED</h2><div class="rc-btns"><button class="rc-go" type="button">Resume · <kbd>ESC</kbd></button><button class="rc-re" type="button">Restart · <kbd>R</kbd></button><button class="rc-out" type="button">${this.opts.back || 'Back to the city'}</button></div>`;
     card.hidden = false;
     card.querySelector('.rc-go').addEventListener('click', () => this.resume());
     card.querySelector('.rc-re').addEventListener('click', () => this.restart());
@@ -1021,7 +1034,7 @@ const app = {
     card.innerHTML = `<p class="rc-kicker">${this.game.title}</p><h2 class="${r.win ? 'rc-win' : ''}">${r.head}</h2><p class="rc-line">${r.sub}</p>
       <dl class="rc-stats">${r.stats.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>
       ${r.rows.length ? `<table class="rc-table">${r.rows.map(row => `<tr${row[1].includes('(you)') ? ' class="me"' : ''}>${row.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>` : ''}
-      <div class="rc-btns"><button class="rc-go" type="button">Run it back · <kbd>R</kbd></button><button class="rc-out" type="button">Back to the city · <kbd>ESC</kbd></button></div>`;
+      <div class="rc-btns"><button class="rc-go" type="button">Run it back · <kbd>R</kbd></button><button class="rc-out" type="button">${this.opts.back || 'Back to the city'} · <kbd>ESC</kbd></button></div>`;
     card.hidden = false;
     card.querySelector('.rc-go').addEventListener('click', () => this.restart());
     card.querySelector('.rc-out').addEventListener('click', () => this.exit());
