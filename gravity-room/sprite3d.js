@@ -11,7 +11,7 @@ const wrap = d => ((d + Math.PI) % TAU + TAU) % TAU - Math.PI;
 export const ARDUAN_SHEETS = {
   front: { src: 'arduan-front-walk.png', frames: 7, fw: 170, fh: 420, ax: 85, walk: [1, 2, 3, 4, 5, 6], idle: 0, stride: .26 },   // right foot lands, pass, left foot lands, pass
   back: { src: 'arduan-back-walk.png', frames: 8, fw: 162, fh: 420, ax: 81, walk: [0, 1, 2, 3, 4, 5, 6, 7], idle: 3, stride: .2 },  // right step, pass, left step, pass
-  side: { src: 'arduan-walk.png', frames: 4, fw: 226, fh: 420, ax: 97, walk: [0, 1, 2, 3], idle: 1, stride: .2 },                 // the 2D game's sheet, facing right
+  side: { src: 'arduan-side-walk.png', frames: 8, fw: 181, fh: 420, ax: 90, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .2 },    // suede jacket, facing right
 };
 
 // which side of someone the camera sees: 'front', 'back' or 'side'; flip is true when they walk to the screen's left
