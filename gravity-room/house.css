@@ -46,6 +46,9 @@ body.touch.playing .tbtns{display:flex;position:fixed;right:16px;bottom:24px;gap
 .tb{width:72px;height:72px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(14,20,24,.55);color:#fff;font-size:26px;touch-action:none;user-select:none;-webkit-user-select:none}
 .tb.on{background:#ffd36b;color:#22201a}
 .tb.down{display:none;width:58px;height:58px;font-size:20px}
+.tb.float{width:58px;height:58px;font-size:24px;background:rgba(80,60,160,.6);border-color:rgba(190,170,255,.6)}
+#btnFloat{background:rgba(72,54,150,.7);border-color:rgba(190,170,255,.5)}
+#btnFloat[aria-pressed="true"]{background:#bfa8ff;color:#1d1636;border-color:#bfa8ff}
 body.flying .tb.down{display:block}
 body.touch.playing .stick{display:block;position:fixed;left:-200px;top:0;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(14,20,24,.25);opacity:0;pointer-events:none;z-index:2;transition:opacity .15s}
 .stick.on{opacity:1!important}

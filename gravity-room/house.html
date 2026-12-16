@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="house.css">
 </head>
 <body>
-  <canvas id="view" aria-label="A 3D model of the family house: two floors, balconies and a garden"></canvas>
+  <canvas id="view" aria-label="A 3D model of the family house: two floors, balconies and a garden, with an upside-down copy of it hanging in the sky"></canvas>
 
   <div class="top">
     <a class="pill back" href="index.html">← Gravity Thief</a>
@@ -18,6 +18,7 @@
   </div>
   <div class="tools" role="toolbar" aria-label="House controls">
     <button class="pill" id="btnWho" type="button">Playing: Arduan</button>
+    <button class="pill" id="btnFloat" type="button" aria-pressed="false">Float up <kbd>R</kbd></button>
     <button class="pill" id="btnFly" type="button" aria-pressed="false">Fly <kbd>F</kbd></button>
     <button class="pill" id="btnLow" type="button" aria-pressed="false">Low gravity <kbd>G</kbd></button>
     <button class="pill" id="btnCam" type="button">Camera: behind</button>
@@ -30,6 +31,7 @@
   <div class="stick" id="stick" aria-hidden="true"><i></i></div>
   <div class="tbtns">
     <button class="tb down" data-hold="down" type="button" aria-label="Fly down">▼</button>
+    <button class="tb float" data-hold="float" type="button" aria-label="Float up to the other house">⇅</button>
     <button class="tb jump" data-hold="jump" type="button" aria-label="Jump, or fly up">▲</button>
   </div>
 
@@ -38,6 +40,7 @@
       <p class="kicker">Gravity Thief · 3D</p>
       <h1 id="introTitle">The Family House</h1>
       <p>Lucio's and Arduan's rooms by the stairs, Mom's and Day's rooms down the hall, the kitchen and the living room opening onto the big balcony. Downstairs: the front door, Mom's art studio and the garage.</p>
+      <p>Look up: the whole house hangs upside down in the sky, in pearl and violet light. Float up through the clouds and the world turns over, and you land on it.</p>
       <p class="pick-label">Who's coming home?</p>
       <div class="picks">
         <button type="button" data-pick="arduan" aria-pressed="true">Arduan</button>
@@ -49,10 +52,11 @@
         <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: walk · hold <kbd>Shift</kbd> to run</li>
         <li>Mouse: look around (click to grab the mouse, <kbd>Esc</kbd> lets go) · scroll to zoom</li>
         <li><kbd>Space</kbd> jump, press again in the air for a flip. Jump the railings to leap off a balcony</li>
+        <li><kbd>R</kbd> float up, right through the roof, to the upside-down house in the sky. <kbd>R</kbd> again to float home</li>
         <li><kbd>F</kbd> fly: <kbd>Space</kbd> up, <kbd>Shift</kbd> down. Keep going and you speed up</li>
         <li><kbd>G</kbd> low gravity · <kbd>V</kbd> camera · <kbd>Tab</kbd> or <kbd>1</kbd>–<kbd>4</kbd> switch · <kbd>M</kbd> map</li>
       </ul>
-      <p class="touch-help">Drag the left side to walk, the right side to look. ▲ jumps (and flies up), ▼ flies down.</p>
+      <p class="touch-help">Drag the left side to walk, the right side to look. ▲ jumps (and flies up), ▼ flies down, ⇅ floats you up to the upside-down house (and home again).</p>
       <p class="loading" id="loading" role="status">Building the house…</p>
       <button class="go" id="go" type="button" hidden>Step inside ▶</button>
       <p class="demo-link"><a href="arduan.html">See Arduan's walk from every side →</a></p>
