@@ -55,3 +55,5 @@ body.touch .tools{max-width:70vw}
 body.touch .tools .pill kbd,body.touch #btnMap{display:none}
 @media (max-width:700px){ .tools .pill{min-height:36px;padding:4px 10px;font-size:12.5px} .tools kbd{display:none} .where{font-size:14px} }
 @media (prefers-reduced-motion:reduce){ .toast{transition:none} }
+.demo-link{margin:12px 0 0!important;text-align:center}
+.demo-link a{color:#ffd36b;font-weight:700}

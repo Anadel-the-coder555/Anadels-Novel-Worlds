@@ -1,0 +1,55 @@
+// Gravity Thief · photo cut-outs in 3D. A character drawn from walk sheets (front, back and side) on a flat card
+// that turns to face the camera; which sheet shows depends on which side of them the camera sees.
+// Used by the family house (house3d.js) and the walk-sheet demo (arduan.html).
+import * as THREE from 'three';
+
+const TAU = Math.PI * 2;
+const wrap = d => ((d + Math.PI) % TAU + TAU) % TAU - Math.PI;
+
+// Each sheet is one strip of equal frames, 420 px tall. walk lists the frames of one full cycle (both steps) in
+// playing order, idle is the standing frame, ax is where his feet are across a frame, stride is metres per frame.
+export const ARDUAN_SHEETS = {
+  front: { src: 'arduan-front-walk.png', frames: 7, fw: 170, fh: 420, ax: 85, walk: [1, 2, 3, 4, 5, 6], idle: 0, stride: .26 },   // right foot lands, pass, left foot lands, pass
+  back: { src: 'arduan-back-walk.png', frames: 8, fw: 162, fh: 420, ax: 81, walk: [0, 1, 2, 3, 4, 5, 6, 7], idle: 3, stride: .2 },  // right step, pass, left step, pass
+  side: { src: 'arduan-walk.png', frames: 4, fw: 226, fh: 420, ax: 97, walk: [0, 1, 2, 3], idle: 1, stride: .2 },                 // the 2D game's sheet, facing right
+};
+
+// which side of someone the camera sees: 'front', 'back' or 'side'; flip is true when they walk to the screen's left
+export function viewOf(face, from, camPos) {
+  const rel = wrap(Math.atan2(-(camPos.x - from.x), -(camPos.z - from.z)) - face), a = Math.abs(rel);
+  return { rel, view: a < .8 ? 'front' : a > 2.35 ? 'back' : 'side', flip: a >= .8 && a <= 2.35 && rel > 0 };
+}
+
+export class SpriteBody {
+  constructor(scene, sheets, height = 1.86, base = '') {
+    this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g);
+    this.parts = {}; this.dist = 0; this.height = height;
+    Object.entries(sheets).forEach(([view, S]) => {
+      const part = { S, ready: false };
+      part.tex = new THREE.TextureLoader().load(base + S.src, () => { part.ready = true; });
+      part.tex.colorSpace = THREE.SRGBColorSpace; part.tex.anisotropy = 4;
+      part.w = height * S.fw / S.fh;
+      const geo = new THREE.PlaneGeometry(part.w, height); geo.translate(0, height / 2, 0);
+      part.m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: part.tex, emissive: 0xffffff, emissiveMap: part.tex, emissiveIntensity: .55, alphaTest: .45, side: THREE.DoubleSide, roughness: 1 }));
+      part.m.castShadow = true; part.m.visible = false; this.g.add(part.m);
+      this.parts[view] = part;
+    });
+  }
+  get ready() { return Object.values(this.parts).every(p => p.ready); }
+  // Draw for this frame. Returns what it showed ({ view, frame, flip }), or null if hidden or still loading.
+  update({ pos, face, camera, speed = 0, dt = 0, grounded = true, hide = false }) {
+    this.dist += speed * dt;
+    const { view, flip } = viewOf(face, pos, camera.position), part = this.parts[view];
+    if (hide || !part || !part.ready) { this.g.visible = false; return null; }
+    Object.values(this.parts).forEach(p => { p.m.visible = p === part; });
+    const S = part.S;
+    const frame = !grounded ? S.walk[0] : speed > .4 ? S.walk[Math.floor(this.dist / S.stride) % S.walk.length] : S.idle;
+    part.tex.repeat.set((flip ? -1 : 1) / S.frames, 1);
+    part.tex.offset.set((flip ? frame + 1 : frame) / S.frames, 0);
+    part.m.position.x = (flip ? -1 : 1) * (S.fw / 2 - S.ax) / S.fw * part.w;
+    this.g.position.copy(pos);
+    this.g.rotation.set(0, Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z), 0);
+    this.g.visible = true;
+    return { view, frame, flip };
+  }
+}
