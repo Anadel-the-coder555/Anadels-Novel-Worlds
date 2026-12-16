@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gravity Thief · Celedonia, the Town</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="house.css">
+  <link rel="stylesheet" href="town.css">
+</head>
+<body>
+  <canvas id="view" aria-label="A 3D model of Celedonia: the schools, the café, rows of houses, Lilith and Brayden's mansion and Mr. Walker's boardwalk, with gravity cities floating all around it at every angle"></canvas>
+
+  <div class="top">
+    <a class="pill back" href="index.html">← Gravity Thief</a>
+    <p class="pill where" id="where" role="status">Celedonia</p>
+  </div>
+  <div class="tools" role="toolbar" aria-label="Town controls">
+    <button class="pill" id="btnWho" type="button">Playing: Arduan</button>
+    <button class="pill float" id="btnTravel" type="button" aria-pressed="false">Float to… <kbd>T</kbd></button>
+    <button class="pill" id="btnMove" type="button" aria-pressed="false">Move Arduan's house <kbd>B</kbd></button>
+    <button class="pill" id="btnFly" type="button" aria-pressed="false">Fly <kbd>F</kbd></button>
+    <button class="pill" id="btnLow" type="button" aria-pressed="false">Low gravity <kbd>G</kbd></button>
+    <button class="pill" id="btnMap" type="button" aria-pressed="true">Map <kbd>M</kbd></button>
+  </div>
+  <canvas id="map" width="240" height="142" aria-hidden="true"></canvas>
+  <p class="toast" id="toast" aria-live="polite"></p>
+  <div class="fade" id="fade" aria-hidden="true"></div>
+
+  <!-- float to anywhere: the town's landmarks, the floating plots and the gravity cities -->
+  <section class="panel" id="travel" hidden aria-labelledby="travelTitle">
+    <header><h2 id="travelTitle">Float to…</h2><button class="x" type="button" data-close aria-label="Close">✕</button></header>
+    <div class="panel-body" id="travelList"></div>
+  </section>
+
+  <!-- pick a free plot for Arduan's house -->
+  <section class="panel" id="move" hidden aria-labelledby="moveTitle">
+    <header><h2 id="moveTitle">Move Arduan's house</h2><button class="x" type="button" data-close aria-label="Close">✕</button></header>
+    <p class="panel-note">There's only one of his house. Pick any free plot, on the ground, on a floating plot or in another gravity city, and it moves there. Free plots glow gold in the world too: stand on one and press <kbd>E</kbd>.</p>
+    <div class="panel-body" id="moveList"></div>
+  </section>
+
+  <!-- Arduan's room: move the furniture onto any wall, the ceiling or the floor -->
+  <section class="panel decor" id="decor" hidden aria-labelledby="decorTitle">
+    <header><h2 id="decorTitle">Arduan's room</h2></header>
+    <p class="panel-note" id="decorHint">Click a piece of furniture to pick it up, then click the floor, a wall or the ceiling to put it there. Get crazy!</p>
+    <div class="decor-add" id="decorAdd"></div>
+    <div class="decor-row">
+      <button class="pill" id="btnRotate" type="button">Turn it <kbd>R</kbd></button>
+      <button class="pill" id="btnDrop" type="button">Put it away</button>
+      <button class="pill" id="btnFlip" type="button">Flip gravity <kbd>G</kbd></button>
+      <button class="pill" id="btnSleep" type="button">Sleep <kbd>E</kbd></button>
+    </div>
+    <div class="decor-row">
+      <button class="pill" id="btnLeave" type="button">← Go back outside</button>
+      <a class="pill" href="house.html">Open the whole family house →</a>
+    </div>
+  </section>
+
+  <div class="stick" id="stick" aria-hidden="true"><i></i></div>
+  <div class="tbtns">
+    <button class="tb down" data-hold="down" type="button" aria-label="Fly down">▼</button>
+    <button class="tb act" data-tap="e" type="button" aria-label="Go in, sleep or use">E</button>
+    <button class="tb float" data-tap="t" type="button" aria-label="Float to another place">⇅</button>
+    <button class="tb jump" data-hold="jump" type="button" aria-label="Jump, or fly up">▲</button>
+  </div>
+
+  <section class="intro" id="intro" aria-labelledby="introTitle">
+    <div class="card">
+      <p class="kicker">Gravity Thief · 3D</p>
+      <h1 id="introTitle">Celedonia, the Town</h1>
+      <p>The High School and the Middle School up on the top street, the tall buildings between them and the black-and-white café. Street after street of houses below: Arduan's, Taytum's, Daire's, Ihro's and Gunner's, the tennis courts, and Lilith and Brayden's mansion at the far end. Out west, a long boardwalk over the sea leads to Mr. Walker's apartment building.</p>
+      <p>Look up and all around: gravity cities hang at every angle. Upside down, left, right and on both diagonals, each with its own ground. Float to any of them and the world turns with you.</p>
+      <p class="arcade-note"><b>Arduan's house floats:</b> move it onto any free plot, even a floating one or the ceiling of the upside-down city. Inside, his furniture floats too: put the bed on the wall and sleep on it.</p>
+      <p class="pick-label">Who's walking?</p>
+      <div class="picks">
+        <button type="button" data-pick="arduan" aria-pressed="true">Arduan</button>
+        <button type="button" data-pick="lilith" aria-pressed="false">Lilith</button>
+        <button type="button" data-pick="brayden" aria-pressed="false">Brayden</button>
+        <button type="button" data-pick="lucio" aria-pressed="false">Lucio</button>
+        <button type="button" data-pick="day" aria-pressed="false">Day</button>
+        <button type="button" data-pick="cat" aria-pressed="false">The cat</button>
+      </div>
+      <ul class="keys">
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: walk · hold <kbd>Shift</kbd> to run · <kbd>Space</kbd> jump</li>
+        <li>Drag the mouse to look around · scroll to zoom</li>
+        <li><kbd>T</kbd> float to another place: a landmark, a floating plot or a gravity city</li>
+        <li><kbd>B</kbd> move Arduan's house · <kbd>E</kbd> go inside it, at the gold door</li>
+        <li>In his room: <kbd>G</kbd> makes the wall you're looking at your floor · <kbd>R</kbd> turns what you're holding</li>
+        <li><kbd>F</kbd> fly (<kbd>Space</kbd> up, <kbd>Shift</kbd> down) · <kbd>G</kbd> low gravity · <kbd>Tab</kbd> switch · <kbd>M</kbd> map</li>
+      </ul>
+      <p class="touch-help">Drag the left side to walk, the right side to look. ▲ jumps, E goes in (or sleeps), ⇅ floats you somewhere else. Tap furniture to pick it up, then tap a wall to put it there.</p>
+      <p class="loading" id="loading" role="status">Building the town…</p>
+      <button class="go" id="go" type="button" hidden>Step into town ▶</button>
+    </div>
+  </section>
+
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+  <script type="module" src="town3d.js"></script>
+</body>
+</html>
