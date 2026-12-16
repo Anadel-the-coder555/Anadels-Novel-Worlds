@@ -16,13 +16,15 @@ export const ARDUAN_SHEETS = {
 };
 
 // Lilith in her aqua suit and white boots, a head shorter than Arduan (height in metres; his are the default 1.86).
-// Front and back: frame 0 stands, 1–7 walk both steps. Side: all 8 frames walk and none stands, so she stops on
-// frame 6, where her feet come together.
+// Front and back: frame 0 stands, 1–7 walk both steps. Side: frame 0 stands; one step loops 2 (heel strike), 1, 6,
+// 3 (back foot lifts), 4, 5 (swing through), so the planted foot slides steadily back. Frame 7 (standing) is unused.
+// Her yellow jacket sheets (lilith-yellow-front-walk.png, lilith-yellow-back-walk.png, same layout as these) are
+// ready for when her yellow side sheet arrives.
 export const LILITH_SHEETS = {
   height: 1.7,
   front: { src: 'lilith-front-walk.png', frames: 8, fw: 132, fh: 420, ax: 66, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .18 },
   back: { src: 'lilith-back-walk.png', frames: 8, fw: 142, fh: 420, ax: 71, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .18 },
-  side: { src: 'lilith-walk.png', frames: 8, fw: 259, fh: 420, ax: 120, walk: [0, 1, 2, 3, 4, 5, 6, 7], idle: 6, stride: .18 },   // facing right
+  side: { src: 'lilith-walk.png', frames: 8, fw: 200, fh: 420, ax: 100, walk: [2, 1, 6, 3, 4, 5], idle: 0, stride: .123 },   // facing right; one step per loop
 };
 
 // who walks as a photo cut-out in 3D, and their sheets

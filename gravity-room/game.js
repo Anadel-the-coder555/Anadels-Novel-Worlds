@@ -10,12 +10,13 @@ const H = 252;                               // drawn height of everyone (a grow
 const WALK = 190, JUMP = 600, G = 900, ZERO_PUSH = 360, OBJ_G = 700;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Walk sheets: Lucio loops one clean step (4 frames); Arduan (frame 0 standing, then the walk), Day, Lilith, Brayden and Brennan cover a full cycle.
+// Walk sheets: Lucio loops one clean step (4 frames); Arduan (frame 0 standing, then the walk), Day, Brayden and Brennan cover a full cycle;
+// Lilith (frame 0 standing) loops one step in the order given by `walk`.
 // `cycle` = px walked per loop of the sheet, matched to the stride at height H.
 const BOYS = {
   arduan: { name: 'Arduan', img: 'arduan-side-walk.png', frames: 8, fw: 181, fh: 420, ax: 90, cycle: 220, walk0: 1 },   // suede jacket: frame 0 stands, 1–7 walk both steps
   lucio:  { name: 'Lucio',  img: 'lucio-walk.png',  frames: 4, fw: 236, fh: 420, ax: 97, cycle: 120 },
-  lilith: { name: 'Lilith', img: 'lilith-walk.png', frames: 8, fw: 259, fh: 420, ax: 120, cycle: 250, h: 229, stand: 6 },   // full 8-frame cycle; a head shorter than Arduan, stops on frame 6 (feet together)
+  lilith: { name: 'Lilith', img: 'lilith-walk.png', frames: 8, fw: 200, fh: 420, ax: 100, cycle: 102, h: 229, walk: [2, 1, 6, 3, 4, 5] },   // one step per loop, frame 0 stands; a head shorter than Arduan
   brayden: { name: 'Brayden', img: 'brayden-walk.png', frames: 8, fw: 279, fh: 420, ax: 135, cycle: 291 },   // Lilith's twin
   day:    { name: 'Day',    img: 'day-walk.png',    frames: 4, fw: 230, fh: 420, ax: 104, cycle: 236 },   // Arduan and Lucio's brother; 4 frames span both steps
   brennan: { name: 'Brennan', img: 'brennan-walk.png', frames: 8, fw: 237, fh: 420, ax: 115, cycle: 253 },   // Arduan's friend
@@ -434,7 +435,8 @@ function bubble(x, y, text) {
 }
 function drawBoy(b) {
   const c = BOYS[b.k], s = characterHeight(b) / (c.fh - 8), x = b.p[0] - camX, y = b.p[1];
-  const w0 = c.walk0 || 0, frame = b.moving ? w0 + Math.floor(b.phase / (c.cycle / (c.frames - w0))) % (c.frames - w0) : (b.mode === 'air' ? 2 : c.stand || 0);
+  const w0 = c.walk0 || 0, seq = c.walk, n = seq ? seq.length : c.frames - w0, step = Math.floor(b.phase / (c.cycle / n)) % n;
+  const frame = b.moving ? (seq ? seq[step] : w0 + step) : (b.mode === 'air' ? 2 : c.stand || 0);
   // soft shadow on the surface under them
   if (b.mode === 'surf') { ctx.save(); ctx.translate(x, y); ctx.rotate(b.ang); ctx.fillStyle = 'rgba(40,60,45,.22)'; ctx.beginPath(); ctx.ellipse(0, 0, c.fw * s * .4, 9, 0, 0, 7); ctx.fill(); ctx.restore(); }
   ctx.save(); ctx.translate(x, y); ctx.rotate(b.ang); ctx.scale(b.facing, 1);
