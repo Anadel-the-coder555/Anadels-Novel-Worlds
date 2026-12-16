@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { LOOKS, makeRig, pose, canvasTex, nameTag } from './cast3d.js';
 import { SpriteBody, ARDUAN_SHEETS } from './sprite3d.js';
+import { Arcade } from './arcade3d.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -605,6 +606,43 @@ sign("Mom's Room", '#ff9fc4', 7.12, F2 + 2.42, 8); sign("Day's Room", LOOKS.day.
 sign('Kitchen', '#ffffff', 7.12, F2 + 2.62, 11.75);
 sign('Laundry', '#ffffff', 7.12, 2.42, 2.9); sign('Garage', '#ffffff', 7.12, 2.42, 11.6); sign('Art Studio', '#ff9fc4', 10.08, 2.62, 7.5);
 
+// ---------------------------------------------------------------- the Gravity Arcade portals in the front garden
+// Walk into one and a 3D game opens over the house (arcade3d.js). Leave the game and you step back out of the portal.
+const PORTALS = [
+  { game: 'orbit', name: 'Orbit Hop', color: 0x7ff6ff, css: '#7ff6ff', x: 3.5, z: 24.5, face: Math.PI / 2 },
+  { game: 'skyfall', name: 'Skyfall', color: 0xffb36b, css: '#ffc38a', x: 20, z: 27.6, face: -Math.PI / 2 },
+  { game: 'cube', name: 'Gravity Cube', color: 0xff6bd6, css: '#ff9fe6', x: -8.8, z: 22.5, face: Math.PI / 2 },
+];
+{
+  const swirl = canvasTex(256, 256, (g, w, h) => {
+    const r = g.createRadialGradient(128, 128, 0, 128, 128, 128); r.addColorStop(0, 'rgba(255,255,255,.95)'); r.addColorStop(.55, 'rgba(255,255,255,.4)'); r.addColorStop(1, 'rgba(255,255,255,.05)');
+    g.fillStyle = r; g.beginPath(); g.arc(128, 128, 128, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 7;
+    for (let k = 0; k < 5; k++) { g.beginPath(); for (let i = 0; i < 64; i++) { const a = k * TAU / 5 + i * .085, rr = i * 1.9; g.lineTo(128 + Math.cos(a) * rr, 128 + Math.sin(a) * rr); } g.stroke(); }
+  });
+  PORTALS.forEach(P => {
+    const g = new THREE.Group(); g.position.set(P.x, 0, P.z); g.rotation.y = P.face; scene.add(g);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, .25, 32), MT.marble); base.position.y = .12; base.receiveShadow = true; g.add(base);
+    const glowM = new THREE.MeshStandardMaterial({ color: P.color, emissive: P.color, emissiveIntensity: 1.6, roughness: .3 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.35, .12, 14, 64), glowM); ring.position.y = 1.75; g.add(ring);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.55, .04, 8, 64), new THREE.MeshBasicMaterial({ color: P.color, transparent: true, opacity: .6 })); ring2.position.y = 1.75; g.add(ring2);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.25, 48), new THREE.MeshBasicMaterial({ map: swirl, color: P.color, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    disc.position.y = 1.75; g.add(disc);
+    const light = new THREE.PointLight(P.color, 6, 7, 1.6); light.position.y = 1.8; g.add(light);
+    const motes = [];
+    for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(.09), glowM); g.add(m); motes.push(m); }
+    const tag = nameTag('🌀 ' + P.name, P.css); tag.material.depthTest = true; tag.scale.set(1.9, .48, 1); tag.position.y = 3.65; g.add(tag);
+    Object.assign(P, { g, disc, ring2, motes, pos: new THREE.Vector3(P.x, 0, P.z), out: new THREE.Vector3(Math.sin(P.face), 0, Math.cos(P.face)) });
+    box(P.x - .9, 0, P.z - .9, P.x + .9, .25, P.z + .9, MT.marble, { hidden: true, cam: false });
+  });
+}
+function animatePortals(dt) {
+  PORTALS.forEach((P, i) => {
+    P.disc.rotation.z -= dt * 1.6; P.ring2.rotation.z += dt * .7;
+    P.ring2.scale.setScalar(1 + Math.sin(t * 3 + i) * .04);
+    P.motes.forEach((m, k) => { const a = t * 1.3 + k * TAU / P.motes.length; m.position.set(Math.cos(a) * 1.7, 1.75 + Math.sin(a * 1.7) * .35 + Math.sin(a) * 1.2, Math.sin(a * 2) * .25); m.rotation.y += dt * 3; });
+  });
+}
+
 // ---------------------------------------------------------------- where am I?
 const ROOMS = [
   { f: 2, n: "Lucio's Room", r: [0, 0, 7, 4.5] }, { f: 2, n: "Arduan's Room", r: [10.2, 0, 16, 4.5] },
@@ -619,6 +657,8 @@ const inR = (p, r) => p.x >= r[0] && p.x <= r[2] && p.z >= r[1] && p.z <= r[3];
 function whereAmI(p) {
   if (p.y > 100) return 'Under the upside-down Sky City';
   if (p.y > ROOF + 2.5) return 'Flying over the house';
+  const portal = PORTALS.find(P => Math.hypot(p.x - P.x, p.z - P.z) < 4);
+  if (portal && p.y < 3) return 'The ' + portal.name + ' portal';
   const inside = p.x > 0 && p.x < 16 && p.z > 0 && p.z < 15.5;
   if (p.y >= ROOF - .3 && inside) return 'On the roof';
   if (p.x >= STAIR.x0 && p.x <= STAIR.x1 && p.z >= STAIR.zTop && p.z <= STAIR.zBot && p.y > .1 && p.y < F2 - .05) return 'On the stairs';
@@ -835,7 +875,10 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize); resize();
 
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (Arcade.active) { requestAnimationFrame(frame); return; }   // a game is open over the house: hold still underneath it
+  t += dt;
+  animatePortals(dt);
   if (started) step(dt);
   else { // a slow turn round the house before you step in
     const a = t * .08; camera.position.set(8 + Math.sin(a) * 32, 14 + Math.sin(t * .1) * 2, 8 + Math.cos(a) * 32); camera.lookAt(8, 3, 8);
@@ -912,10 +955,33 @@ function step(dt) {
     camera.lookAt(target.x, target.y + (camNow < 1 ? 0 : .1), target.z);
   }
 
+  // the arcade portals: walk into one to play
+  portalCool = Math.max(0, portalCool - dt);
+  const near = PORTALS.find(P => Math.hypot(c.p.x - P.x, c.p.z - P.z) < 4 && c.p.y < 3);
+  if (near && near !== portalHint) { portalHint = near; toast(`🌀 ${near.name}: walk into the portal to play`); }
+  if (!near) portalHint = null;
+  const inside = PORTALS.find(P => Math.hypot(c.p.x - P.x, c.p.z - P.z) < .85 && c.p.y < 3.2);
+  if (inside && portalCool <= 0) { playPortal(inside.game); return; }
+
   // HUD
   hud.where.textContent = whereAmI(c.p);
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) hud.toast.classList.remove('show'); }
   if (S.map) drawMap(c);
+}
+
+// ---------------------------------------------------------------- opening a game through a portal
+let portalCool = 0, portalHint = null;
+function playPortal(game) {
+  const P = PORTALS.find(o => o.game === game); if (!P) return;
+  keys.clear(); tapped.clear(); touchHeld.clear();
+  if (document.pointerLockElement) document.exitPointerLock?.();
+  Arcade.start({ game, who, onExit: () => {
+    // step back out of the portal, facing the garden
+    const c = me(); c.p.set(P.x + P.out.x * 3.4, 0, P.z + P.out.z * 3.4); c.v.set(0, 0, 0); c.grounded = true;
+    c.face = Math.atan2(-P.out.x, -P.out.z); yaw = c.face + .9;   // camera off to one side, so it doesn't look through the swirl
+    portalCool = 1.5; portalHint = P; keys.clear(); last = performance.now();
+    if (started) toast('Back in the garden. Walk into a portal any time to play again');
+  } });
 }
 
 // ---------------------------------------------------------------- start screen
@@ -927,11 +993,15 @@ $('go').addEventListener('click', () => {
   started = true; $('intro').hidden = true; document.body.classList.add('playing');
   const c = me(); yaw = c.face; hud.who.textContent = 'Playing: ' + LOOKS[who].name;
   if (!touchMode) canvas.requestPointerLock?.();
-  toast(who === 'arduan' ? 'Welcome home. Walk in the front door, or press F to fly' : 'Welcome home, ' + LOOKS[who].name);
+  toast(who === 'arduan' ? 'Welcome home. Three gravity portals glow in the garden: walk into one to play' : 'Welcome home, ' + LOOKS[who].name + '. The gravity portals are in the front garden');
 });
 $('loading').hidden = true; $('go').hidden = false;
+{ // house.html?play=orbit (or skyfall, cube) opens that game straight away: handy for testing
+  const play = new URLSearchParams(location.search).get('play');
+  if (PORTALS.some(P => P.game === play)) playPortal(play);
+}
 if (reduceMotion) t = 1;
 requestAnimationFrame(frame);
 
 // a handle for checking the house from the console or a test page
-window.House3D = { chars, COL, ROOMS, whereAmI, physics, S, get who() { return who; }, setWho, setFly, setLow, step, view(y, p = pitch) { yaw = y; pitch = p; } };
+window.House3D = { chars, COL, ROOMS, PORTALS, playPortal, whereAmI, physics, S, get who() { return who; }, setWho, setFly, setLow, step, view(y, p = pitch) { yaw = y; pitch = p; } };

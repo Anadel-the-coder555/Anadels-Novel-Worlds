@@ -57,3 +57,5 @@ body.touch .tools .pill kbd,body.touch #btnMap{display:none}
 @media (prefers-reduced-motion:reduce){ .toast{transition:none} }
 .demo-link{margin:12px 0 0!important;text-align:center}
 .demo-link a{color:#ffd36b;font-weight:700}
+.arcade-note{padding:10px 12px;border-radius:12px;background:rgba(255,211,107,.1);border:1px solid rgba(255,211,107,.3)}
+.arcade-note b{color:#ffd36b}
