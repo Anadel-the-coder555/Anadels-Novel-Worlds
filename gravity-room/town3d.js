@@ -649,29 +649,42 @@ const villaCol = [], villaCam = [];
 // in that group's own coordinates, and are turned and placed onto the plot's body when it lands.
 const MOVERS = [];
 function makeMover(o) {
-  const m = { plot: null, solids: [], ...o };
+  const m = { plot: null, solids: [], walks: [], walkS: [], ...o };
   if (!m.local) { const [w, d, h] = m.box; m.local = [{ x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2, y0: 0, y1: h }]; }
   if (m.merge !== false) mergeStatic(m.g);
   MOVERS.push(m); if (m.home) setMover(m, m.home);
   return m;
 }
-const fits = (m, p) => m.size === 'small' || p.size !== 'small';
+// Small movers fit any plot, big ones any but the small. The huge ones (the schools and the like) only fit a lot at
+// least as big as they are, and on one of the big lots anything has to fit inside it.
+function extent(m) {
+  if (m.hw == null) { m.hw = Math.max(...m.local.map(b => Math.max(-b.x0, b.x1))); m.hd = Math.max(...m.local.map(b => Math.max(-b.z0, b.z1))); }
+  return m;
+}
+const fits = (m, p) => m.size === 'huge' || p.size === 'huge' ? p.size !== 'small' && extent(m).hw <= p.hw + .5 && m.hd <= p.hd + .5 : m.size === 'small' || p.size !== 'small';
 function liftMover(m) {
   if (!m.plot) return;
-  const b = m.plot.body; b.boxes = b.boxes.filter(s => !m.solids.includes(s));
-  m.solids = []; m.plot.taken = null; m.plot = null;
+  const b = m.plot.body, gone = new Set(m.solids), goneW = new Set(m.walkS);
+  b.boxes = b.boxes.filter(s => !gone.has(s)); if (goneW.size) b.walk = b.walk.filter(w => !goneW.has(w));
+  m.solids = []; m.walkS = []; m.plot.taken = null; m.plot = null;
 }
 function setMover(m, p) {
   liftMover(m);
   m.plot = p; p.taken = m;
   p.body.group.add(m.g); m.g.position.set(p.x, 0, p.z); m.g.quaternion.setFromAxisAngle(new V3(0, 1, 0), p.rot); m.g.updateMatrixWorld(true);
   const a = new V3(), c = new V3(), up = new V3(0, 1, 0);
-  m.solids = m.local.map(bx => {
-    a.set(bx.x0, 0, bx.z0).applyAxisAngle(up, p.rot); c.set(bx.x1, 0, bx.z1).applyAxisAngle(up, p.rot);
-    return solid(p.body, p.x + Math.min(a.x, c.x), p.x + Math.max(a.x, c.x), p.z + Math.min(a.z, c.z), p.z + Math.max(a.z, c.z), bx.y0, bx.y1, m.id);
-  });
+  const turn = bx => { a.set(bx.x0, 0, bx.z0).applyAxisAngle(up, p.rot); c.set(bx.x1, 0, bx.z1).applyAxisAngle(up, p.rot); return [p.x + Math.min(a.x, c.x), p.x + Math.max(a.x, c.x), p.z + Math.min(a.z, c.z), p.z + Math.max(a.z, c.z)]; };
+  m.solids = m.local.map(bx => solid(p.body, ...turn(bx), bx.y0, bx.y1, m.id));
+  m.walkS = m.walks.map(w => { const [x0, x1, z0, z1] = turn(w), s = { x0, x1, z0, z1, y: w.y }; p.body.walk.push(s); return s; });
   if (m.onPlace) m.onPlace(p);
 }
+// A big place's own town coordinates (where it was first built) ⇄ the coordinates of the body it stands on now.
+// toOrig gives null when you aren't on its body (or it's in the air).
+function toOrig(m, v, out = new V3()) {
+  const p = m.plot; if (!p || P.body !== p.body) return null;
+  return out.set(v.x - p.x, v.y, v.z - p.z).applyAxisAngle(UP, -p.rot).add(new V3(m.ox, 0, m.oz));
+}
+function fromOrig(m, x, y, z, out = new V3()) { const p = m.plot; return out.set(x - m.ox, y, z - m.oz).applyAxisAngle(UP, p.rot).add(new V3(p.x, 0, p.z)); }
 // the flight: up off its lot, across in a long arc, and gently down onto the new plot, a ring of gold light under it
 let flight = null;
 const FLIGHT_GLOW = new THREE.MeshBasicMaterial({ color: 0xffd89a, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
@@ -684,12 +697,13 @@ function flyMover(m, p) {
   const q1 = bq.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), p.rot));
   const p1 = new V3(p.x, 0, p.z).applyQuaternion(bq).add(bp);
   const up0 = new V3(0, 1, 0).applyQuaternion(q0), up1 = new V3(0, 1, 0).applyQuaternion(bq), D = p0.distanceTo(p1), H = 22 + D * .22;
-  const r = Math.max(...m.local.map(b => Math.max(Math.abs(b.x0), Math.abs(b.x1), Math.abs(b.z0), Math.abs(b.z1)))) * 1.05;
+  const r = (m.hw ? Math.hypot(m.hw, m.hd) * .8 : Math.max(...m.local.map(b => Math.max(Math.abs(b.x0), Math.abs(b.x1), Math.abs(b.z0), Math.abs(b.z1))))) * 1.05;
   const glow = new THREE.Mesh(new THREE.RingGeometry(r * .55, r, 64).rotateX(-Math.PI / 2), FLIGHT_GLOW); glow.position.y = -.4; m.g.add(glow);
-  const top = Math.max(...m.local.map(b => b.y1));
+  const top = Math.max(m.top || 0, ...m.local.map(b => b.y1));
+  if (m.onLift) m.onLift();
   flight = { m, p, p0, p1, q0, q1, c1: p0.clone().addScaledVector(up0, H), c2: p1.clone().addScaledVector(up1, H), up0, up1, t: 0, hold: 0,
     dur: reduceMotion ? 1.6 : clamp(4.2 + D / 70, 4.5, 11), glow, top, cam: camera.position.clone(), seen: new V3() };
-  closePanels(); toast(m.name + ' lifts off its lot and floats away to ' + p.label + '…', 4);
+  closePanels(); toast(m.name + verb(m, ' lifts off its lot and floats', ' lift off their lot and float') + ' away to ' + p.label + '…', 4);
   return true;
 }
 function stepFlight(dt, t) {
@@ -707,7 +721,7 @@ function stepFlight(dt, t) {
   const up = f.up0.clone().lerp(f.up1, Math.min(1, f.t * 1.3)).normalize();
   const mid = m.g.getWorldPosition(new V3()).addScaledVector(up, f.top * .45);
   const along = f.p1.clone().sub(f.p0); along.addScaledVector(up, -along.dot(up)); if (along.lengthSq() < 1) along.set(1, 0, 0).applyQuaternion(f.q0); along.normalize();
-  const side = new V3().crossVectors(up, along).normalize(), R = 18 + f.top * 1.6;
+  const side = new V3().crossVectors(up, along).normalize(), R = 18 + Math.max(f.top * 1.6, (f.m.hd || 0) * 1.5);
   const want = mid.clone().addScaledVector(side, R).addScaledVector(along, -R * .55).addScaledVector(up, R * .45);
   f.cam.lerp(want, damp(dt, 1.8)); f.seen.lerp(mid, f.t === 0 ? 1 : damp(dt, 6));
   camera.position.copy(f.cam); camera.up.copy(up); camera.lookAt(f.seen.lengthSq() ? f.seen : mid);
@@ -716,7 +730,8 @@ function land() {
   const { m, p, glow } = flight; m.g.remove(glow); glow.geometry.dispose();
   p.taken = null; setMover(m, p);
   if (m.id !== 'arduan') { (save.movers ||= {})[m.id] = p.id; persist(); }
-  toast(m.name + ' settles down on ' + p.label.replace(/^The /, 'the ') + '. Float there to visit it.', 4.5);
+  if (m.onLand) m.onLand();
+  toast(m.name + verb(m, ' settles', ' settle') + ' down on ' + p.label.replace(/^The /, 'the ') + '. Float there to visit ' + verb(m, 'it', 'them') + '.', 4.5);
   refreshPlots(); if (!$('move').hidden) fillMove();
 }
 
@@ -727,12 +742,50 @@ const plotMarkMat = new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: 
 function addPlot(b, x, z, rot, label, o = {}) {
   const size = o.size || 'big';
   const mark = new THREE.Group(); mark.position.set(x, .08, z); mark.visible = false; b.group.add(mark);
+  // a lot's half width and depth (along its own road, and back from it): a big plot is about 26 m across
+  const hw = o.hw || (size === 'small' ? 6 : 13), hd = o.hd || hw;
   if (size === 'small') mark.scale.set(.46, 1, .46);
+  if (size === 'huge') { mark.scale.set(hw / 12.8, 1, hd / 12.8); mark.rotation.y = rot; }
   mark.add(new THREE.Mesh(plotMarkGeo, plotMarkMat));
   const pad = new THREE.Mesh(new THREE.CircleGeometry(12.4, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: .16, fog: false })); mark.add(pad);
-  const t = nameTag('Free plot', '#ffd36b'); t.material.depthTest = true; t.scale.set(6, 1.5, 1); t.position.y = 5; mark.add(t);
-  const p = { id: o.id || b.id + ':' + b.plots.length, body: b, x, z, rot, label, mark, taken: null, size };
+  const t = nameTag(size === 'huge' ? 'Free lot (big)' : 'Free plot', '#ffd36b'); t.material.depthTest = true; t.scale.set(size === 'huge' ? 6 * 12.8 / hw : 6, 1.5, 1); t.position.y = 5; mark.add(t);
+  const p = { id: o.id || b.id + ':' + b.plots.length, body: b, x, z, rot, label, mark, taken: null, size, hw, hd };
   b.plots.push(p); plots.push(p); return p;
+}
+
+// ---------------------------------------------------------------- big places that float
+// The two schools, the ice rink, the tennis courts, Lilith and Brayden's mansion and Mr. Walker's apartments are built
+// straight into the town. To float one, everything its building code adds to the town (meshes, solids, walkable floors,
+// zones, trees, lamps and walk-in areas) is gathered into one group round the middle of its lot, `area` (x0..z1, in the
+// town's coordinates, where it was first built). Its old lot becomes a big lot of its own size, free for anything else
+// once it has floated away. Code that still thinks in the town's coordinates (camera walls, the ice, the lift, the doors)
+// asks toOrig() where you are as if the place had never moved, and fromOrig() to turn a spot back.
+const BIG = {};
+const verb = (m, one, many) => m.plural ? many : one;   // 'The tennis courts stand here', 'The rink stands here'
+function bigPlace(id, name, area, build, o = {}) {
+  const n = { h: town.houses.children.length, g: town.group.children.length, b: town.boxes.length, w: town.walk.length, z: town.zones.length, t: TREES.length, l: LAMPS.length, e: ESTATES.length };
+  build();
+  const ox = (area.x0 + area.x1) / 2, oz = (area.z0 + area.z1) / 2, hw = (area.x1 - area.x0) / 2, hd = (area.z1 - area.z0) / 2;
+  const g = new THREE.Group(), gh = new THREE.Group(); g.add(gh);
+  const shift = c => { c.position.x -= ox; c.position.z -= oz; c.updateMatrix(); };
+  town.houses.children.slice(n.h).forEach(c => { shift(c); gh.add(c); });
+  town.group.children.slice(n.g).forEach(c => { shift(c); g.add(c); });
+  const loc = s => ({ ...s, x0: s.x0 - ox, x1: s.x1 - ox, z0: s.z0 - oz, z1: s.z1 - oz });
+  const local = town.boxes.splice(n.b).map(loc), walks = town.walk.splice(n.w).map(loc);
+  const zones = town.zones.splice(n.z), estates = ESTATES.splice(n.e);
+  const trees = TREES.splice(n.t).map(([x, z, k]) => [x - ox, z - oz, k]), lamps = LAMPS.splice(n.l).map(([x, z]) => [x - ox, z - oz]);
+  if (trees.length) plantTrees({ group: g }, trees);
+  if (lamps.length) plantLamps({ group: g }, lamps);
+  mergeStatic(gh, o.skip || []);
+  const lot = addPlot(town, ox, oz, 0, o.lot, { size: 'huge', id: 'town:' + id, hw, hd });
+  const m = makeMover({ id, name, g, local, walks, size: 'huge', merge: false, hw, hd, ox, oz, area, zones, estates, top: o.top, home: lot, onLand: o.onLand, plural: o.plural });
+  BIG[id] = m; return m;
+}
+// a travel stop by a big place, wherever it stands now: (x, y, z, yaw) in its own town coordinates
+function bigDest(id, x, y, z, yaw, label, sub) {
+  const m = BIG[id]; if (!m || !m.plot) return null;
+  const v = fromOrig(m, x, y, z), moved = m.plot !== m.home;
+  return { label, sub: moved ? m.plot.label : sub, body: m.plot.body, x: v.x, y: v.y, z: v.z, yaw: yaw + m.plot.rot };
 }
 
 // ---- the sea: moving water drawn by its own shader. Several swells and finer ripples bend the surface; looking
@@ -843,7 +896,7 @@ const PORTALS = [
   { game: 'orbit', name: 'Orbit Hop', tag: '🌀 ORBIT HOP', a: 0x7fd6a0, b: 0x8fa8ff, x: 21.5, z: 47, arcade: true },
   { game: 'skyfall', name: 'Skyfall', tag: '🌀 SKYFALL', a: 0xffb36b, b: 0xff8fb8, x: 6.5, z: 61, arcade: true },
   { game: 'cube', name: 'Gravity Cube', tag: '🌀 GRAVITY CUBE', a: 0xff8fe6, b: 0xb48cff, x: 21.5, z: 61, arcade: true },
-  { game: 'tube', name: 'Gravity Tube', tag: 'GRAVITY TUBE', a: 0xff5fd2, b: 0x9b6bff, x: 20, z: -94.1, y: .02, face: 0 },
+  { game: 'tube', name: 'Gravity Tube', tag: 'GRAVITY TUBE', a: 0xff5fd2, b: 0x9b6bff, x: 20, z: -94.1, y: .02, face: 0, in: 'high' },   // inside the High School: it floats with it
 ];
 function swirlTex(a, b) {
   const hex = n => '#' + n.toString(16).padStart(6, '0');
@@ -879,7 +932,7 @@ function buildPortals() {
     pts.position.y = 1.6; pts.frustumCulled = false; g.add(pts);
     const light = new THREE.PointLight(Pt.a, 6, 7, 1.6); light.position.set(0, 1.6, .6); g.add(light);
     const tag = nameTag(Pt.tag, '#' + Pt.a.toString(16).padStart(6, '0')); tag.material.depthTest = true; tag.scale.set(2.4, .6, 1); tag.position.y = 3.35; g.add(tag);
-    G.add(g);
+    if (Pt.in) { const m = BIG[Pt.in]; g.position.x -= m.ox; g.position.z -= m.oz; m.g.add(g); } else G.add(g);
     Object.assign(Pt, { g, ring2, ring3, disc, pts, seeds, cool: 0, hint: false });
   });
   town.zones.unshift({ x0: ARCADE_C.x - 12, x1: ARCADE_C.x + 12, z0: ARCADE_C.z - 12, z1: ARCADE_C.z + 12, name: 'The Gravity Arcade, in the park' });
@@ -894,11 +947,18 @@ function animatePortals(t) {
 }
 // walking into a portal: a hint when you're close, the game when you step onto it
 let inGame = false;
+// where a portal stands now, in its body's coordinates (one inside a big place goes wherever that place has floated)
+function portalAt(Pt) {
+  if (!Pt.in) return { body: town, x: Pt.x, y: Pt.y || 0, z: Pt.z, a: Pt.g.rotation.y };
+  const m = BIG[Pt.in]; if (!m.plot) return null;
+  const v = fromOrig(m, Pt.x, Pt.y || 0, Pt.z); return { body: m.plot.body, x: v.x, y: v.y, z: v.z, a: Pt.g.rotation.y + m.plot.rot };
+}
 function checkPortals(dt) {
-  if (P.body !== town || travel || inRoom || inGame) return;
+  if (travel || inRoom || inGame || flight) return;
   PORTALS.forEach(Pt => {
     Pt.cool = Math.max(0, Pt.cool - dt);
-    const d = Math.hypot(P.p.x - Pt.x, P.p.z - Pt.z), low = Math.abs(P.p.y - (Pt.y || 0)) < 2.5;
+    const at = portalAt(Pt); if (!at || at.body !== P.body) return;
+    const d = Math.hypot(P.p.x - at.x, P.p.z - at.z), low = Math.abs(P.p.y - at.y) < 2.5;
     if (d < 4 && low && !Pt.hint && !Pt.cool) { Pt.hint = true; toast(`${Pt.name}: walk into the portal to play`); } else if (d > 5) Pt.hint = false;
     if (!Pt.cool && low && d < .85) playGame(Pt);
   });
@@ -912,9 +972,9 @@ function playGame(Pt) {
   closePanels(); document.body.classList.add('in-game');
   if (document.pointerLockElement) document.exitPointerLock?.();
   const onExit = () => {   // step back out of the portal, facing away from it, so you don't walk straight back in
-    const a = Pt.g.rotation.y;
-    P.body = town; P.p.set(Pt.x + Math.sin(a) * 2.6, Pt.y || 0, Pt.z + Math.cos(a) * 2.6); P.v.set(0, 0, 0);
-    P.yaw = P.face = a + Math.PI; dispQ.copy(bodyQ(town));
+    const at = portalAt(Pt) || { body: town, x: Pt.x, y: Pt.y || 0, z: Pt.z, a: Pt.g.rotation.y }, a = at.a;
+    P.body = at.body; P.p.set(at.x + Math.sin(a) * 2.6, at.y, at.z + Math.cos(a) * 2.6); P.v.set(0, 0, 0);
+    P.yaw = P.face = a + Math.PI; dispQ.copy(bodyQ(at.body));
     Pt.cool = 1.5; Pt.hint = true; inGame = false; keys.clear(); clock.getDelta();
     document.body.classList.remove('in-game');
     toast('Back in the town. Walk into any portal to play again');
@@ -974,17 +1034,21 @@ await (async function buildTown() {
   await stage(.68, 'Opening the High School…');
   // ---- the top street, north of road A
   // the High School is Celedonia Academy: the real one, built by academy.js. Its front doors face road A.
-  { const A = new THREE.Group(), AT = { x: 20, y: .02, z: -48.6 }; A.position.set(AT.x, AT.y, AT.z); G.add(A);   // set back from road A, behind its car park
+  // It can float away (see bigPlace); its car park stays by the road.
+  bigPlace('high', 'The High School', { x0: -2, x1: 42, z0: -106, z1: -28.6 }, () => {
+    const A = new THREE.Group(), AT = { x: 20, y: .02, z: -48.6 }; A.position.set(AT.x, AT.y, AT.z); G.add(A);   // set back from road A, behind its car park
     ACADEMY = buildAcademy(A, { town: true });
     ACADEMY_COL.forEach(b => solid(town, b.x0 + AT.x, b.x1 + AT.x, b.z0 + AT.z, b.z1 + AT.z, b.y0 + AT.y, b.y1 + AT.y));
     ACADEMY_CAM.forEach(m => CAM_MESHES.push(m));
     mergeStatic(A, [...ACADEMY_SPIN, ACADEMY.armillary, ...ACADEMY.labFloat.map(f => f.o)]);
-    parkingLot(-1, 41, -28.6, 18, 22, 'High School');
+  }, { lot: "The High School's lot, the top street", top: 30 });
+  { parkingLot(-1, 41, -28.6, 18, 22, 'High School');
     box(G, 14, .04, 2.2, mat(0xd9d3c6, { map: T.paving }), 20, 0, -29.6, false); }
   // the two buildings
   tower(town, 50, -24, 12, 30, 26, '#e7ecef', true); sign(G, 'Building', '#d8e6f2', 50, 29, -9, 1.1);
   tower(town, 65, -24, 12, 30, 32, '#dde6e4', false); sign(G, 'Building', '#d8e6f2', 65, 35, -9, 1.1);
-  setBack(-22, buildMiddleSchool); MS.z -= 22;
+  bigPlace('middle', 'The Middle School', { x0: 74, x1: 110, z0: -96, z1: -27.5 }, () => { setBack(-22, buildMiddleSchool); MS.z -= 22; },
+    { lot: "The Middle School's lot, the top street", skip: MS_SPIN, top: 20 });
   parkingLot(74, 110, -27.5, 90, 94, 'Middle School');
   buildCafe();
   // a narrow shop next to the café, windows stacked up its front, as on the map
@@ -994,7 +1058,7 @@ await (async function buildTown() {
   solid(town, 125, 130, -29, -9, 0, 12);
   // the ice skating rink: an oval of ice inside white boards, under a glass canopy on slim gold posts.
   // The ice is slippery: see ICE in the loop.
-  { const o = new THREE.Group(); o.position.set(152, 0, -24); o.scale.set(1.35, 1, 1); G.add(o);
+  bigPlace('rink', 'The ice skating rink', { x0: 135, x1: 169, z0: -37, z1: -10 }, () => { const o = new THREE.Group(); o.position.set(152, 0, -24); o.scale.set(1.35, 1, 1); G.add(o);
     const ice = new THREE.Mesh(new THREE.CircleGeometry(10.4, 64).rotateX(-Math.PI / 2), mat(0xe6f6ff, { roughness: .04, metalness: .25, emissive: 0x9fd8f0, emissiveIntensity: .25 }));
     ice.position.y = .08; ice.receiveShadow = true; o.add(ice);
     const marks = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.35, 48).rotateX(-Math.PI / 2), mat(0xd04a5a)); marks.position.y = .09; o.add(marks);
@@ -1005,7 +1069,7 @@ await (async function buildTown() {
     const roof = new THREE.Mesh(new THREE.SphereGeometry(12, 48, 12, 0, TAU, 0, Math.PI / 2), mat(0xcfe8f2, { transparent: true, opacity: .35, roughness: .05, metalness: .3, side: THREE.DoubleSide, depthWrite: false }));
     roof.position.y = 7; roof.scale.y = .3; o.add(roof);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(12, .18, 8, 64), GOLD); rim.rotation.x = Math.PI / 2; rim.position.y = 7; o.add(rim);
-    sign(G, 'Ice Skating Rink', '#bfe9ff', 152, 12, -11, 1.4); }
+    sign(G, 'Ice Skating Rink', '#bfe9ff', 152, 12, -11, 1.4); }, { lot: "The ice rink's lot, the top street", top: 9 });
   buildCity(road);
   // the gap in the boards is the gate, on the street side
 
@@ -1066,7 +1130,7 @@ await (async function buildTown() {
   // lawn trees along the bottom and in the gaps
   for (let i = 0; i < 18; i++) TREES.push([8 + r() * 120, 128 + r() * 18, r()]);
   // the tennis courts: two courts, nets and a low fence
-  { const cx = 112, cz = 95;
+  bigPlace('tennis', 'The tennis courts', { x0: 96.5, x1: 127.5, z0: 88, z1: 102 }, () => { const cx = 112, cz = 95;
     box(G, 30, .06, 13, mat(0x6f9a7c, { roughness: .9 }), cx, 0, cz, false);
     [-7, 7].forEach(dx => {
       box(G, 11, .07, 10, mat(0x3f7fb5, { roughness: .85 }), cx + dx, 0, cz, false);
@@ -1077,10 +1141,13 @@ await (async function buildTown() {
     box(G, 30, 2.2, .06, fence, cx, 0, cz - 6.5, false); box(G, 30, 2.2, .06, fence, cx, 0, cz + 6.5, false);
     box(G, .06, 2.2, 13, fence, cx - 15, 0, cz, false); box(G, .06, 2.2, 13, fence, cx + 15, 0, cz, false);
     sign(G, 'Tennis Courts', '#bff0c8', cx, 4.2, cz);
-    town.zones.push({ x0: cx - 15, x1: cx + 15, z0: cz - 7, z1: cz + 7, name: 'The tennis courts' }); }
+    town.zones.push({ x0: cx - 15, x1: cx + 15, z0: cz - 7, z1: cz + 7, name: 'The tennis courts' }); }, { lot: "The tennis courts' lot, third street", top: 5, plural: true });
   await stage(.81, 'The mansion, the apartments and the boardwalk down to the sea…');
-  buildMansion();
+  bigPlace('mansion', "Lilith and Brayden's mansion", { x0: 134, x1: 178, z0: 112, z1: 150 }, buildMansion,
+    { lot: "The mansion's lot, the bottom of the map", top: MAN.top + 5, onLand: () => rehomeNPCs() });
   buildBoardwalk();
+  bigPlace('apartments', "Mr. Walker's apartments", { x0: -30, x1: -10, z0: 4, z1: 30.5 }, buildApartmentsHere,
+    { lot: "The apartments' lot, the west end of second street", top: APT.fh * APT.floors + 5, plural: true });
   // streetlamps along every road
   [[-1, 178, -6], [-1, 178, 4], [-1, 178, 30], [-1, 178, 40], [-1, 178, 66], [-1, 178, 76], [-1, 178, 102], [-1, 178, 112]].forEach(([x0, x1, z]) => { for (let x = x0 + 8; x < x1; x += 22) LAMPS.push([x, z]); });
   await stage(.86, 'Lighting the game portals and planting the trees…');
@@ -1091,11 +1158,10 @@ await (async function buildTown() {
   mergeStatic(town.houses);
 
   town.zones.push(
-    { x0: -2, x1: 42, z0: -28.6, z1: -6, name: 'The High School car park' }, { x0: -2, x1: 42, z0: -106, z1: -28.6, name: 'The High School' }, { x0: 42, x1: 72, z0: -42, z1: -6, name: 'The top street' },
-    { x0: 74, x1: 110, z0: -27.5, z1: -6, name: 'The Middle School car park' }, { x0: 74, x1: 110, z0: -96, z1: -27.5, name: 'The Middle School' }, { x0: 111, x1: 125, z0: -31, z1: -6, name: 'The café' },
-    { x0: 136, x1: 170, z0: -40, z1: -6, name: 'The ice skating rink' }, { x0: 2, x1: 26, z0: 4, z1: 66, name: 'The park' },
-    { x0: 134, x1: 178, z0: 112, z1: 150, name: "Lilith and Brayden's mansion" },
-    { x0: -30, x1: -10, z0: 4, z1: 30, name: "Mr. Walker's apartments" },
+    { x0: -2, x1: 42, z0: -28.6, z1: -6, name: 'The High School car park' }, { x0: 42, x1: 72, z0: -42, z1: -6, name: 'The top street' },
+    { x0: 74, x1: 110, z0: -27.5, z1: -6, name: 'The Middle School car park' }, { x0: 111, x1: 125, z0: -31, z1: -6, name: 'The café' },
+    { x0: 2, x1: 26, z0: 4, z1: 66, name: 'The park' },
+    // the schools, the rink, the courts, the mansion and the apartments name themselves wherever they float to (see where())
     { x0: -90, x1: -59, z0: 138, z1: 144, y1: -6, name: 'The jetty, out over the sea' }, { x0: -66, x1: -28, z0: 110, z1: 180, y1: -6, name: 'The beach' }, { x0: -48, x1: 124, z0: 146, z1: 180, y1: -6, name: 'The beach' },
     { x0: -42, x1: -35.5, z0: 40, z1: 127, name: 'The boardwalk, on the way down to the sea' }, { x0: -36, x1: -30, z0: -244, z1: 146, name: 'The boardwalk along the cliff' },
   );
@@ -1786,8 +1852,10 @@ function buildBoardwalk() {
   solid(town, JX0 - .2, JX0, JZ - 2, JZ + 2, -10.3, -9.3); box(G, .08, .08, 4, rail, JX0, -9.4, JZ);
   { const l = new THREE.Mesh(new THREE.SphereGeometry(.3, 14, 10), mat(0xfff4d6, { emissive: 0xffd890, emissiveIntensity: 2 })); l.position.set(JX0 + .5, -7.4, JZ - 1.8); G.add(l); cyl(G, .07, .1, 3, GOLD, JX0 + .5, -10.3, JZ - 1.8, 8); }
   sign(G, 'The beach', '#ffe6b8', -46, -5.5, 140, 1.2); sign(G, 'The beach', '#ffe6b8', 40, -5.5, 162, 1.2);
-
-  // Mr. Walker's: built with the family house's kit (see estates.js), so you can go in
+}
+// Mr. Walker's: built with the family house's kit (see estates.js), so you can go in
+function buildApartmentsHere() {
+  const G = town.group;
   kitBuilding(kitApartments, { name: "Mr. Walker's apartments", x0: APT.x0 - 1, x1: APT.x1 + 1, z0: APT.z0 - 1, z1: APT.z1 + 4, floors: [[APT.fh - .3, 'first floor'], [.3, 'on the stairs'], [-1, 'the lobby']] });
   box(G, 8, .04, 3, mat(0xd9d3c6, { map: T.paving }), -21, 0, 28.5, false);
   sign(G, "Mr. Walker's apartments", '#9fd0ff', -21, APT.fh * APT.floors + 4, 17, 1.5);
@@ -1923,6 +1991,46 @@ ISLANDS.forEach((d, i) => {
   b.spawn = { x: 0, z: 19.5, yaw: 0 };
 });
 
+// ---------------------------------------------------------------- the sky fields: room for the biggest buildings
+// The schools, the rink, the tennis courts, the mansion and the apartments are too big for a plot in town, so two wide
+// floating meadows hang off the ends of the town, each with two great lots side by side: one the right way up, past
+// the city, and one upside down, out past the beach.
+const FIELDS = [
+  { id: 'field1', name: 'The sky field past the city', pos: new V3(75, 55, -360), flip: false },
+  { id: 'field2', name: 'The upside-down sky field past the beach', pos: new V3(75, 95, 300), flip: true },
+];
+const FIELD = { W: 64, D: 56, lot: { hw: 27, hd: 43, x: 31.5, z: -5 } };   // half its width and depth; each lot's half size and middle
+FIELDS.forEach((d, i) => {
+  const q = new THREE.Quaternion(); if (d.flip) q.setFromAxisAngle(new V3(0, 0, 1), Math.PI);
+  const b = makeBody(d.id, d.name, d.pos, q, { kill: -50, field: true });
+  const G = b.group, r = rng(520 + i), { W, D } = FIELD;
+  // the meadow, a rim of gold light, rock hanging underneath with crystals glowing in it
+  const meadow = new THREE.Mesh(new RoundedBoxGeometry(W * 2, 3, D * 2, 3, 1.4), mat(0xffffff, { map: grassTiled(16), roughness: .95 }));
+  meadow.position.y = -1.5; meadow.receiveShadow = true; G.add(meadow);
+  const rock = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 18, 4), mat(0x8b7d6b, { map: T.rock, roughness: .95 }));
+  rock.scale.set(W * 1.05, 52, D * 1.05); rock.rotation.x = Math.PI; rock.position.y = -28; G.add(rock);
+  const crystal = mat(0xcfeeff, { emissive: 0x6fc8ff, emissiveIntensity: 1.2, roughness: .1, metalness: .2 });
+  for (let k = 0; k < 16; k++) { const a = r() * TAU, rr = .2 + r() * .55, h = 3 + r() * 6, c = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), crystal); c.scale.set(1, h, 1); c.position.set(Math.cos(a) * W * rr, -4 - (1 - rr) * 30 * r() - h, Math.sin(a) * D * rr); c.rotation.z = (r() - .5) * .4; G.add(c); }
+  [[0, -D, W * 2, .4], [0, D, W * 2, .4], [-W, 0, .4, D * 2], [W, 0, .4, D * 2]].forEach(([x, z, w, dd]) => box(G, w, .3, dd, GLOW, x, -.2, z, false));
+  // a glass rail round the edge, so nobody walks off by accident
+  const railM = mat(0xd9ecf2, { transparent: true, opacity: .38, roughness: .05, depthWrite: false });
+  [[0, -D + .6, W * 2, .1], [0, D - .6, W * 2, .1], [-W + .6, 0, .1, D * 2], [W - .6, 0, .1, D * 2]].forEach(([x, z, w, dd]) => { box(G, w, 1.1, dd, railM, x, 0, z, false); box(G, w, .08, dd, GOLD, x, 1.1, z, false); });
+  solid(b, -W, W, -D, -D + .7, 0, 1.2); solid(b, -W, W, D - .7, D, 0, 1.2); solid(b, -W, -W + .7, -D, D, 0, 1.2); solid(b, W - .7, W, -D, D, 0, 1.2);
+  walk(b, -W, W, -D, D);
+  // a white path along the front of the lots and up between them, lamps along it, trees round the back and sides
+  const pv = mat(0xefece6, { roughness: .3 }), L = FIELD.lot;
+  box(G, W * 2 - 6, .04, 5, pv, 0, 0, L.z + L.hd + 4.5, false); box(G, 5, .04, D * 2 - 6, pv, 0, 0, 0, false);
+  const lamps = [], trees = [];
+  for (let x = -W + 6; x <= W - 6; x += 12) lamps.push([x, L.z + L.hd + 1.6]);
+  for (let z = -D + 8; z < L.z + L.hd; z += 12) lamps.push([-2.9, z], [2.9, z]);
+  for (let x = -W + 3; x <= W - 3; x += 7) trees.push([x, -D + 3, r() * .75]);
+  for (let z = -D + 9; z <= D - 3; z += 8) trees.push([-W + 2.6, z, r() * .75], [W - 2.6, z, r() * .75]);
+  plantTrees(b, trees); plantLamps(b, lamps);
+  sign(G, d.name.replace(/^The /, ''), '#ffe6b8', 0, 12, L.z + L.hd + 4.5, 1.6);
+  [[-1, 'the left lot'], [1, 'the right lot']].forEach(([s, side]) => addPlot(b, s * L.x, L.z, 0, d.name + ', ' + side, { size: 'huge', hw: L.hw, hd: L.hd, id: d.id + (s < 0 ? ':left' : ':right') }));
+  b.spawn = { x: 0, z: L.z + L.hd + 4.5, yaw: 0 };
+});
+
 // ---------------------------------------------------------------- moving Arduan's house
 const SAVE_KEY = 'gravity-town';
 const save = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })();
@@ -1943,9 +2051,13 @@ function doorOf() { // where to stand to go in: in the house's body's coordinate
 }
 let moving = false, moverSel = null;
 function refreshPlots() { plots.forEach(p => { p.mark.visible = moving && !p.taken && (!moverSel || fits(moverSel, p)); }); }
-moveHouseTo(plots.find(p => p.id === save.plot && !p.taken) || plots.find(p => p.home));
-// and everyone else's, wherever they were floated to last time
-Object.entries(save.movers || {}).forEach(([id, pid]) => { const m = MOVERS.find(m => m.id === id), p = plots.find(p => p.id === pid); if (m && p && !p.taken && fits(m, p)) setMover(m, p); });
+// Everyone goes back where they were floated to last time. Those that moved are lifted first, so a lot one of them
+// left is free for whatever was floated onto it (Arduan's house on the High School's old lot, say).
+{ const want = Object.entries(save.movers || {}).map(([id, pid]) => [MOVERS.find(m => m.id === id), plots.find(p => p.id === pid)]).filter(([m, p]) => m && p && fits(m, p));
+  want.forEach(([m]) => liftMover(m));
+  moveHouseTo(plots.find(p => p.id === save.plot && !p.taken) || plots.find(p => p.home));
+  want.forEach(([m, p]) => { if (!p.taken) setMover(m, p); });
+  MOVERS.forEach(m => { if (!m.plot) { const p = m.home && !m.home.taken ? m.home : plots.find(p => !p.taken && fits(m, p)); if (p) setMover(m, p); } }); }
 moverSel = ARDUAN;
 
 await stage(.9, "Floating the furniture in Arduan's room…");
@@ -2039,6 +2151,17 @@ Object.keys(NPC_SPOTS).forEach(k => {
   c.spriteTag = nameTag(LOOKS[k].name, LOOKS[k].tag); c.spriteTag.material.depthTest = true;
   c.spriteTag.position.y = s.height + .4; s.g.add(c.spriteTag);
 });
+// Lilith and Brayden wait outside their mansion, wherever it has floated to (their spots are in its own town coordinates)
+const NPC_AT_MANSION = { lilith: [150, 113.5, Math.PI], brayden: [160, 113.5, Math.PI] };
+function rehomeNPCs(seat = true) {
+  const m = BIG.mansion; if (!m.plot) return;
+  Object.entries(NPC_AT_MANSION).forEach(([k, [x, z, yaw]]) => {
+    const c = chars[k], v = fromOrig(m, x, 0, z); c.home = { body: m.plot.body, x: v.x, z: v.z, yaw: yaw + m.plot.rot };
+    if (npcSprites[k]) c.home.body.group.add(npcSprites[k].g);
+  });
+  if (seat) seatNPCs();
+}
+rehomeNPCs(false);
 function seatNPCs() {
   Object.values(chars).forEach(c => {
     const R = c.rig.root;
@@ -2139,16 +2262,35 @@ document.querySelectorAll('[data-tap]').forEach(b => b.addEventListener('click',
 // ---------------------------------------------------------------- UI: toast, panels, buttons
 let toastT = 0;
 function toast(msg, s = 3.2) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); toastT = s; }
-function inside(e) { const m = e.name.startsWith('Lilith') ? MAN : APT; return P.p.x > m.x0 && P.p.x < m.x1 && P.p.z > m.z0 && P.p.z < m.z1; }
-function estateAt() { return ESTATES.find(e => P.p.x > e.x0 && P.p.x < e.x1 && P.p.z > e.z0 && P.p.z < e.z1); }
+// the walk-in buildings (the mansion and the apartments) go by where you are in their own town coordinates
+const tmpO = new V3(), tmpE = new V3();
+function inside(e, o) { const m = e.name.startsWith('Lilith') ? MAN : APT; return o.x > m.x0 && o.x < m.x1 && o.z > m.z0 && o.z < m.z1; }
+function estateAt() {
+  for (const m of MOVERS) {
+    if (!m.estates || !m.estates.length) continue;
+    const o = toOrig(m, P.p, tmpE); if (!o) continue;
+    const e = m.estates.find(e => o.x > e.x0 && o.x < e.x1 && o.z > e.z0 && o.z < e.z1); if (e) return { e, o };
+  }
+  return null;
+}
+// which big place you're in, and its zone (the rotunda, the courtyard…), wherever it has floated to
+function bigAt() {
+  for (const m of Object.values(BIG)) {
+    const o = toOrig(m, P.p, tmpE), a = m.area; if (!o || o.x < a.x0 || o.x > a.x1 || o.z < a.z0 || o.z > a.z1) continue;
+    const z = m.zones.find(z => o.x >= z.x0 && o.x <= z.x1 && o.z >= z.z0 && o.z <= z.z1);
+    return z ? z.name : m.name;
+  }
+  return null;
+}
 function where() {
   if (inRoom) return "Arduan's room · standing on " + FACE_NAME[roomFaceOf()];
   if (P.body === homePlot.body && !travel) { const v = bodyToVilla(P.p, tmp3); if (v.x > 0 && v.x < 16 && v.z > 0 && v.z < 15.5) return "Arduan's house · " + (v.y > ROOMA.y0 - .3 ? 'upstairs' : v.y > .3 ? 'on the stairs' : 'downstairs'); }
   if (travel) return 'Floating to ' + travel.dest.label;
-  if (flight) return flight.t < 1 ? flight.m.name + ' is floating to ' + flight.p.label : flight.m.name + ' has landed';
+  if (flight) return flight.t < 1 ? flight.m.name + verb(flight.m, ' is', ' are') + ' floating to ' + flight.p.label : flight.m.name + verb(flight.m, ' has', ' have') + ' landed';
   const b = P.body;
-  { const m = MOVERS.find(m => m.id !== 'arduan' && m.plot && m.plot.body === b && Math.hypot(P.p.x - m.plot.x, P.p.z - m.plot.z) < 7); if (m) return m.name + ' · ' + m.plot.label; }
-  if (b === town) { const e = estateAt(); if (e && inside(e)) return e.name + ' · ' + e.floors.find(([y]) => P.p.y > y)[1]; }
+  { const m = MOVERS.find(m => m.id !== 'arduan' && m.size !== 'huge' && m.plot && m.plot.body === b && Math.hypot(P.p.x - m.plot.x, P.p.z - m.plot.z) < 7); if (m) return m.name + ' · ' + m.plot.label; }
+  { const e = estateAt(); if (e && inside(e.e, e.o)) return e.e.name + ' · ' + e.e.floors.find(([y]) => P.p.y > y)[1]; }
+  { const n = bigAt(); if (n) return (b === town ? 'The town' : b.name) + ' · ' + n; }
   if (b === town) { const z = town.zones.find(z => P.p.x >= z.x0 && P.p.x <= z.x1 && P.p.z >= z.z0 && P.p.z <= z.z1 && !(P.p.y > z.y1)); return 'The town' + (z ? ' · ' + z.name : ''); }
   return b.name + (b.note ? ' · ' + b.note : '');
 }
@@ -2171,18 +2313,19 @@ const DESTS = () => [
   { group: 'The town', items: [
     { label: "Arduan's house", sub: homePlot.label, get: () => { const d = doorOf(); return { body: d.body, x: d.x + Math.sin(d.yaw) * 3, z: d.z + Math.cos(d.yaw) * 3, yaw: d.yaw }; } },
     { label: 'The Gravity Arcade', sub: 'the game portals, in the park', body: town, x: ARCADE_C.x, z: ARCADE_C.z + 3, yaw: 0 },
-    { label: 'The Gravity Tube portal', sub: 'at the end of the High School atrium', body: town, x: 20, y: .02, z: -89, yaw: 0 },
+    bigDest('high', 20, .02, -89, 0, 'The Gravity Tube portal', 'at the end of the High School atrium'),
     { label: 'The café', sub: 'the top street', body: town, x: 119, z: -3, yaw: 0 },
-    { label: 'The High School', sub: 'on the top street', body: town, x: 20, z: -3, yaw: 0 },
-    { label: 'The Middle School', sub: 'the top street', body: town, x: 92, z: -3, yaw: 0 },
-    ...MOVERS.filter(m => m !== ARDUAN && m.plot).map(m => { const p = m.plot, a = p.rot; return { label: m.name, sub: p.label, body: p.body, x: p.x + Math.sin(a) * 9, z: p.z + Math.cos(a) * 9, yaw: a }; }),
-    { label: 'The tennis courts', sub: 'third street', body: town, x: 112, z: 107, yaw: 0 },
-    { label: "Lilith and Brayden's mansion", sub: 'the bottom of the map', body: town, x: 156, z: 106, yaw: Math.PI },
-    { label: "Mr. Walker's apartments", sub: 'the west end of second street', body: town, x: -21, z: 34, yaw: 0 },
+    bigDest('high', 20, 0, -24, 0, 'The High School', 'on the top street'),
+    bigDest('middle', 92, 0, -24, 0, 'The Middle School', 'the top street'),
+    bigDest('rink', 152, 0, -6, 0, 'The ice skating rink', 'the top street'),
+    ...MOVERS.filter(m => m !== ARDUAN && m.size !== 'huge' && m.plot).map(m => { const p = m.plot, a = p.rot; return { label: m.name, sub: p.label, body: p.body, x: p.x + Math.sin(a) * 9, z: p.z + Math.cos(a) * 9, yaw: a }; }),
+    bigDest('tennis', 112, 0, 106, 0, 'The tennis courts', 'third street'),
+    bigDest('mansion', 156, 0, 106, Math.PI, "Lilith and Brayden's mansion", 'the bottom of the map'),
+    bigDest('apartments', -21, 0, 34, 0, "Mr. Walker's apartments", 'the west end of second street'),
     { label: 'The boardwalk', sub: 'along the cliff, over the sea', body: town, x: -32.5, z: 52, yaw: Math.PI },
     { label: 'The beach', sub: 'at the bottom of the boardwalk, by the sea', body: town, x: -48, y: -10.5, z: 140, yaw: Math.PI / 2 },
-  ] },
-  { group: 'Floating plots', items: ISLANDS.map(d => ({ label: d.name, sub: d.flip ? 'upside down' : 'the right way up', body: byId[d.id], ...spawnOf(byId[d.id]) })) },
+  ].filter(Boolean) },
+  { group: 'Floating plots', items: [...ISLANDS, ...FIELDS].map(d => ({ label: d.name, sub: d.flip ? 'upside down' : 'the right way up', body: byId[d.id], ...spawnOf(byId[d.id]) })) },
   { group: 'Gravity cities', items: CITY_DEFS.map(d => ({ label: d.name, sub: d.note + (d.palette === 'upside' ? ', in its own light' : ''), body: byId[d.id], ...spawnOf(byId[d.id]) })) },
 ];
 const spawnOf = b => ({ x: b.spawn.x, z: b.spawn.z, yaw: b.spawn.yaw });
@@ -2207,14 +2350,14 @@ function fillMove() {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = m.name; b.setAttribute('aria-pressed', m === moverSel);
     b.addEventListener('click', () => { moverSel = m; refreshPlots(); fillMove(); }); row.appendChild(b);
   });
-  const groups = [['The town', p => p.body === town && !p.city], ['The city', p => p.body === town && p.city], ['Floating towns', p => p.body.island], ['Gravity cities', p => p.body.city]];
+  const groups = [['The town', p => p.body === town && !p.city], ['The city', p => p.body === town && p.city], ['Floating towns', p => p.body.island], ['Sky fields', p => p.body.field], ['Gravity cities', p => p.body.city]];
   groups.forEach(([name, f]) => {
     const here = plots.filter(f); if (!here.length) return;
     add('h3', name);
     here.forEach(p => {
       const b = document.createElement('button'); b.type = 'button';
       b.innerHTML = '<span></span><small></small>'; b.firstChild.textContent = p.label;
-      b.lastChild.textContent = p.taken ? (p.taken === moverSel ? 'it stands here now' : p.taken.name + ' stands here') : fits(moverSel, p) ? 'free: float it here' : 'too small for it';
+      b.lastChild.textContent = p.taken ? (p.taken === moverSel ? 'it stands here now' : p.taken.name + verb(p.taken, ' stands', ' stand') + ' here') : fits(moverSel, p) ? (p.size === 'huge' ? 'a big lot, free: float it here' : 'free: float it here') : 'too small for it';
       if (p.taken || !fits(moverSel, p)) { b.disabled = true; if (p.taken === moverSel) b.setAttribute('aria-current', 'true'); }
       b.addEventListener('click', () => flyMover(moverSel, p));
       list.appendChild(b);
@@ -2247,20 +2390,21 @@ function act() {
   }
   // moving the house and standing on a free plot: move it here
   if (moving) {
-    const p = P.body.plots.find(p => !p.taken && fits(moverSel, p) && Math.hypot(P.p.x - p.x, P.p.z - p.z) < (p.size === 'small' ? 5.7 : 12.5));
+    const p = P.body.plots.find(p => !p.taken && fits(moverSel, p) && (p.size === 'huge' ? Math.abs(P.p.x - p.x) < p.hw && Math.abs(P.p.z - p.z) < p.hd : Math.hypot(P.p.x - p.x, P.p.z - p.z) < (p.size === 'small' ? 5.7 : 12.5)));
     if (p && flyMover(moverSel, p)) return;
   }
   const d = doorOf();
   if (P.body === d.body && Math.hypot(P.p.x - d.x, P.p.z - d.z) < 4) return toast("Walk right in: the front doors are open. His room is up the stairs, on the right", 4);
   if (P.body === town && Math.hypot(P.p.x - 119, P.p.z + 9) < 3) return toast('Walk right in: the café door is open');
   // the lifts in Mr. Walker's building: up to the first floor, or back down to the lobby
-  if (P.body === town && P.p.x > -20 && P.p.x < -15 && P.p.z > APT.z0 && P.p.z < APT.z0 + 2.6) {
+  const apt = toOrig(BIG.apartments, P.p, new V3()), man = toOrig(BIG.mansion, P.p, new V3()), hs = toOrig(BIG.high, P.p, new V3());
+  if (apt && apt.x > -20 && apt.x < -15 && apt.z > APT.z0 && apt.z < APT.z0 + 2.6) {
     const up = P.p.y < 1.5;
-    return fade(up ? 'Ding! First floor' : 'Ding! The lobby', () => { P.p.set(P.p.x, up ? APT.fh : 0, APT.z0 + 1.6); P.v.set(0, 0, 0); toast(up ? "First floor. Mr. Walker's flat, 2A, is the open door" : 'The lobby. The front doors are open'); });
+    return fade(up ? 'Ding! First floor' : 'Ding! The lobby', () => { P.p.copy(fromOrig(BIG.apartments, apt.x, up ? APT.fh : 0, APT.z0 + 1.6)); P.v.set(0, 0, 0); toast(up ? "First floor. Mr. Walker's flat, 2A, is the open door" : 'The lobby. The front doors are open'); });
   }
-  if (P.body === town && Math.hypot(P.p.x + 21, P.p.z - 29) < 4) return toast("Walk right in: the doors are open. Take the stairs, or the lift at the back, up to Mr. Walker's flat");
-  if (P.body === town && Math.hypot(P.p.x - 157.3, P.p.z - 117) < 5) return toast("Walk right in: the front doors are open. Lilith's room is at the top of the stairs on the right, Brayden's on the left");
-  if (P.body === town && Math.abs(P.p.x - 20) < 8 && P.p.z > -36 && P.p.z < -26) return toast('Walk right in: the High School doors are open');
+  if (apt && Math.hypot(apt.x + 21, apt.z - 29) < 4) return toast("Walk right in: the doors are open. Take the stairs, or the lift at the back, up to Mr. Walker's flat");
+  if (man && Math.hypot(man.x - 157.3, man.z - 117) < 5) return toast("Walk right in: the front doors are open. Lilith's room is at the top of the stairs on the right, Brayden's on the left");
+  if (hs && Math.abs(hs.x - 20) < 8 && hs.z > -36 && hs.z < -26) return toast('Walk right in: the High School doors are open');
   toast(moving ? 'Stand on a glowing free plot and press E to float ' + moverSel.name + ' there' : "Walk in Arduan's front door and up the stairs to his room");
 }
 
@@ -2418,9 +2562,9 @@ const qB = new THREE.Quaternion(), camRay = new THREE.Raycaster(); camRay.layers
 let hinted = false;
 function camWalls() {   // the walls near you that the camera shouldn't see through
   if (P.body === homePlot.body && bodyToVilla(P.p, tmp3).distanceTo(new V3(8, P.p.y, 8)) < 16) return villaCam;
-  if (P.body === town && P.p.x > -6 && P.p.x < 46 && P.p.z < -26 && P.p.z > -112) return CAM_MESHES;
-  if (P.body === town && Math.hypot(P.p.x - MS.x, P.p.z - MS.z) < MS.R + .4) return MS_CAM;
-  if (P.body === town) { const e = estateAt(); if (e) return e.cam; }
+  { const o = toOrig(BIG.high, P.p, tmpO); if (o && o.x > -6 && o.x < 46 && o.z < -26 && o.z > -112) return CAM_MESHES; }
+  { const o = toOrig(BIG.middle, P.p, tmpO); if (o && Math.hypot(o.x - MS.x, o.z - MS.z) < MS.R + .4) return MS_CAM; }
+  { const e = estateAt(); if (e) return e.e.cam; }
   return null;
 }
 function step(dt, t) {
@@ -2445,7 +2589,7 @@ function step(dt, t) {
     if (travel.t >= 1) landTravel();
   } else {
     const b = P.body, p = P.p;
-    const onIce = b === town && P.grounded && ((p.x - 152) / 1.35) ** 2 + (p.z + 24) ** 2 < 10.3 ** 2;   // the rink: you glide
+    const ri = P.grounded && toOrig(BIG.rink, p, tmpO), onIce = !!ri && ((ri.x - 152) / 1.35) ** 2 + (ri.z + 24) ** 2 < 10.3 ** 2;   // the rink, wherever it is: you glide
     const kxz = damp(dt, onIce ? 1.6 : P.grounded || P.fly ? 12 : 3);
     P.v.x += (wx - P.v.x) * kxz; P.v.z += (wz - P.v.z) * kxz;
     if (P.fly) { const up = keys.has(' ') || hold.has('jump'), dn = keys.has('shift') || hold.has('down'); P.v.y += ((up ? 12 : dn ? -12 : 0) - P.v.y) * damp(dt, 6); }
@@ -2541,11 +2685,11 @@ function step(dt, t) {
   if (FOAM && !reduceMotion) { const w = Math.sin(t * 1.1); FOAM.material.opacity = .3 + w * .16; }
   // the Academy's armillary, stars and floating lab things turn, as on its own page
   animateCity(dt, t);
-  if (MS_ORB && Math.hypot(camera.position.x - MS.x, camera.position.z - MS.z) < 140) {
+  if (MS_ORB && MS_ORB.getWorldPosition(tmpO).distanceTo(camera.position) < 140) {
     MS_SPIN.forEach(o => { o.rotation.y += dt * .35; o.children[1].rotation.y -= dt * .6; });
     MS_ORB.position.y = 2.3 + Math.sin(t * 1.3) * .35; MS_ORB.rotation.y += dt * .5;
   }
-  if (ACADEMY && Math.hypot(camera.position.x - 20, camera.position.z + 72) < 120) {
+  if (ACADEMY && ACADEMY.armillary.getWorldPosition(tmpO).distanceTo(camera.position) < 120) {
     ACADEMY_SPIN.forEach((o, i) => { o.rotation.y += dt * (.25 + (i % 3) * .1); });
     ACADEMY.armillary.rotation.y += dt * .3; ACADEMY.armillary.children[0].rotation.z += dt * .4;
     ACADEMY.labFloat.forEach(f => { f.o.position.y = f.y + .25 + Math.sin(t * f.k + f.ph) * .3; if (f.spin) { f.o.rotation.x += dt * f.spin * .4; f.o.rotation.y += dt * f.spin; } else f.o.rotation.z = Math.sin(t * f.k * .7 + f.ph) * .25; });
@@ -2639,8 +2783,8 @@ dispQ.copy(bodyQ(town));
   const at = params.get('at');
   if (at && byId[at]) { const b = byId[at]; P.body = b; P.p.set(b.spawn.x, 0, b.spawn.z); P.yaw = b.spawn.yaw; dispQ.copy(bodyQ(b)); }
   // places in town: ?at=academy, arcade or beach
-  const SPOTS = { academy: [20, 0, -3, 0], arcade: [ARCADE_C.x, 0, ARCADE_C.z + 3, 0], beach: [-48, -10.5, 140, Math.PI / 2] };
-  if (SPOTS[at]) { const [x, y, z, yaw] = SPOTS[at]; P.body = town; P.p.set(x, y, z); P.yaw = P.face = yaw; dispQ.copy(bodyQ(town)); }
+  const SPOTS = { academy: bigDest('high', 20, 0, -24, 0), arcade: { body: town, x: ARCADE_C.x, y: 0, z: ARCADE_C.z + 3, yaw: 0 }, beach: { body: town, x: -48, y: -10.5, z: 140, yaw: Math.PI / 2 } };
+  if (SPOTS[at]) { const s = SPOTS[at]; P.body = s.body; P.p.set(s.x, s.y, s.z); P.yaw = P.face = s.yaw; dispQ.copy(bodyQ(s.body)); }
 }
 function begin() {
   playing = true; document.body.classList.add('playing'); $('intro').hidden = true; canvas.focus?.();
