@@ -1,4 +1,4 @@
-// Gravity Thief · Celedonia Academy, as a kit of parts: textures, materials, building blocks, and buildAcademy(),
+// Gravity Thief · The High School, as a kit of parts: textures, materials, building blocks, and buildAcademy(),
 // which builds the Academy into any group. Used by the town (town3d.js), where the Academy stands on the top street.
 // buildAcademy(root, { town: true }) leaves out the mesa, the lake, the far spire city and the front plaza, so the
 // building can stand on the town's top street.
@@ -62,7 +62,7 @@ function starTex(seed) {
     else { glow.addColorStop(0, '#ffffff'); glow.addColorStop(.3, 'rgba(140,210,255,.9)'); glow.addColorStop(1, 'rgba(140,210,255,0)'); }
     g.fillStyle = glow; g.fillRect(cx - 50, cy - 50, 100, 100);
     g.strokeStyle = 'rgba(160,210,255,.6)'; g.lineWidth = 2; g.strokeRect(8, 8, w - 16, h - 16);
-    g.fillStyle = 'rgba(170,215,255,.8)'; g.font = '600 13px Fredoka, sans-serif'; g.fillText(['CELEDONIA · ORBITAL CHART', 'GRAVITY WELLS · SECTOR 7', 'THE SPIRE CITY · SKY LANES'][seed % 3], 22, 30);
+    g.fillStyle = 'rgba(170,215,255,.8)'; g.font = '600 13px Fredoka, sans-serif'; g.fillText(['THE TOWN · ORBITAL CHART', 'GRAVITY WELLS · SECTOR 7', 'THE SPIRE CITY · SKY LANES'][seed % 3], 22, 30);
   });
 }
 const STARS = [starTex(1), starTex(2), starTex(3)];
@@ -509,7 +509,7 @@ function buildAcademy(root, { town = false } = {}) {
   // the front: a rounded canopy over the doors and the Academy's name in gold
   {
     slabShape(roundRect(-6, HZ + .4, 6, HZ + 3.6, 1.6), 4.4, .3, MT.white); glowEdge(roundRect(-6, HZ + .4, 6, HZ + 3.6, 1.6), 4.38);
-    const name = canvasTex(1024, 128, (g, w, h) => { g.fillStyle = GOLD; g.font = '700 82px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CELEDONIA  ACADEMY', w / 2, h / 2 + 4); });
+    const name = canvasTex(1024, 128, (g, w, h) => { g.fillStyle = GOLD; g.font = '700 82px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('HIGH  SCHOOL', w / 2, h / 2 + 4); });
     const s = new THREE.Mesh(new THREE.PlaneGeometry(12, 1.5), new THREE.MeshStandardMaterial({ map: name, transparent: true, emissive: 0xffc461, emissiveMap: name, emissiveIntensity: .8 })); s.position.set(0, 10.6, HZ + .42); ROOT.add(s);
     // the doors stand open, gold-framed glass
     trim(-3.3, 0, HZ - .05, -3.15, 4.35, HZ + .45); trim(3.15, 0, HZ - .05, 3.3, 4.35, HZ + .45); trim(-3.3, 4.25, HZ - .05, 3.3, 4.38, HZ + .45);

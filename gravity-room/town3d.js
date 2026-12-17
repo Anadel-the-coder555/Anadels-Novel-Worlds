@@ -1,4 +1,4 @@
-// Gravity Thief · Celedonia, the town in 3D.
+// Gravity Thief · The town in 3D.
 // Built from Anadel's notebook map. The top street: the High School, two tall buildings, the Middle School, the
 // café (black and white outside, two chairs and a table by the front window inside) and the ice skating rink. Below it, street
 // after street of houses: Arduan's and Taytum's (the starred ones), the tennis courts, and Lilith and Brayden's
@@ -14,11 +14,11 @@
 // Arduan's house floats: there's only one, the real family house (built by villa.js), in sage green, and
 // you move it yourself onto any free plot, anywhere. Walk in the front door and up the stairs to his room, where the
 // furniture floats too: put the bed on the wall or the ceiling, turn that surface into your floor, and sleep on it.
-// The High School on the map is Celedonia Academy, the real one (built by academy.js).
-// The Middle School is the Academy's little sister: a glass rotunda lobby you can walk into, and classroom wings
+// The High School on the map is the real one (built by academy.js).
+// The Middle School is the High School's little sister: a glass rotunda lobby you can walk into, and classroom wings
 // with coloured fins round a courtyard behind it.
 // It's the one 3D world: every game is inside it, through the portals of the Gravity Arcade in the park and the
-// Gravity Tube's at the end of the Academy atrium.
+// Gravity Tube's at the end of the High School atrium.
 //
 // Every walkable place is a "body": a group with its own position and turn, and its own ground, walls and plots in
 // its own coordinates, where down is always -y. You walk in your body's coordinates, so walking on a wall city is
@@ -31,7 +31,7 @@ import { SpriteBody, PHOTO_SHEETS } from './sprite3d.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildWorld as buildVilla, setWorld as setVillaWorld, MT as VILLA_MT } from './villa.js';
-import './race3d.js';   // the two races (window.GravityRace), through portals in the park and the Academy
+import './race3d.js';   // the two races (window.GravityRace), through portals in the park and the High School
 import './arcade3d.js';   // the Gravity Arcade's three games (window.GravityArcade), through portals in the park
 import { buildAcademy, COL as ACADEMY_COL, CAM as ACADEMY_CAM, SPIN as ACADEMY_SPIN, MT as ACAD_MT, T as ACAD_T, STARS as ACAD_STARS, lockerTex as ACAD_lockerTex } from './academy.js';
 import { buildMansion as kitMansion, buildApartments as kitApartments, MAN, APT } from './estates.js';
@@ -585,7 +585,7 @@ function tower(b, x, z, w, d, h, color, crown, seed = (x * 31 + z * 17) | 0) {
 }
 
 // ---------------------------------------------------------------- merging: thousands of little meshes into a few
-// The house and the Academy are built from thousands of boxes. Drawn one by one that's slow on a phone, so the ones
+// The house and the High School are built from thousands of boxes. Drawn one by one that's slow on a phone, so the ones
 // that never move are merged, one mesh per material. The originals stay where they were, on layer 1 (not drawn,
 // but the camera's ray still bumps into them, and they keep their place for anything that looks them up).
 const HIDDEN = 1;
@@ -756,7 +756,7 @@ function buildLand(G) {
 // ---------------------------------------------------------------- the game portals: every Gravity Thief game, inside the town
 // One world, with the games inside it. Four portals stand round the Gravity Arcade plaza in the park: the
 // Skyline Sprint race (race3d.js) and the three Gravity Arcade games (arcade3d.js). The Gravity Tube race glows at
-// the end of the Academy's atrium, as it always has. Walk into one to play; when you leave, you step back out of it.
+// the end of the High School's atrium, as it always has. Walk into one to play; when you leave, you step back out of it.
 const ARCADE_C = { x: 14, z: 54 };
 const PORTALS = [
   { game: 'skyline', name: 'Skyline Sprint', tag: 'SKYLINE SPRINT', a: 0x7ff6ff, b: 0xffd36b, x: 6.5, z: 47 },
@@ -837,10 +837,10 @@ function playGame(Pt) {
     P.yaw = P.face = a + Math.PI; dispQ.copy(bodyQ(town));
     Pt.cool = 1.5; Pt.hint = true; inGame = false; keys.clear(); clock.getDelta();
     document.body.classList.remove('in-game');
-    toast('Back in Celedonia. Walk into any portal to play again');
+    toast('Back in town. Walk into any portal to play again');
   };
   if (Pt.arcade) api.start({ game: Pt.game, who, onExit });
-  else api.start({ game: Pt.game, runner: who, muted: false, back: 'Back to Celedonia', onExit });
+  else api.start({ game: Pt.game, runner: who, muted: false, back: 'Back to town', onExit });
 }
 
 // The beach's outline, in town (x, z): from the bottom of the ramp, out round the corner and along the south cliffs.
@@ -857,10 +857,10 @@ function beachShape(grow) {
 
 // ---------------------------------------------------------------- the town (up)
 const RING_C = new V3(75, 280, 50), RING_R = 280;   // the gravity ring: every city faces this point
-const town = makeBody('town', 'Celedonia', new V3(), new THREE.Quaternion(), { kill: -30 });
+const town = makeBody('town', 'The town', new V3(), new THREE.Quaternion(), { kill: -30 });
 const ROADS = [];   // for the map
 let ACADEMY = null;   // what buildAcademy hands back: its armillary and the floating things in the lab spin
-const CAM_MESHES = [];   // walls the camera shouldn't go through (inside the house and the Academy)
+const CAM_MESHES = [];   // walls the camera shouldn't go through (inside the house and the High School)
 let taytumAt = 150;
 let FOAM = null;   // the line of foam where the waves come in on the beach
 const TREES = [], LAMPS = [];
@@ -869,7 +869,7 @@ const ESTATE = { x: 91.9, z: 53.2, rot: -Math.PI / 2, x0: 39, x1: 105, z0: 40.3,
 const MS_CAM = [], MS_SPIN = [];   // its camera walls, and the gold ring that turns over its dome
 let MS_ORB = null;   // the ball floating over the courtyard fountain
 const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buildings, for the camera and for where()
-await stage(.62, 'Raising Celedonia out of the sea…');
+await stage(.62, 'Raising the town out of the sea…');
 await (async function buildTown() {
   const G = town.group;
   // the land: a plateau over the sea
@@ -890,15 +890,15 @@ await (async function buildTown() {
   };
   road(-30, 178, -6, 4); road(-30, 178, 30, 40); road(-10, 178, 66, 76); road(-10, 178, 102, 112); road(-10, 0, 4, 102, true);
 
-  await stage(.68, 'Opening Celedonia Academy…');
+  await stage(.68, 'Opening the High School…');
   // ---- the top street, north of road A
-  // the High School is Celedonia Academy: the real one, built by academy.js. Its front doors face road A.
+  // the High School: the real one, built by academy.js. Its front doors face road A.
   { const A = new THREE.Group(), AT = { x: 20, y: .02, z: -48.6 }; A.position.set(AT.x, AT.y, AT.z); G.add(A);   // set back from road A, behind its car park
     ACADEMY = buildAcademy(A, { town: true });
     ACADEMY_COL.forEach(b => solid(town, b.x0 + AT.x, b.x1 + AT.x, b.z0 + AT.z, b.z1 + AT.z, b.y0 + AT.y, b.y1 + AT.y));
     ACADEMY_CAM.forEach(m => CAM_MESHES.push(m));
     mergeStatic(A, [...ACADEMY_SPIN, ACADEMY.armillary, ...ACADEMY.labFloat.map(f => f.o)]);
-    parkingLot(-1, 41, -28.6, 18, 22, 'Celedonia Academy');
+    parkingLot(-1, 41, -28.6, 18, 22, 'The High School');
     box(G, 14, .04, 2.2, mat(0xd9d3c6, { map: T.paving }), 20, 0, -29.6, false); }
   // the two buildings
   tower(town, 50, -24, 12, 30, 26, '#e7ecef', true); sign(G, 'Building', '#d8e6f2', 50, 29, -9, 1.1);
@@ -956,7 +956,7 @@ await (async function buildTown() {
       if (row.skip && row.skip.some(([a, b]) => x > a && x < b)) return;
       const front = row.z + (row.rot ? -1 : 1) * 6;
       const n = special[x];
-      if (frees.has(x)) { addPlot(town, x, row.z, row.rot, 'Celedonia, ' + streetName(row.z)); return; }
+      if (frees.has(x)) { addPlot(town, x, row.z, row.rot, 'the town, ' + streetName(row.z)); return; }
       let made;
       if (n && n.make) { made = n.make(); taytumAt = x; }
       else made = makeHouse(n && n.house ? { ...n.house, seed: x * 7 + row.z * 13 } : { wall: WALLS[r() * WALLS.length | 0], roof: ROOFS[r() * ROOFS.length | 0], door: DOORS[r() * DOORS.length | 0], seed: r() * 1e9 | 0 });
@@ -967,9 +967,9 @@ await (async function buildTown() {
     });
   });
   // the big lots: Arduan's, facing third road, and a free one at the east end of third street
-  { const p = addPlot(town, ESTATE.x, ESTATE.z, ESTATE.rot, "Arduan's lot, Celedonia"); p.home = true; }
+  { const p = addPlot(town, ESTATE.x, ESTATE.z, ESTATE.rot, "Arduan's lot"); p.home = true; }
   buildEstate();
-  addPlot(town, 155, 89, Math.PI, 'Celedonia, third street');
+  addPlot(town, 155, 89, Math.PI, 'the town, third street');
   // the park at the west end of the first two blocks, with a pond
   // second street (z 30 to 40) runs through the park, so the trees grow either side of it, and not in the pond
   const POND = { x: 14, z: 17 };
@@ -1006,7 +1006,7 @@ await (async function buildTown() {
   mergeStatic(town.houses);
 
   town.zones.push(
-    { x0: -2, x1: 42, z0: -28.6, z1: -6, name: 'The Academy car park' }, { x0: -2, x1: 42, z0: -106, z1: -28.6, name: 'Celedonia Academy' }, { x0: 42, x1: 72, z0: -42, z1: -6, name: 'The top street' },
+    { x0: -2, x1: 42, z0: -28.6, z1: -6, name: 'The High School car park' }, { x0: -2, x1: 42, z0: -106, z1: -28.6, name: 'The High School' }, { x0: 42, x1: 72, z0: -42, z1: -6, name: 'The top street' },
     { x0: 74, x1: 110, z0: -27.5, z1: -6, name: 'The Middle School car park' }, { x0: 74, x1: 110, z0: -96, z1: -27.5, name: 'The Middle School' }, { x0: 111, x1: 125, z0: -31, z1: -6, name: 'The café' },
     { x0: 136, x1: 170, z0: -40, z1: -6, name: 'The ice skating rink' }, { x0: 2, x1: 26, z0: 4, z1: 66, name: 'The park' },
     { x0: 134, x1: 178, z0: 112, z1: 150, name: "Lilith and Brayden's mansion" },
@@ -1188,7 +1188,7 @@ function parkingLot(x0, x1, z0, wx0, wx1, name) {
   });
   sign(town.group, name + ' parking', '#cfe3ff', (x0 + wx0) / 2, 3.2, z1 - .4, .75);
 }
-// ---- the Middle School: Celedonia Academy's little sister. The same white, gold light and navy banners, but laid out
+// ---- the Middle School: the High School's little sister. The same white, gold light and navy banners, but laid out
 // its own way: a round glass rotunda you walk into (the lobby, under a glass dome with a gold ring floating over it),
 // and two-storey classroom wings that wrap round a courtyard behind it, with bright coloured fins between the windows,
 // a gravity fountain, outdoor steps for lessons in the sun, and a little observatory up on the roof.
@@ -1258,7 +1258,7 @@ function buildMiddleSchool() {
     bx(Rg, .7, 3.3, .04, glass, -1.5, 0, fz + .2); bx(Rg, .7, 3.3, .04, glass, 1.5, 0, fz + .2);
     rplate(Rg, 11, 4.6, 2, 4.0, .35, WHITE, fx, R + 1.4);
     [-4.6, 4.6].forEach(x => cyl(Rg, .14, .14, 4, GOLD, x, 0, R + 3.2, 16));
-    const name = canvasTex(1024, 128, (g, w, h) => { g.fillStyle = '#e3bf76'; g.font = '700 74px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CELEDONIA  MIDDLE  SCHOOL', w / 2, h / 2 + 4); });
+    const name = canvasTex(1024, 128, (g, w, h) => { g.fillStyle = '#e3bf76'; g.font = '700 74px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('MIDDLE  SCHOOL', w / 2, h / 2 + 4); });
     const nm = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 1.3), new THREE.MeshStandardMaterial({ map: name, transparent: true, emissive: 0xffc461, emissiveMap: name, emissiveIntensity: .8 })); nm.position.set(0, 5.05, R + 3.55); Rg.add(nm);
     box(G, 11, .04, 10, mat(0xd9d3c6, { map: T.paving }), MS.x, 0, -11, false);   // the front plaza
     [-6.5, 6.5].forEach(dx => planterBox(G, MS.x + dx, -9.5, 2.6, 1.4, rng(5 + dx))); }
@@ -1886,7 +1886,7 @@ function where() {
   if (travel) return 'Floating to ' + travel.dest.label;
   const b = P.body;
   if (b === town) { const e = estateAt(); if (e && inside(e)) return e.name + ' · ' + e.floors.find(([y]) => P.p.y > y)[1]; }
-  if (b === town) { const z = town.zones.find(z => P.p.x >= z.x0 && P.p.x <= z.x1 && P.p.z >= z.z0 && P.p.z <= z.z1 && !(P.p.y > z.y1)); return 'Celedonia' + (z ? ' · ' + z.name : ''); }
+  if (b === town) { const z = town.zones.find(z => P.p.x >= z.x0 && P.p.x <= z.x1 && P.p.z >= z.z0 && P.p.z <= z.z1 && !(P.p.y > z.y1)); return 'The town' + (z ? ' · ' + z.name : ''); }
   return b.name + (b.note ? ' · ' + b.note : '');
 }
 let lastWhere = '';
@@ -1905,12 +1905,12 @@ $('btnFly').addEventListener('click', toggleFly); $('btnLow').addEventListener('
 $('btnMap').addEventListener('click', () => press('m')); $('btnWho').addEventListener('click', switchWho);
 
 const DESTS = () => [
-  { group: 'Celedonia', items: [
+  { group: 'The town', items: [
     { label: "Arduan's house", sub: homePlot.label, get: () => { const d = doorOf(); return { body: d.body, x: d.x + Math.sin(d.yaw) * 3, z: d.z + Math.cos(d.yaw) * 3, yaw: d.yaw }; } },
     { label: 'The Gravity Arcade', sub: 'the game portals, in the park', body: town, x: ARCADE_C.x, z: ARCADE_C.z + 3, yaw: 0 },
-    { label: 'The Gravity Tube portal', sub: 'at the end of the Academy atrium', body: town, x: 20, y: .02, z: -89, yaw: 0 },
+    { label: 'The Gravity Tube portal', sub: 'at the end of the High School atrium', body: town, x: 20, y: .02, z: -89, yaw: 0 },
     { label: 'The café', sub: 'the top street', body: town, x: 119, z: -3, yaw: 0 },
-    { label: 'Celedonia Academy', sub: 'the High School, on the top street', body: town, x: 20, z: -3, yaw: 0 },
+    { label: 'The High School', sub: 'on the top street', body: town, x: 20, z: -3, yaw: 0 },
     { label: 'The Middle School', sub: 'the top street', body: town, x: 92, z: -3, yaw: 0 },
     { label: "Taytum's house", sub: 'second street', body: town, x: taytumAt, z: 37, yaw: Math.PI },
     { label: 'The tennis courts', sub: 'third street', body: town, x: 112, z: 107, yaw: 0 },
@@ -1937,7 +1937,7 @@ function fillTravel() {
 }
 function fillMove() {
   const list = $('moveList'); list.innerHTML = '';
-  const groups = [['Celedonia', p => p.body === town], ['Floating plots', p => p.body.island], ['Gravity cities', p => p.body.city]];
+  const groups = [['The town', p => p.body === town], ['Floating plots', p => p.body.island], ['Gravity cities', p => p.body.city]];
   groups.forEach(([name, f]) => {
     const h = document.createElement('h3'); h.textContent = name; list.appendChild(h);
     plots.filter(f).forEach(p => {
@@ -1988,7 +1988,7 @@ function act() {
   }
   if (P.body === town && Math.hypot(P.p.x + 21, P.p.z - 29) < 4) return toast("Walk right in: the doors are open. Take the stairs, or the lift at the back, up to Mr. Walker's flat");
   if (P.body === town && Math.hypot(P.p.x - 157.3, P.p.z - 117) < 5) return toast("Walk right in: the front doors are open. Lilith's room is at the top of the stairs on the right, Brayden's on the left");
-  if (P.body === town && Math.abs(P.p.x - 20) < 8 && P.p.z > -36 && P.p.z < -26) return toast('Walk right in: the Academy doors are open');
+  if (P.body === town && Math.abs(P.p.x - 20) < 8 && P.p.z > -36 && P.p.z < -26) return toast('Walk right in: the High School doors are open');
   toast(moving ? 'Stand on a glowing free plot and press E to move his house there' : "Walk in Arduan's front door and up the stairs to his room");
 }
 
@@ -2007,7 +2007,7 @@ function floatTo(dest) {
 function landTravel() {
   const d = travel.dest; travel = null;
   P.body = d.body; P.p.set(d.x, (d.y || 0) + .3, d.z); P.v.set(0, 0, 0); P.yaw = d.yaw; P.face = d.yaw; P.grounded = false;
-  toast(d.body.palette === 'upside' ? 'You landed in the Upside-Down City. Look up: Celedonia hangs over your head!' : 'Landed: ' + d.label);
+  toast(d.body.palette === 'upside' ? 'You landed in the Upside-Down City. Look up: the town hangs over your head!' : 'Landed: ' + d.label);
 }
 
 // ---------------------------------------------------------------- the room: in, out, flipping gravity, sleeping
@@ -2212,7 +2212,7 @@ function step(dt, t) {
   const off = new V3(Math.sin(P.yaw) * cp * dist, Math.max((inRoom ? 1.2 : 1.5) + Math.sin(P.pitch) * dist, .5 - lp.y), Math.cos(P.yaw) * cp * dist).applyQuaternion(dispQ);   // never under the ground
   const head = new V3(0, 1.4, 0).applyQuaternion(dispQ).add(playerW);
   camera.position.copy(playerW).add(off);
-  // walls between you and the camera (inside the house and the Academy): bring the camera in, in front of them
+  // walls between you and the camera (inside the house and the High School): bring the camera in, in front of them
   const near = travel ? null : camWalls();
   if (near) {
     const dir = camera.position.clone().sub(head), L = dir.length(); dir.multiplyScalar(1 / L);
@@ -2265,7 +2265,7 @@ function step(dt, t) {
   if (!reduceMotion) WIND.value = t;
   animatePortals(t); checkPortals(dt);
   if (FOAM && !reduceMotion) { const w = Math.sin(t * 1.1); FOAM.material.opacity = .3 + w * .16; }
-  // the Academy's armillary, stars and floating lab things turn, as on its own page
+  // the High School's armillary, stars and floating lab things turn, as on its own page
   if (MS_ORB && Math.hypot(camera.position.x - MS.x, camera.position.z - MS.z) < 140) {
     MS_SPIN.forEach(o => { o.rotation.y += dt * .35; o.children[1].rotation.y -= dt * .6; });
     MS_ORB.position.y = 2.3 + Math.sin(t * 1.3) * .35; MS_ORB.rotation.y += dt * .5;
@@ -2286,7 +2286,7 @@ function frame() {
 
 // ---------------------------------------------------------------- every plant made real
 // The town's trees are real, but the older plants (the round shrubs in planters, the box hedges, the cone cypresses
-// and the blobs of flowers in the house's garden, the Academy and the mansion) were plain green shapes. Each of them is
+// and the blobs of flowers in the house's garden, the High School and the mansion) were plain green shapes. Each of them is
 // kept as the dark, shady middle of the plant, and covered all over with sprays of leaves (or flowers), like the trees.
 const FOLIAGE = new Map([   // material → [card texture, card size in metres, tint, the colour its middle turns]
   [LEAFY, ['box', .34, [.95, 1, .88], 0x2c4825]],

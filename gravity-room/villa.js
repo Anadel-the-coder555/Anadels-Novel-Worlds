@@ -1,6 +1,6 @@
 // Gravity Thief · the family house (the villa), as a kit of parts: its textures, materials and building blocks,
 // and buildWorld(), which builds the house, its garden and its street into whatever world setWorld() points at.
-// Used by the town (town3d.js): Celedonia is the one 3D world, and this is Arduan's house in it.
+// Used by the town (town3d.js): the town is the one 3D world, and this is Arduan's house in it.
 import * as THREE from 'three';
 import { LOOKS, canvasTex, nameTag } from './cast3d.js';
 

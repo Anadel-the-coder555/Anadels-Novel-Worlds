@@ -35,7 +35,7 @@ setImmediate(() => {
   const g = sandbox.testGame;
   g.update(.04); g.render();
   assert.equal(g.getRoom(), 'arduan');
-  // the 3D races live in Celedonia now: no race portals here, and every door leads to a room
+  // the 3D races live in the town now: no race portals here, and every door leads to a room
   const portals = Object.values(g.ROOMS).flatMap(r => r.doors.filter(d => d.game));
   assert.equal(portals.length, 0, 'no race portals in the 2D game');
   for (const [k, r] of Object.entries(g.ROOMS)) for (const d of r.doors) assert.ok(g.ROOMS[d.to], `${k}: door to ${d.to}`);

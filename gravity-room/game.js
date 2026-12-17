@@ -73,14 +73,14 @@ const ROOMS = {
   living: { name: 'The Living Room', img: 'room-living.jpg',
             doors: [{ x: .04, to: 'arduan' }, { x: .3, to: 'lucio' }, { x: .55, to: 'street', label: 'Out the front door' }, { x: .94, to: 'day' }] },
   street: { name: 'The Villa Street', img: 'street.jpg',
-            doors: [{ x: .16, to: 'sky', label: 'Up the hill to the Sky City' }, { x: .44, to: 'living', label: 'Home' }, { x: .95, to: 'school', label: 'Up the road to the Academy' }] },
+            doors: [{ x: .16, to: 'sky', label: 'Up the hill to the Sky City' }, { x: .44, to: 'living', label: 'Home' }, { x: .95, to: 'school', label: 'Up the road to the High School' }] },
   // The Spire City below, open sky, and a second city hanging upside down above. `unit` is the
   // height of one stage in the picture, so the place is drawn at the same scale as the street.
   sky:    { name: 'The Sky City', img: 'sky-city.jpg', unit: 724, sky: true,
             doors: [{ x: .5, to: 'street', label: 'Back down the hill to the villa street' }] },
-  school: { name: 'The Academy Hall', img: 'academy-hall.jpg',
+  school: { name: 'The High School Hall', img: 'academy-hall.jpg',
             doors: [{ x: .13, to: 'street', label: 'Out to the street' }, { x: .52, to: 'atrium', label: 'Through to the atrium' }] },
-  atrium: { name: 'The Academy Atrium', img: 'academy-atrium.jpg', doors: [{ x: .9, to: 'school', label: 'Back to the main hall' }] },
+  atrium: { name: 'The High School Atrium', img: 'academy-atrium.jpg', doors: [{ x: .9, to: 'school', label: 'Back to the main hall' }] },
 };
 let roomK = 'arduan', doorNear = null, pendingTo = null, fade = 0, fadeDir = 0;
 const doorLabel = d => d.label || 'Through the door to ' + ROOMS[d.to].name;
