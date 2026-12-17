@@ -57,3 +57,7 @@ body.in-room .tools,body.in-room #map{display:none}
 .title-classic:hover{background:rgba(20,26,23,.8)}
 @media (max-width:620px){.title-go .long{display:none}.title-go .short{display:inline}.title-screen img{object-position:38% 50%}}
 @media (prefers-reduced-motion:reduce){.title-go{animation:none}}
+/* the floating-buildings panel: pick the building first */
+.panel-body .move-who{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.panel-body .move-who button{width:auto;min-height:34px;margin:0;padding:6px 11px;font-size:13px}
+.panel-body .move-who button[aria-pressed="true"]{border-color:#ffd36b;background:rgba(255,211,107,.18)}

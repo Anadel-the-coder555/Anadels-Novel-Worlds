@@ -642,16 +642,96 @@ const villaCol = [], villaCam = [];
   const tag = nameTag("Arduan's house", '#7fd3ff'); tag.material.depthTest = true; tag.scale.set(6, 1.5, 1); tag.position.set(0, 10, 0); villa.add(tag);
 })();
 
+// ---------------------------------------------------------------- buildings that float
+// Arduan's house, his friends' houses and the city's landmarks can each be floated to another plot: it lifts off
+// its lot, sails through the air and settles down on the new one, and the camera follows it there. A mover's group
+// is placed with its middle on the plot's middle, turned to the plot's road; its solid boxes ({x0..z1, y0, y1}) are
+// in that group's own coordinates, and are turned and placed onto the plot's body when it lands.
+const MOVERS = [];
+function makeMover(o) {
+  const m = { plot: null, solids: [], ...o };
+  if (!m.local) { const [w, d, h] = m.box; m.local = [{ x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2, y0: 0, y1: h }]; }
+  if (m.merge !== false) mergeStatic(m.g);
+  MOVERS.push(m); if (m.home) setMover(m, m.home);
+  return m;
+}
+const fits = (m, p) => m.size === 'small' || p.size !== 'small';
+function liftMover(m) {
+  if (!m.plot) return;
+  const b = m.plot.body; b.boxes = b.boxes.filter(s => !m.solids.includes(s));
+  m.solids = []; m.plot.taken = null; m.plot = null;
+}
+function setMover(m, p) {
+  liftMover(m);
+  m.plot = p; p.taken = m;
+  p.body.group.add(m.g); m.g.position.set(p.x, 0, p.z); m.g.quaternion.setFromAxisAngle(new V3(0, 1, 0), p.rot); m.g.updateMatrixWorld(true);
+  const a = new V3(), c = new V3(), up = new V3(0, 1, 0);
+  m.solids = m.local.map(bx => {
+    a.set(bx.x0, 0, bx.z0).applyAxisAngle(up, p.rot); c.set(bx.x1, 0, bx.z1).applyAxisAngle(up, p.rot);
+    return solid(p.body, p.x + Math.min(a.x, c.x), p.x + Math.max(a.x, c.x), p.z + Math.min(a.z, c.z), p.z + Math.max(a.z, c.z), bx.y0, bx.y1, m.id);
+  });
+  if (m.onPlace) m.onPlace(p);
+}
+// the flight: up off its lot, across in a long arc, and gently down onto the new plot, a ring of gold light under it
+let flight = null;
+const FLIGHT_GLOW = new THREE.MeshBasicMaterial({ color: 0xffd89a, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+function flyMover(m, p) {
+  if (flight || p.taken || !fits(m, p) || (m.id === 'arduan' && inRoom)) return false;
+  scene.updateMatrixWorld();
+  const p0 = m.g.getWorldPosition(new V3()), q0 = m.g.getWorldQuaternion(new THREE.Quaternion());
+  liftMover(m); scene.attach(m.g); p.taken = m;
+  const bq = p.body.group.getWorldQuaternion(new THREE.Quaternion()), bp = p.body.group.getWorldPosition(new V3());
+  const q1 = bq.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), p.rot));
+  const p1 = new V3(p.x, 0, p.z).applyQuaternion(bq).add(bp);
+  const up0 = new V3(0, 1, 0).applyQuaternion(q0), up1 = new V3(0, 1, 0).applyQuaternion(bq), D = p0.distanceTo(p1), H = 22 + D * .22;
+  const r = Math.max(...m.local.map(b => Math.max(Math.abs(b.x0), Math.abs(b.x1), Math.abs(b.z0), Math.abs(b.z1)))) * 1.05;
+  const glow = new THREE.Mesh(new THREE.RingGeometry(r * .55, r, 64).rotateX(-Math.PI / 2), FLIGHT_GLOW); glow.position.y = -.4; m.g.add(glow);
+  const top = Math.max(...m.local.map(b => b.y1));
+  flight = { m, p, p0, p1, q0, q1, c1: p0.clone().addScaledVector(up0, H), c2: p1.clone().addScaledVector(up1, H), up0, up1, t: 0, hold: 0,
+    dur: reduceMotion ? 1.6 : clamp(4.2 + D / 70, 4.5, 11), glow, top, cam: camera.position.clone(), seen: new V3() };
+  closePanels(); toast(m.name + ' lifts off its lot and floats away to ' + p.label + '…', 4);
+  return true;
+}
+function stepFlight(dt, t) {
+  const f = flight, m = f.m;
+  if (f.t < 1) {
+    f.t = Math.min(1, f.t + dt / f.dur);
+    const k = f.t * f.t * (3 - 2 * f.t), u = 1 - k;   // slow to lift off, slow to settle
+    m.g.position.set(0, 0, 0).addScaledVector(f.p0, u * u * u).addScaledVector(f.c1, 3 * u * u * k).addScaledVector(f.c2, 3 * u * k * k).addScaledVector(f.p1, k * k * k);
+    const wob = Math.sin(f.t * Math.PI) * (reduceMotion ? 0 : 1);   // a gentle sway in the air
+    m.g.quaternion.slerpQuaternions(f.q0, f.q1, k).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(t * 1.7) * .035 * wob, 0, Math.sin(t * 1.3) * .05 * wob)));
+    f.glow.material.opacity = .45 + Math.sin(t * 6) * .2; f.glow.scale.setScalar(1 + Math.sin(t * 4) * .06);
+    if (f.t >= 1) land();
+  } else if ((f.hold += dt) > 1.6) flight = null;   // a moment to see it settled, then back to you
+  // the camera: off to one side of its path, a little above, turning to keep it in view
+  const up = f.up0.clone().lerp(f.up1, Math.min(1, f.t * 1.3)).normalize();
+  const mid = m.g.getWorldPosition(new V3()).addScaledVector(up, f.top * .45);
+  const along = f.p1.clone().sub(f.p0); along.addScaledVector(up, -along.dot(up)); if (along.lengthSq() < 1) along.set(1, 0, 0).applyQuaternion(f.q0); along.normalize();
+  const side = new V3().crossVectors(up, along).normalize(), R = 18 + f.top * 1.6;
+  const want = mid.clone().addScaledVector(side, R).addScaledVector(along, -R * .55).addScaledVector(up, R * .45);
+  f.cam.lerp(want, damp(dt, 1.8)); f.seen.lerp(mid, f.t === 0 ? 1 : damp(dt, 6));
+  camera.position.copy(f.cam); camera.up.copy(up); camera.lookAt(f.seen.lengthSq() ? f.seen : mid);
+}
+function land() {
+  const { m, p, glow } = flight; m.g.remove(glow); glow.geometry.dispose();
+  p.taken = null; setMover(m, p);
+  if (m.id !== 'arduan') { (save.movers ||= {})[m.id] = p.id; persist(); }
+  toast(m.name + ' settles down on ' + p.label.replace(/^The /, 'the ') + '. Float there to visit it.', 4.5);
+  refreshPlots(); if (!$('move').hidden) fillMove();
+}
+
 // ---------------------------------------------------------------- plots: free land for Arduan's house
 const plots = [];
 const plotMarkGeo = new THREE.RingGeometry(12.4, 13.2, 64); plotMarkGeo.rotateX(-Math.PI / 2);
 const plotMarkMat = new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: .85, side: THREE.DoubleSide, fog: false });
-function addPlot(b, x, z, rot, label) {
+function addPlot(b, x, z, rot, label, o = {}) {
+  const size = o.size || 'big';
   const mark = new THREE.Group(); mark.position.set(x, .08, z); mark.visible = false; b.group.add(mark);
+  if (size === 'small') mark.scale.set(.46, 1, .46);
   mark.add(new THREE.Mesh(plotMarkGeo, plotMarkMat));
   const pad = new THREE.Mesh(new THREE.CircleGeometry(12.4, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: .16, fog: false })); mark.add(pad);
   const t = nameTag('Free plot', '#ffd36b'); t.material.depthTest = true; t.scale.set(6, 1.5, 1); t.position.y = 5; mark.add(t);
-  const p = { id: b.id + ':' + b.plots.length, body: b, x, z, rot, label, mark, taken: false, solid: null };
+  const p = { id: o.id || b.id + ':' + b.plots.length, body: b, x, z, rot, label, mark, taken: null, size };
   b.plots.push(p); plots.push(p); return p;
 }
 
@@ -688,7 +768,7 @@ const SEA = new THREE.ShaderMaterial({
       float fres = .02 + .98 * pow(1. - max(dot(N, V), 0.), 5.);
       vec3 R = reflect(-V, N); float hy = abs(dot(R, up));
       vec3 sky = hy > .12 ? mix(mid, top, smoothstep(.12, .7, hy)) : mix(low, mid, smoothstep(-.05, .12, hy));
-      float cliff = sdBox(p, vec2(-30., -118.), vec2(178., 150.), 3.);
+      float cliff = sdBox(p, vec2(-30., -250.), vec2(178., 150.), 3.);
       float shore = min(cliff, min(sdBox(p, vec2(-64., 114.), vec2(-28., 170.), 9.), sdBox(p, vec2(-40., 146.), vec2(120., 177.), 9.)));
       float shallow = 1. - smoothstep(0., 34., shore);
       vec3 body = mix(vec3(.02, .13, .23), vec3(.04, .27, .38), smoothstep(-.3, .45, h0) * .7);
@@ -712,9 +792,9 @@ const grassTiles = new Map();   // the grass, repeated n times across a face who
 function grassTiled(n) { if (!grassTiles.has(n)) { const t = T.grass.clone(); t.repeat.set(n, n); t.needsUpdate = true; grassTiles.set(n, t); } return grassTiles.get(n); }
 function noise2(x, z, s = 1) { return tileFbm(x, z, 1 << 20, 1 << 20, s, 4); }
 function buildLand(G) {
-  const W = 208, D = 268, CX = 74, CZ = 16;   // the land runs from x -30 to 178 and z -118 to 150
+  const W = 208, D = 400, CX = 74, CZ = -50;   // the land runs from x -30 to 178 and z -250 to 150
   T.grass.repeat.set(1, 1);
-  const top = new THREE.PlaneGeometry(W, D, 104, 134).rotateX(-Math.PI / 2);
+  const top = new THREE.PlaneGeometry(W, D, 104, 200).rotateX(-Math.PI / 2);
   { const p = top.attributes.position, uv = top.attributes.uv, col = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) + CX, z = p.getZ(i) + CZ, n = noise2(x * .035, z * .035, 3), m = noise2(x * .09 + 40, z * .09, 9);
@@ -726,7 +806,7 @@ function buildLand(G) {
   const lawn = new THREE.Mesh(top, mat(0xffffff, { map: T.grass, vertexColors: true, roughness: .95, bumpMap: T.grass, bumpScale: 1.2 }));
   lawn.position.set(CX, 0, CZ); lawn.receiveShadow = true; G.add(lawn);
   // the cliffs: a box whose sides are pushed out by noise (the same push for a corner shared by two sides)
-  const geo = new THREE.BoxGeometry(W, 14, D, 70, 10, 89), p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3), nrm = geo.attributes.normal;
+  const geo = new THREE.BoxGeometry(W, 14, D, 70, 10, 133), p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3), nrm = geo.attributes.normal;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ex = Math.abs(Math.abs(x) - W / 2) < .01, ez = Math.abs(Math.abs(z) - D / 2) < .01;
     const wy = y - 7, t = smooth(0, 2.2, -wy);   // world y: 0 at the top edge
@@ -837,10 +917,10 @@ function playGame(Pt) {
     P.yaw = P.face = a + Math.PI; dispQ.copy(bodyQ(town));
     Pt.cool = 1.5; Pt.hint = true; inGame = false; keys.clear(); clock.getDelta();
     document.body.classList.remove('in-game');
-    toast('Back in Celedonia. Walk into any portal to play again');
+    toast('Back in the town. Walk into any portal to play again');
   };
   if (Pt.arcade) api.start({ game: Pt.game, who, onExit });
-  else api.start({ game: Pt.game, runner: who, muted: false, back: 'Back to Celedonia', onExit });
+  else api.start({ game: Pt.game, runner: who, muted: false, back: 'Back to the town', onExit });
 }
 
 // The beach's outline, in town (x, z): from the bottom of the ramp, out round the corner and along the south cliffs.
@@ -857,7 +937,7 @@ function beachShape(grow) {
 
 // ---------------------------------------------------------------- the town (up)
 const RING_C = new V3(75, 280, 50), RING_R = 280;   // the gravity ring: every city faces this point
-const town = makeBody('town', 'Celedonia', new V3(), new THREE.Quaternion(), { kill: -30 });
+const town = makeBody('town', 'The town', new V3(), new THREE.Quaternion(), { kill: -30 });
 const ROADS = [];   // for the map
 let ACADEMY = null;   // what buildAcademy hands back: its armillary and the floating things in the lab spin
 const CAM_MESHES = [];   // walls the camera shouldn't go through (inside the house and the Academy)
@@ -865,17 +945,18 @@ let taytumAt = 150;
 let FOAM = null;   // the line of foam where the waves come in on the beach
 const TREES = [], LAMPS = [];
 const MS = { x: 92, z: -24, R: 7.9 };   // the Middle School's rotunda: its middle and radius
+const HOVER = [];   // { mesh, a: [x, z], b: [x, z], y, len, speed, s }
 const ESTATE = { x: 91.9, z: 53.2, rot: -Math.PI / 2, x0: 39, x1: 105, z0: 40.3, z1: 65.7 };   // Arduan's estate: his house's lot, and how it's turned
 const MS_CAM = [], MS_SPIN = [];   // its camera walls, and the gold ring that turns over its dome
 let MS_ORB = null;   // the ball floating over the courtyard fountain
 const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buildings, for the camera and for where()
-await stage(.62, 'Raising Celedonia out of the sea…');
+await stage(.62, 'Raising the town out of the sea…');
 await (async function buildTown() {
   const G = town.group;
   // the land: a plateau over the sea
   buildLand(G);
   town.houses = new THREE.Group(); G.add(town.houses);
-  walk(town, -30, 178, -118, 150);
+  walk(town, -30, 178, -250, 150);
   // the sea, far below, all round
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2), SEA);
   sea.position.y = -11; sea.receiveShadow = false; G.add(sea);
@@ -890,7 +971,7 @@ await (async function buildTown() {
   };
   road(-30, 178, -6, 4); road(-30, 178, 30, 40); road(-10, 178, 66, 76); road(-10, 178, 102, 112); road(-10, 0, 4, 102, true);
 
-  await stage(.68, 'Opening Celedonia Academy…');
+  await stage(.68, 'Opening the High School…');
   // ---- the top street, north of road A
   // the High School is Celedonia Academy: the real one, built by academy.js. Its front doors face road A.
   { const A = new THREE.Group(), AT = { x: 20, y: .02, z: -48.6 }; A.position.set(AT.x, AT.y, AT.z); G.add(A);   // set back from road A, behind its car park
@@ -898,7 +979,7 @@ await (async function buildTown() {
     ACADEMY_COL.forEach(b => solid(town, b.x0 + AT.x, b.x1 + AT.x, b.z0 + AT.z, b.z1 + AT.z, b.y0 + AT.y, b.y1 + AT.y));
     ACADEMY_CAM.forEach(m => CAM_MESHES.push(m));
     mergeStatic(A, [...ACADEMY_SPIN, ACADEMY.armillary, ...ACADEMY.labFloat.map(f => f.o)]);
-    parkingLot(-1, 41, -28.6, 18, 22, 'Celedonia Academy');
+    parkingLot(-1, 41, -28.6, 18, 22, 'High School');
     box(G, 14, .04, 2.2, mat(0xd9d3c6, { map: T.paving }), 20, 0, -29.6, false); }
   // the two buildings
   tower(town, 50, -24, 12, 30, 26, '#e7ecef', true); sign(G, 'Building', '#d8e6f2', 50, 29, -9, 1.1);
@@ -925,6 +1006,7 @@ await (async function buildTown() {
     roof.position.y = 7; roof.scale.y = .3; o.add(roof);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(12, .18, 8, 64), GOLD); rim.rotation.x = Math.PI / 2; rim.position.y = 7; o.add(rim);
     sign(G, 'Ice Skating Rink', '#bfe9ff', 152, 12, -11, 1.4); }
+  buildCity(road);
   // the gap in the boards is the gate, on the street side
 
 
@@ -956,20 +1038,23 @@ await (async function buildTown() {
       if (row.skip && row.skip.some(([a, b]) => x > a && x < b)) return;
       const front = row.z + (row.rot ? -1 : 1) * 6;
       const n = special[x];
-      if (frees.has(x)) { addPlot(town, x, row.z, row.rot, 'Celedonia, ' + streetName(row.z)); return; }
+      if (frees.has(x)) { addPlot(town, x, row.z, row.rot, 'The town, ' + streetName(row.z)); return; }
       let made;
       if (n && n.make) { made = n.make(); taytumAt = x; }
       else made = makeHouse(n && n.house ? { ...n.house, seed: x * 7 + row.z * 13 } : { wall: WALLS[r() * WALLS.length | 0], roof: ROOFS[r() * ROOFS.length | 0], door: DOORS[r() * DOORS.length | 0], seed: r() * 1e9 | 0 });
-      placeHouse(town, made.g, x, row.z, row.rot, made.w, made.d, made.top);
-      if (n) { sign(G, n.who + "'s house", n.color, x, made.top + 2.2, row.z); town.zones.push({ x0: x - 6, x1: x + 6, z0: row.z - 7, z1: row.z + 7, name: n.who + "'s house" }); }
+      if (n) {   // a friend's house: it can float off to another plot, so it has a lot of its own and isn't merged in
+        const lot = addPlot(town, x, row.z, row.rot, n.who + "'s lot, " + streetName(row.z), { size: 'small', id: 'town:' + n.who.toLowerCase() });
+        const g = new THREE.Group(); g.add(made.g); sign(g, n.who + "'s house", n.color, 0, made.top + 2.2, 0);
+        makeMover({ id: n.who.toLowerCase(), name: n.who + "'s house", g, box: [made.w, made.d, made.top], size: 'small', home: lot });
+      } else placeHouse(town, made.g, x, row.z, row.rot, made.w, made.d, made.top);
       // a tree between this lot and the next, at the kerb
       if (r() < .7) TREES.push([x + 5.5, front, r()]);
     });
   });
   // the big lots: Arduan's, facing third road, and a free one at the east end of third street
-  { const p = addPlot(town, ESTATE.x, ESTATE.z, ESTATE.rot, "Arduan's lot, Celedonia"); p.home = true; }
+  { const p = addPlot(town, ESTATE.x, ESTATE.z, ESTATE.rot, "Arduan's lot, in the town", { id: 'town:home' }); p.home = true; }
   buildEstate();
-  addPlot(town, 155, 89, Math.PI, 'Celedonia, third street');
+  addPlot(town, 155, 89, Math.PI, 'The town, third street', { id: 'town:east' });
   // the park at the west end of the first two blocks, with a pond
   // second street (z 30 to 40) runs through the park, so the trees grow either side of it, and not in the pond
   const POND = { x: 14, z: 17 };
@@ -1006,13 +1091,13 @@ await (async function buildTown() {
   mergeStatic(town.houses);
 
   town.zones.push(
-    { x0: -2, x1: 42, z0: -28.6, z1: -6, name: 'The Academy car park' }, { x0: -2, x1: 42, z0: -106, z1: -28.6, name: 'Celedonia Academy' }, { x0: 42, x1: 72, z0: -42, z1: -6, name: 'The top street' },
+    { x0: -2, x1: 42, z0: -28.6, z1: -6, name: 'The High School car park' }, { x0: -2, x1: 42, z0: -106, z1: -28.6, name: 'The High School' }, { x0: 42, x1: 72, z0: -42, z1: -6, name: 'The top street' },
     { x0: 74, x1: 110, z0: -27.5, z1: -6, name: 'The Middle School car park' }, { x0: 74, x1: 110, z0: -96, z1: -27.5, name: 'The Middle School' }, { x0: 111, x1: 125, z0: -31, z1: -6, name: 'The café' },
     { x0: 136, x1: 170, z0: -40, z1: -6, name: 'The ice skating rink' }, { x0: 2, x1: 26, z0: 4, z1: 66, name: 'The park' },
     { x0: 134, x1: 178, z0: 112, z1: 150, name: "Lilith and Brayden's mansion" },
     { x0: -30, x1: -10, z0: 4, z1: 30, name: "Mr. Walker's apartments" },
     { x0: -90, x1: -59, z0: 138, z1: 144, y1: -6, name: 'The jetty, out over the sea' }, { x0: -66, x1: -28, z0: 110, z1: 180, y1: -6, name: 'The beach' }, { x0: -48, x1: 124, z0: 146, z1: 180, y1: -6, name: 'The beach' },
-    { x0: -42, x1: -35.5, z0: 40, z1: 127, name: 'The boardwalk, on the way down to the sea' }, { x0: -36, x1: -30, z0: -112, z1: 146, name: 'The boardwalk along the cliff' },
+    { x0: -42, x1: -35.5, z0: 40, z1: 127, name: 'The boardwalk, on the way down to the sea' }, { x0: -36, x1: -30, z0: -244, z1: 146, name: 'The boardwalk along the cliff' },
   );
   town.spawn = { x: 60, z: 69, yaw: 0 };
 })();
@@ -1187,6 +1272,122 @@ function parkingLot(x0, x1, z0, wx0, wx1, name) {
     TREES.push([a + .6, z0 + .8, r() * .7], [b - .6, z0 + .8, r() * .7]);
   });
   sign(town.group, name + ' parking', '#cfe3ff', (x0 + wx0) / 2, 3.2, z1 - .4, .75);
+}
+// ---------------------------------------------------------------- the city, beyond the schools
+// North of the schools the land runs on to a futuristic city: two avenues up from road A (one west of the High
+// School, one east of the rink), three cross streets, towers of glass and white light, a sky bridge, a park with a
+// fountain, a promenade along the cliff, hover cars gliding over the streets, and plots where buildings can float in.
+// Its three landmarks, the Observatory, the Glass Pavilion and the Lantern Tower, can be floated anywhere.
+function landmark(kind) {
+  const g = new THREE.Group(), local = [];
+  const solidBox = (x0, x1, z0, z1, y1) => local.push({ x0, x1, z0, z1, y0: 0, y1 });
+  if (kind === 'observatory') {   // a round white drum, a ring of glass, and a dome with its telescope looking out
+    disc(g, 8.6, 0, .3, WHITE, 0, 0, 56); disc(g, 8.7, .28, .05, GLOW, 0, 0, 56);
+    disc(g, 7.6, .3, 5, plaster(0xf4f2ec), 0, 0, 56); disc(g, 7.7, 5.3, .12, GLOW, 0, 0, 56);
+    cyl(g, 7, 7, 2.4, GLASS_UP, 0, 5.4, 0, 56); disc(g, 7.5, 7.8, .35, WHITE, 0, 0, 56);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(6.6, 48, 20, 0, TAU, 0, Math.PI / 2), mat(0xf7f6f2, { roughness: .25, metalness: .2 })); dome.position.y = 8.1; dome.castShadow = true; g.add(dome);
+    const slit = new THREE.Mesh(new THREE.SphereGeometry(6.65, 8, 20, -.12, .24, .05, Math.PI / 2 - .05), mat(0x1c2c4a, { metalness: .5, roughness: .3, side: THREE.DoubleSide })); slit.position.y = 8.1; g.add(slit);
+    const scope = new THREE.Mesh(new THREE.CylinderGeometry(.55, .75, 6, 20), mat(0xd9ad52, { metalness: .85, roughness: .3 })); scope.position.set(0, 12.6, 2.4); scope.rotation.x = .75; g.add(scope);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(8.4, .08, 6, 96), GLOW); ring.rotation.x = Math.PI / 2; ring.position.y = 15.4; g.add(ring);
+    frontDoor(g, 0, 7.6, { color: '#1f3a5f', path: false });
+    solidBox(-7.7, 7.7, -7.7, 7.7, 15);
+  } else if (kind === 'pavilion') {   // a long glass hall under a floating white roof on slim gold posts
+    rslab(g, rrect(20, 14, 3), 0, .35, WHITE); rslab(g, rrect(20.1, 14.1, 3.05), .3, .06, GLOW);
+    rslab(g, rrect(17, 11, 2.4), .35, 4.6, mat(0xd9ecf2, { transparent: true, opacity: .38, roughness: .05, metalness: .4, depthWrite: false }));
+    rplate(g, 22, 16, 3.4, 5.1, .45, WHITE);
+    [[-9.6, -6.6], [9.6, -6.6], [-9.6, 6.6], [9.6, 6.6], [0, -7.4], [0, 7.4]].forEach(([x, z]) => cyl(g, .12, .12, 4.8, GOLD, x, .35, z, 10));
+    for (let i = 0; i < 5; i++) planterBox(g, -6 + i * 3, 0, 1.6, 1.6, rng(70 + i), .35);
+    const sculpt = new THREE.Mesh(new THREE.TorusKnotGeometry(1, .22, 120, 12), GOLD); sculpt.position.set(0, 2.8, 0); sculpt.scale.setScalar(.8); g.add(sculpt);
+    solidBox(-8.5, 8.5, -5.5, 5.5, 5); solidBox(-11, 11, -8, 8, .35);
+  } else {   // the Lantern Tower: slim, white and glass, lit floor by floor, a great glowing lantern on top
+    const H = 44;
+    for (let i = 0; i < 11; i++) { const y = i * 4, k = 1 - i * .022;
+      rslab(g, rrect(9 * k, 9 * k, 2.6 * k), y, 3.65, curtain(0xeef2f4)); rplate(g, 9.8 * k, 9.8 * k, 2.9 * k, y + 3.65, .35, WHITE); }
+    cyl(g, 2.4, 3.2, 1.2, WHITE, 0, H, 0, 32);
+    const lan = new THREE.Mesh(new THREE.SphereGeometry(2.6, 32, 20), mat(0xfff2cc, { emissive: 0xffd27a, emissiveIntensity: 1.6, transparent: true, opacity: .92 })); lan.position.y = H + 3.6; lan.scale.y = 1.25; g.add(lan);
+    [0, 1, 2].forEach(i => { const r = new THREE.Mesh(new THREE.TorusGeometry(3.2 + i * .5, .07, 6, 64), GOLD); r.rotation.set(Math.PI / 2 + i * .5, i * 1.1, 0); r.position.y = H + 3.6; g.add(r); });
+    cyl(g, .1, .1, 5, GOLD, 0, H + 6.5, 0, 8);
+    frontDoor(g, 0, 4.5, { color: '#c9a66b', path: false });
+    solidBox(-4.6, 4.6, -4.6, 4.6, H + 6);
+  }
+  return { g, local };
+}
+function buildCity(road) {
+  const G = town.group, r = rng(777), COL = ['#e7ecef', '#f1efe9', '#dde6e4', '#e9eef4', '#f3ede4', '#dfe9ea'];
+  // the streets
+  road(-14, -4, -250, -6, true); road(169, 178, -250, -6, true);
+  road(-14, 178, -128, -118); road(-14, 178, -178, -168); road(-14, 178, -228, -218);
+  road(56, 66, -218, -128, true); road(112, 122, -218, -128, true);
+  // pale paving under every block, so the towers stand on plazas
+  const pave = mat(0xe4dfd4, { map: T.paving, roughness: .6 });
+  [[-4, 56], [66, 112], [122, 169]].forEach(([x0, x1]) => [[-168, -128], [-218, -178]].forEach(([z0, z1]) => {
+    if (x0 === 66 && z0 === -218) return;   // the park stays green
+    const t = T.paving.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set((x1 - x0) / 6, (z1 - z0) / 6); t.needsUpdate = true;
+    box(G, x1 - x0, .06, z1 - z0, mat(0xe4dfd4, { map: t, roughness: .6 }), (x0 + x1) / 2, 0, (z0 + z1) / 2, false);
+  }));
+  // the first row of blocks: four towers joined by a sky bridge; the Lantern Tower between two slim ones; the Pavilion
+  [[8, -158, 14, 14, 58], [42, -158, 14, 14, 74], [8, -137, 13, 11, 38], [42, -137, 13, 11, 46]].forEach(([x, z, w, d, h]) => tower(town, x, z, w, d, h, COL[r() * COL.length | 0], r() < .6));
+  { const y = 30, bridge = new THREE.Group(); bridge.position.set(25, y, -158); G.add(bridge);
+    box(bridge, 21, 3, 4, mat(0xd9ecf2, { transparent: true, opacity: .45, roughness: .05, metalness: .4, depthWrite: false }), 0, 0, 0, false);
+    box(bridge, 21.4, .35, 4.4, WHITE, 0, -.35, 0); box(bridge, 21.4, .35, 4.4, WHITE, 0, 3, 0);
+    [-2.2, 2.2].forEach(z => box(bridge, 21.4, .06, .06, GLOW, 0, 0, z, false)); }
+  tower(town, 71.5, -148, 8, 28, 58, '#e9eef4', true); tower(town, 106.5, -148, 8, 28, 66, '#f1efe9', false);
+  const P1 = addPlot(town, 89, -148, Math.PI, 'The city, first street', { id: 'city:lantern' });
+  const P2 = addPlot(town, 145.5, -148, Math.PI, 'The city, by the east avenue', { id: 'city:pavilion' });
+  // the second row: the Observatory and a free plot; the park; the Sky Spire with two towers
+  const P3 = addPlot(town, 15, -198, 0, 'The city, second street', { id: 'city:observatory' });
+  addPlot(town, 42, -198, 0, 'The city, second street, by the park', { id: 'city:free1' });
+  tower(town, 145.5, -198, 18, 18, 118, '#e7ecef', true); sign(G, 'The Sky Spire', '#d8e6f2', 145.5, 126, -188, 1.6);
+  tower(town, 128, -184, 9, 9, 44, '#dfe9ea', false); tower(town, 163, -212, 9, 9, 52, '#f3ede4', true);
+  [P1, P2, P3].forEach(p => { p.city = true; });
+  plots.filter(p => p.id === 'city:free1').forEach(p => { p.city = true; });
+  [['lantern', 'The Lantern Tower', P1], ['pavilion', 'The Glass Pavilion', P2], ['observatory', 'The Observatory', P3]].forEach(([k, name, p]) => {
+    const { g, local } = landmark(k); sign(g, name, '#ffe6b8', 0, Math.max(...local.map(b => b.y1)) + 3, 0, 1.2);
+    makeMover({ id: k, name, g, local, size: 'big', home: p });
+  });
+  // the park: lawns, a round pool with a fountain of light, paths in a cross, trees all round, benches and lamps
+  { const cx = 89, cz = -198;
+    box(G, 46, .05, 4, pave, cx, 0, cz, false); box(G, 4, .05, 40, pave, cx, 0, cz, false);
+    disc(G, 7.5, 0, .06, pave, cx, cz); disc(G, 5, 0, .6, WHITE, cx, cz); disc(G, 5.05, .58, .05, GLOW, cx, cz);
+    const water = new THREE.Mesh(new THREE.CircleGeometry(4.7, 48).rotateX(-Math.PI / 2), mat(0x7fc8e2, { roughness: .05, metalness: .4, emissive: 0x24607a, emissiveIntensity: .35 })); water.position.set(cx, .62, cz); G.add(water);
+    solid(town, cx - 5, cx + 5, cz - 5, cz + 5, 0, .6);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, jet = new THREE.Mesh(new THREE.CylinderGeometry(.05, .14, 3.2, 8), mat(0xdff6ff, { transparent: true, opacity: .55, emissive: 0x9fdcff, emissiveIntensity: .6, depthWrite: false })); jet.position.set(cx + Math.cos(a) * 2.6, 2.2, cz + Math.sin(a) * 2.6); G.add(jet); }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, .14, 10, 64), GOLD); ring.position.set(cx, 5.5, cz); G.add(ring); HOVER.ring = ring;
+    for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, rr = 15 + (i % 2) * 3; TREES.push([cx + Math.cos(a) * rr * 1.2, cz + Math.sin(a) * rr * .95, r() * .7]); }
+    [[-9, 0], [9, 0], [0, -9], [0, 9]].forEach(([dx, dz]) => { const b = box(G, dx ? .6 : 2.4, .45, dx ? 2.4 : .6, WHITE, cx + dx, 0, cz + dz); solid(town, cx + dx - (dx ? .3 : 1.2), cx + dx + (dx ? .3 : 1.2), cz + dz - (dx ? 1.2 : .3), cz + dz + (dx ? 1.2 : .3), 0, .45); });
+    town.zones.push({ x0: 66, x1: 112, z0: -218, z1: -178, name: 'The city park' }); }
+  // the promenade along the north cliff: paving, a glass rail, trees and lamps, and the sea beyond
+  box(G, 192, .06, 6, pave, 82, 0, -238, false);
+  box(G, 192, 1.1, .1, mat(0xd9ecf2, { transparent: true, opacity: .4, depthWrite: false }), 82, 0, -247.5, false); box(G, 192, .08, .14, GOLD, 82, 1.1, -247.5, false);
+  solid(town, -14, 178, -248, -247.3, 0, 1.2);
+  for (let x = -8; x < 176; x += 9) { TREES.push([x, -244, r() * .7]); if (x % 18 < 9) LAMPS.push([x + 4.5, -233]); }
+  // planted strips and lamps along the new streets
+  for (let z = -240; z < -12; z += 18) LAMPS.push([-15, z], [179, z]);
+  [-118, -168, -218].forEach(z => { for (let x = -2; x < 168; x += 20) LAMPS.push([x, z + 1]); });
+  for (let z = -244; z < -132; z += 9) if (z < -222 || (z > -214 && z < -182) || z > -164) TREES.push([-22 + r() * 4, z, r() * .7]);
+  // hover cars: little glass pods gliding over the streets, each lane one way
+  { const body = new RoundedBoxGeometry(1.9, .85, 3.8, 3, .38), glowG = new THREE.CircleGeometry(.9, 20).rotateX(Math.PI / 2);
+    const lanes = [[-11.5, -10, -11.5, -248], [-6.5, -248, -6.5, -10], [171.5, -10, 171.5, -248], [175.5, -248, 175.5, -10],
+      [-12, -125.5, 176, -125.5], [176, -120.5, -12, -120.5], [-12, -175.5, 176, -175.5], [176, -170.5, -12, -170.5], [-12, -225.5, 176, -225.5], [176, -220.5, -12, -220.5]];
+    const CARS = [0xf4f4f2, 0x1f3a5f, 0xc9ccd1, 0x8fdcc2, 0xf08a76, 0x2a2d33, 0xa9cbe0];
+    lanes.forEach(([ax, az, bx2, bz], li) => { const len = Math.hypot(bx2 - ax, bz - az);
+      for (let k = 0; k < 3; k++) {
+        const m = new THREE.Group(); G.add(m);
+        const shell = new THREE.Mesh(body, mat(CARS[(li * 3 + k) % CARS.length], { roughness: .2, metalness: .6 })); shell.castShadow = true; m.add(shell);
+        const cab = new THREE.Mesh(geoOf('hovcab', () => new THREE.SphereGeometry(.8, 20, 10, 0, TAU, 0, Math.PI / 2).scale(1, .7, 1.7)), mat(0x1c252e, { roughness: .05, metalness: .6 })); cab.position.y = .4; m.add(cab);
+        const g2 = new THREE.Mesh(glowG, FLIGHT_GLOW); g2.position.y = -.45; m.add(g2);
+        m.rotation.y = Math.atan2(bx2 - ax, bz - az);
+        HOVER.push({ mesh: m, a: [ax, az], b: [bx2, bz], y: 6 + (li % 3) * 1.6, len, speed: 11 + r() * 6, s: (k / 3 + r() * .2) * len });
+      } }); }
+  town.zones.push({ x0: -14, x1: 178, z0: -250, z1: -116, name: 'The city' }, { x0: -14, x1: 178, z0: -250, z1: -228, name: 'The city, the promenade' });
+}
+function animateCity(dt, t) {
+  if (reduceMotion) return;
+  HOVER.forEach(h => {
+    if (h.spin) { h.spin.children.forEach((c, i) => { if (i) { c.rotation.x += dt * (.3 + i * .15); c.rotation.y += dt * .2 * i; } }); return; }
+    if (h.circle) { h.s += dt * h.speed; h.mesh.position.set(Math.cos(h.s) * h.circle, h.y + Math.sin(t * 1.1 + h.circle) * .4, Math.sin(h.s) * h.circle); h.mesh.rotation.y = -h.s + (h.speed > 0 ? 0 : Math.PI); return; }
+    h.s = (h.s + dt * h.speed) % h.len; const k = h.s / h.len; h.mesh.position.set(h.a[0] + (h.b[0] - h.a[0]) * k, h.y + Math.sin(t * 1.3 + h.len + h.s * .1) * .25, h.a[1] + (h.b[1] - h.a[1]) * k); });
+  if (HOVER.ring) { HOVER.ring.rotation.x = t * .4; HOVER.ring.rotation.y = t * .25; }
 }
 // ---- the Middle School: Celedonia Academy's little sister. The same white, gold light and navy banners, but laid out
 // its own way: a round glass rotunda you walk into (the lobby, under a glass dome with a gold ring floating over it),
@@ -1526,14 +1727,14 @@ function buildBoardwalk() {
   const planks = (len) => { const t = T.planks.clone(); t.needsUpdate = true; t.repeat.set(1, len / 4); t.rotation = Math.PI / 2; return mat(0xffffff, { map: t, roughness: .85 }); };
   const rail = mat(0xf2f0ea), post = mat(0x6e5640, { map: T.rock, roughness: 1 });
   // along the top of the cliff
-  box(G, 5.5, .3, 258, planks(258), -32.75, -.3, 17);
-  walk(town, -35.5, -30, -112, 146);
+  box(G, 5.5, .3, 390, planks(390), -32.75, -.3, -49);
+  walk(town, -35.5, -30, -244, 146);
   // its sea-side rail, with a gap at the top of the way down (z 40 to 46)
-  [[-112, 40], [46, 146]].forEach(([z0, z1]) => { box(G, .1, .1, z1 - z0, rail, -35.4, 1, (z0 + z1) / 2); solid(town, -35.6, -35.3, z0, z1, 0, 1.05); });
-  [[-112, -111.8], [145.8, 146]].forEach(([z0, z1]) => solid(town, -35.6, -30, z0, z1, 0, 1.05));
-  for (let z = -110; z <= 144; z += 4) if (z < 40 || z > 46) box(G, .1, 1, .1, rail, -35.4, 0, z);
-  for (let z = -110; z <= 142; z += 12) { cyl(G, .25, .25, 11, post, -34.8, -11.3, z, 8); if (z > 124) solid(town, -35.05, -34.55, z - .25, z + .25, -11, -.3); }
-  for (let z = -102; z <= 140; z += 22) LAMPS.push([-35, z]);
+  [[-244, 40], [46, 146]].forEach(([z0, z1]) => { box(G, .1, .1, z1 - z0, rail, -35.4, 1, (z0 + z1) / 2); solid(town, -35.6, -35.3, z0, z1, 0, 1.05); });
+  [[-244, -243.8], [145.8, 146]].forEach(([z0, z1]) => solid(town, -35.6, -30, z0, z1, 0, 1.05));
+  for (let z = -242; z <= 144; z += 4) if (z < 40 || z > 46) box(G, .1, 1, .1, rail, -35.4, 0, z);
+  for (let z = -242; z <= 142; z += 12) { cyl(G, .25, .25, 11, post, -34.8, -11.3, z, 8); if (z > 124) solid(town, -35.05, -34.55, z - .25, z + .25, -11, -.3); }
+  for (let z = -234; z <= 140; z += 22) LAMPS.push([-35, z]);
 
   // ---- the way down to the sea: off the boardwalk at the end of second street, a landing, then a long gentle ramp
   // down the face of the cliff to a beach at the bottom, and a jetty out over the water
@@ -1611,51 +1812,115 @@ CITY_DEFS.forEach((d, i) => {
   const pos = RING_C.clone().addScaledVector(up, -RING_R);
   const q = new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), d.phi);
   const b = makeBody(d.id, d.name, pos, q, { palette: d.palette || 'normal', kill: -45, note: d.note, city: true });
-  const C = d.palette === 'upside' ? UPSIDE_COLORS : NORMAL_COLORS, r = rng(100 + i * 17), G = b.group;
-  // the platform, a rim of light, and rock hanging off its underside
-  const top = mat(d.palette === 'upside' ? 0x9ad8b8 : 0xffffff, d.palette === 'upside' ? { roughness: .8 } : { map: grassTiled(9), roughness: .95 });
-  const base = new THREE.Mesh(new RoundedBoxGeometry(80, 4, 80, 2, 1.5), top); base.position.y = -2; base.receiveShadow = true; G.add(base);
-  const under = new THREE.Mesh(new THREE.ConeGeometry(42, 46, 7), mat(d.palette === 'upside' ? 0xb07a5a : 0x8b7d6b, { map: T.rock, flatShading: true })); under.rotation.x = Math.PI; under.position.y = -27; G.add(under);
-  const edge = new THREE.Mesh(new THREE.TorusGeometry(56, .4, 6, 4), mat(0xffffff, { emissive: d.palette === 'upside' ? 0xffb98a : 0xbfe0ff, emissiveIntensity: 1.4 }));
-  edge.rotation.set(Math.PI / 2, 0, Math.PI / 4); edge.position.y = .05; G.add(edge);
-  walk(b, -40, 40, -40, 40);
+  const C = d.palette === 'upside' ? UPSIDE_COLORS : NORMAL_COLORS, r = rng(100 + i * 17), G = b.group, warm = d.palette === 'upside';
+  const accent = warm ? 0xffb98a : 0xbfe0ff, accentM = mat(0xffffff, { emissive: accent, emissiveIntensity: 1.4 });
+  // the platform: lawn on a white hull edged with light; underneath, the hull narrows in rings of gold to its gravity
+  // engine, a glowing core that holds the whole city warm
+  const S = 54;   // half its width
+  const top = mat(warm ? 0x9ad8b8 : 0xffffff, warm ? { roughness: .8 } : { map: grassTiled(12), roughness: .95 });
+  const base = new THREE.Mesh(new RoundedBoxGeometry(S * 2, 4, S * 2, 3, 1.8), top); base.position.y = -2; base.receiveShadow = true; G.add(base);
+  const hullM = mat(warm ? 0xf6e7da : 0xf4f3ef, { roughness: .35, metalness: .15 });
+  const hull = new THREE.Mesh(new THREE.CylinderGeometry(S * 1.18, S * .35, 30, 8, 1), hullM); hull.rotation.y = Math.PI / 8; hull.position.y = -19; G.add(hull);
+  [-8, -16, -24, -31].forEach((y, k) => { const rad = S * 1.18 - (S * .83) * (-y - 4) / 30; const ring = new THREE.Mesh(new THREE.TorusGeometry(rad * .93, .28, 6, 8), k % 2 ? GOLD : accentM); ring.rotation.set(Math.PI / 2, 0, Math.PI / 8); ring.position.y = y; G.add(ring); });
+  const core = new THREE.Mesh(new THREE.SphereGeometry(9, 32, 16), mat(0xffffff, { emissive: warm ? 0xffc785 : 0x8fd8ff, emissiveIntensity: 1.8 })); core.position.y = -36; G.add(core);
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(S * Math.SQRT2, .45, 6, 4), accentM); edge.rotation.set(Math.PI / 2, 0, Math.PI / 4); edge.position.y = .05; G.add(edge);
+  // a glass rail round the edge
+  const railM = mat(0xd9ecf2, { transparent: true, opacity: .38, roughness: .05, depthWrite: false });
+  [[0, -S + .6, S * 2, .1], [0, S - .6, S * 2, .1], [-S + .6, 0, .1, S * 2], [S - .6, 0, .1, S * 2]].forEach(([x, z, w, dd]) => { box(G, w, 1.1, dd, railM, x, 0, z, false); box(G, w ? w : .14, .08, dd ? dd : .14, GOLD, x, 1.1, z, false); });
+  solid(b, -S, S, -S, -S + .7, 0, 1.2); solid(b, -S, S, S - .7, S, 0, 1.2); solid(b, -S, -S + .7, -S, S, 0, 1.2); solid(b, S - .7, S, -S, S, 0, 1.2);
+  walk(b, -S, S, -S, S);
   b.houses = new THREE.Group(); G.add(b.houses);
-  // a cross of paved streets, a plaza with the city's name in the middle
-  box(G, 16, .05, 16, mat(0xd9d3c6, { map: T.paving }), 0, 0, 0, false);
-  cyl(G, 3, 3.4, .8, WHITE, 0, 0, 0); cyl(G, .5, .6, 4, d.palette === 'upside' ? mat(0xf08a76) : GOLD, 0, .8, 0, 16);
-  sign(G, d.name, d.palette === 'upside' ? '#ffcf9e' : '#ffd36b', 0, 7.5, 0, 1.6);
-  // a 3 by 3 grid of 24 m blocks round the plaza: buildings, and three free plots
-  const cells = []; [-24, 0, 24].forEach(x => [-24, 0, 24].forEach(z => { if (x || z) cells.push([x, z]); }));
+  // streets: a ring road and a cross, paved, with lines of light along them
+  const pv = mat(warm ? 0xf0d9c4 : 0xd9d3c6, { map: T.paving });
+  [-17, 17].forEach(c => { box(G, S * 2 - 8, .05, 7, pv, 0, 0, c, false); box(G, 7, .05, S * 2 - 8, pv, c, 0, 0, false);
+    [-3.6, 3.6].forEach(o => { box(G, S * 2 - 8, .02, .12, accentM, 0, .05, c + o, false); box(G, .12, .02, S * 2 - 8, accentM, c + o, .05, 0, false); }); });
+  box(G, S * 2 - 8, .05, 6, pv, 0, 0, -S + 6, false); box(G, S * 2 - 8, .05, 6, pv, 0, 0, S - 6, false); box(G, 6, .05, S * 2 - 8, pv, -S + 6, 0, 0, false); box(G, 6, .05, S * 2 - 8, pv, S - 6, 0, 0, false);
+  // the plaza in the middle: a pool, and the city's gravity compass, three gold rings turning round a ball of light
+  disc(G, 11, 0, .06, pv, 0, 0); disc(G, 5, 0, .5, WHITE, 0, 0); disc(G, 5.05, .48, .05, accentM, 0, 0);
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(4.7, 48).rotateX(-Math.PI / 2), mat(0x7fc8e2, { roughness: .05, metalness: .4, emissive: 0x24607a, emissiveIntensity: .35 })); pool.position.y = .52; G.add(pool);
+  solid(b, -5, 5, -5, 5, 0, .5);
+  const compass = new THREE.Group(); compass.position.y = 7.5; G.add(compass);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(1.1, 32, 16), mat(0xffffff, { emissive: accent, emissiveIntensity: 1.6 })); compass.add(orb);
+  [3, 3.6, 4.2].forEach((rr, k) => { const t = new THREE.Mesh(new THREE.TorusGeometry(rr, .12, 8, 64), warm ? mat(0xf08a76, { metalness: .6, roughness: .3 }) : GOLD); t.rotation.set(k * 1.05, k * .7, 0); compass.add(t); });
+  HOVER.push({ spin: compass });
+  sign(G, d.name, warm ? '#ffcf9e' : '#ffd36b', 0, 15, 0, 1.8);
+  // a 3 by 3 grid of blocks round the plaza: clusters of towers, or futuristic homes, and three free plots
+  const cells = []; [-34, 0, 34].forEach(x => [-34, 0, 34].forEach(z => { if (x || z) cells.push([x, z]); }));
   const freeCells = new Set(); while (freeCells.size < 3) freeCells.add(r() * cells.length | 0);
+  const tops = {};
   cells.forEach(([x, z], k) => {
     const rot = Math.abs(x) >= Math.abs(z) ? (x > 0 ? -Math.PI / 2 : Math.PI / 2) : (z > 0 ? Math.PI : 0);   // face the plaza
     if (freeCells.has(k)) { addPlot(b, x, z, rot, d.name); return; }
-    if (r() < .45) tower(b, x, z, 10 + r() * 6, 10 + r() * 6, 14 + r() * 26, C.tower[r() * C.tower.length | 0], r() < .5, r() * 1e9 | 0);
-    else { const h = makeHouse({ wall: C.walls[r() * C.walls.length | 0], roof: C.roofs[r() * C.roofs.length | 0], seed: r() * 1e9 | 0 }); placeHouse(b, h.g, x, z, rot, h.w, h.d, h.top); }
+    const kind = r();
+    if (kind < .62) {   // towers: one tall one, or a pair, or three of different heights
+      const n = 1 + (r() * 3 | 0), spots = n === 1 ? [[0, 0, 15]] : n === 2 ? [[-6, -4, 10], [6, 5, 10]] : [[-6.5, -6.5, 9], [6.5, -5, 9], [0, 7, 10]];
+      spots.forEach(([dx, dz, w]) => { const h = 22 + r() * (n === 1 ? 70 : 48); tower(b, x + dx, z + dz, w, w * (.8 + r() * .3), h, C.tower[r() * C.tower.length | 0], r() < .55, r() * 1e9 | 0); tops[x + ',' + z] = Math.max(tops[x + ',' + z] || 0, h); });
+    } else {   // homes: two futuristic houses side by side, and a little garden
+      [-6, 6].forEach(o => { const h = makeHouse({ wall: C.walls[r() * C.walls.length | 0], roof: C.roofs[r() * C.roofs.length | 0], seed: r() * 1e9 | 0 }); const sw = Math.abs(Math.sin(rot)) > .5; placeHouse(b, h.g, x + (sw ? 0 : o), z + (sw ? o : 0), rot, h.w, h.d, h.top); });
+    }
+  });
+  // sky bridges between tall neighbours
+  [[-34, -34, 0, -34], [34, -34, 34, 0], [34, 34, 0, 34], [-34, 34, -34, 0]].forEach(([ax, az, bx2, bz]) => {
+    const ha = tops[ax + ',' + az], hb = tops[bx2 + ',' + bz]; if (!ha || !hb) return;
+    const y = Math.min(ha, hb) * .62, len = Math.hypot(bx2 - ax, bz - az) - 12, br = new THREE.Group(); br.position.set((ax + bx2) / 2, y, (az + bz) / 2); br.rotation.y = Math.atan2(bx2 - ax, bz - az); b.houses.add(br);
+    box(br, 3.6, 2.8, len, railM, 0, 0, 0, false); box(br, 4, .3, len, WHITE, 0, -.3, 0); box(br, 4, .3, len, WHITE, 0, 2.8, 0); [-1.9, 1.9].forEach(o => box(br, .08, .08, len, accentM, o, 0, 0, false));
   });
   mergeStatic(b.houses);
-  const trees = []; for (let k = 0; k < 16; k++) { const a = r() * TAU, rr = 33 + r() * 5; trees.push([Math.cos(a) * rr, Math.sin(a) * rr, r()]); }
-  plantTrees(b, trees);
+  // trees and lamps along the outer promenade, and hover pods circling the city
+  const trees = [], lamps = [];
+  for (let k = -48; k <= 48; k += 8) { [[k, -S + 2.6], [k, S - 2.6], [-S + 2.6, k], [S - 2.6, k]].forEach(([x, z]) => trees.push([x, z, r() * .75])); }
+  [-17, 17].forEach(c => { for (let k = -44; k <= 44; k += 14) lamps.push([k, c - 4.3], [c + 4.3, k]); });
+  plantTrees(b, trees); plantLamps(b, lamps);
+  for (let k = 0; k < 7; k++) {
+    const m = new THREE.Group(); G.add(m);
+    const shell = new THREE.Mesh(geoOf('podBody', () => new RoundedBoxGeometry(1.9, .85, 3.8, 3, .38)), mat([0xf4f4f2, 0x1f3a5f, 0xc9ccd1, 0x8fdcc2, 0xf08a76][k % 5], { roughness: .2, metalness: .6 })); m.add(shell);
+    const g2 = new THREE.Mesh(geoOf('podGlow', () => new THREE.CircleGeometry(.9, 20).rotateX(Math.PI / 2)), FLIGHT_GLOW); g2.position.y = -.45; m.add(g2);
+    HOVER.push({ mesh: m, circle: 42 + (k % 3) * 5, y: 14 + (k % 4) * 4, speed: (.12 + r() * .1) * (k % 2 ? 1 : -1), s: r() * TAU });
+  }
   b.spawn = { x: 0, z: 8, yaw: 0 };
 });
 
-// floating plots of land over the town: some the right way up, some upside down
+// floating plots of land over the town: some the right way warm, some upside down
 const ISLANDS = [
-  { id: 'isl1', name: 'Floating plot over the park', pos: new V3(14, 38, 50), flip: false },
-  { id: 'isl2', name: 'Floating plot over the café', pos: new V3(124, 40, 18), flip: false },
-  { id: 'isl3', name: 'Upside-down plot over first street', pos: new V3(80, 68, 18), flip: true },
-  { id: 'isl4', name: 'Upside-down plot over the tennis courts', pos: new V3(118, 62, 100), flip: true },
+  { id: 'isl1', name: 'The floating town over the park', pos: new V3(14, 40, 50), flip: false },
+  { id: 'isl2', name: 'The floating town over the café', pos: new V3(128, 44, 14), flip: false },
+  { id: 'isl3', name: 'The upside-down town over first street', pos: new V3(80, 76, 18), flip: true },
+  { id: 'isl4', name: 'The upside-down town over the tennis courts', pos: new V3(118, 70, 104), flip: true },
 ];
+// Each is a little floating town: a ring of futuristic homes round a free plot in the middle, a path of white stone
+// with lamps, trees and flower beds, a rim of gold light, and rock hanging underneath with crystals glowing in it.
 ISLANDS.forEach((d, i) => {
   const q = new THREE.Quaternion(); if (d.flip) q.setFromAxisAngle(new V3(0, 0, 1), Math.PI);
-  const b = makeBody(d.id, d.name, d.pos, q, { kill: -35, palette: 'normal', island: true });
-  const G = b.group;
-  cyl(G, 22, 21, 2, mat(0xffffff, { map: grassTiled(5), roughness: .95 }), 0, -2, 0, 56);
-  const rock = new THREE.Mesh(new THREE.ConeGeometry(21, 26, 9), mat(0x8b7d6b, { map: T.rock, flatShading: true })); rock.rotation.x = Math.PI; rock.position.y = -15; G.add(rock);
-  walk(b, -15.5, 15.5, -15.5, 15.5);
-  const r = rng(300 + i); for (let k = 0; k < 10; k++) { const a = r() * TAU, rr = 18 + r() * 3; const f = new THREE.Mesh(new THREE.SphereGeometry(.25, 6, 5), mat(['#ffd36b', '#ff9fb0', '#ffffff', '#b8e6ff'][k % 4])); f.position.set(Math.cos(a) * rr, .2, Math.sin(a) * rr); G.add(f); }
-  addPlot(b, 0, -2.5, 0, d.name);
-  b.spawn = { x: 0, z: 13, yaw: 0 };
+  const b = makeBody(d.id, d.name, d.pos, q, { kill: -45, palette: 'normal', island: true });
+  const G = b.group, r = rng(300 + i), RAD = 34;
+  b.houses = new THREE.Group(); G.add(b.houses);
+  cyl(G, RAD, RAD - 1, 2, mat(0xffffff, { map: grassTiled(7), roughness: .95 }), 0, -2, 0, 72);
+  const rock = new THREE.Mesh(new THREE.ConeGeometry(RAD - 1, 38, 14, 4), mat(0x8b7d6b, { map: T.rock, roughness: .95 }));
+  { const p = rock.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const y = p.getY(k), f = 1 + (noise2(p.getX(k) * .2 + i, p.getZ(k) * .2, 5 + i) - .5) * .5 * (y < 18 ? 1 : 0); p.setX(k, p.getX(k) * f); p.setZ(k, p.getZ(k) * f); } rock.geometry.computeVertexNormals(); }
+  rock.rotation.x = Math.PI; rock.position.y = -21; G.add(rock);
+  const crystal = mat(0xcfeeff, { emissive: 0x6fc8ff, emissiveIntensity: 1.2, roughness: .1, metalness: .2 });
+  for (let k = 0; k < 9; k++) { const a = r() * TAU, rr = 6 + r() * 16, h = 2 + r() * 4, c = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), crystal); c.scale.set(.6, h, .6); c.position.set(Math.cos(a) * rr, -6 - (1 - rr / 24) * 18 * r() - h, Math.sin(a) * rr); c.rotation.z = (r() - .5) * .4; G.add(c); }
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(RAD, .35, 8, 96), GLOW); rim.rotation.x = Math.PI / 2; rim.position.y = -.1; G.add(rim);
+  walk(b, -RAD + 3, RAD - 3, -12, 12); walk(b, -12, 12, -RAD + 3, RAD - 3); walk(b, -24, 24, -24, 24);
+  // the path round the plot, with lamps, and spokes out to the houses
+  const pv = mat(0xefece6, { roughness: .3 });
+  { const ring = new THREE.Mesh(new THREE.RingGeometry(14.2, 17.2, 64).rotateX(-Math.PI / 2), pv); ring.position.y = .03; ring.receiveShadow = true; G.add(ring); }
+  const homes = 7, lamps = [], trees = [];
+  for (let k = 0; k < homes; k++) {
+    const a = (k + .5) / homes * TAU, x = Math.sin(a) * 25, z = Math.cos(a) * 25;
+    const h = makeHouse({ wall: NORMAL_COLORS.walls[r() * NORMAL_COLORS.walls.length | 0], roof: NORMAL_COLORS.roofs[r() * NORMAL_COLORS.roofs.length | 0], seed: 900 + i * 31 + k });
+    const s = Math.min(1, 8.6 / Math.max(h.w, h.d)); h.g.scale.setScalar(s);
+    placeHouse(b, h.g, x, z, a + Math.PI, h.w * s, h.d * s, h.top * s);
+    const sp = box(G, 2.2, .04, 5, pv, Math.sin(a) * 19, 0, Math.cos(a) * 19, false); sp.rotation.y = a;
+    lamps.push([Math.sin(a + .45) * 18, Math.cos(a + .45) * 18]);
+    trees.push([Math.sin(a + TAU / homes / 2) * 27.5, Math.cos(a + TAU / homes / 2) * 27.5, r() * .75]);
+  }
+  for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + .3; planterBox(G, Math.sin(a) * 12.9, Math.cos(a) * 12.9, 1.4, 1.4, r); }
+  plantTrees(b, trees); plantLamps(b, lamps);
+  mergeStatic(b.houses);
+  sign(G, d.name.replace(/^The /, ''), '#ffe6b8', 0, 9, -14, 1.1);
+  addPlot(b, 0, 0, 0, d.name);
+  b.spawn = { x: 0, z: 19.5, yaw: 0 };
 });
 
 // ---------------------------------------------------------------- moving Arduan's house
@@ -1667,25 +1932,21 @@ const UP = new V3(0, 1, 0);
 // villa coordinates ⇄ the coordinates of the body the house stands on
 function villaToBody(v, out = new V3()) { return out.set(v.x - VC.x, v.y, v.z - VC.z).applyAxisAngle(UP, homePlot.rot).add(new V3(homePlot.x, 0, homePlot.z)); }
 function bodyToVilla(p, out = new V3()) { return out.set(p.x - homePlot.x, p.y, p.z - homePlot.z).applyAxisAngle(UP, -homePlot.rot).add(new V3(VC.x, 0, VC.z)); }
-function moveHouseTo(p) {
-  if (homePlot) { homePlot.taken = false; const bx = homePlot.body.boxes; homePlot.body.boxes = bx.filter(s => !homePlot.solids.includes(s)); homePlot.solids = null; }
-  homePlot = p; p.taken = true;
-  villa.position.set(p.x, 0, p.z); villa.rotation.y = p.rot; p.body.group.add(villa); villa.updateMatrixWorld(true);
-  // the house's own walls, floors and stairs, turned to face the plot's road
-  const a = new V3(), c = new V3();
-  p.solids = villaCol.map(b => {
-    villaToBody(a.set(b.x0, b.y0, b.z0), a); villaToBody(c.set(b.x1, b.y1, b.z1), c);
-    return solid(p.body, Math.min(a.x, c.x), Math.max(a.x, c.x), Math.min(a.z, c.z), Math.max(a.z, c.z), b.y0, b.y1, 'arduan');
-  });
-  save.plot = p.id; persist(); refreshPlots();
-}
+// his house is a mover too: its walls, floors and stairs (villa coordinates) are its solid boxes, round its middle VC
+const ARDUAN = makeMover({ id: 'arduan', name: "Arduan's house", g: villa, size: 'big', merge: false,
+  local: villaCol.map(b => ({ x0: b.x0 - VC.x, x1: b.x1 - VC.x, z0: b.z0 - VC.z, z1: b.z1 - VC.z, y0: b.y0, y1: b.y1 })),
+  onPlace: p => { homePlot = p; save.plot = p.id; persist(); } });
+function moveHouseTo(p) { setMover(ARDUAN, p); refreshPlots(); }
 function doorOf() { // where to stand to go in: in the house's body's coordinates
   const d = villaToBody(new V3(8.6, 0, 19.6));
   return { body: homePlot.body, x: d.x, z: d.z, yaw: homePlot.rot };
 }
-let moving = false;
-function refreshPlots() { plots.forEach(p => { p.mark.visible = moving && !p.taken; }); }
-moveHouseTo(plots.find(p => p.id === save.plot) || plots.find(p => p.home));
+let moving = false, moverSel = null;
+function refreshPlots() { plots.forEach(p => { p.mark.visible = moving && !p.taken && (!moverSel || fits(moverSel, p)); }); }
+moveHouseTo(plots.find(p => p.id === save.plot && !p.taken) || plots.find(p => p.home));
+// and everyone else's, wherever they were floated to last time
+Object.entries(save.movers || {}).forEach(([id, pid]) => { const m = MOVERS.find(m => m.id === id), p = plots.find(p => p.id === pid); if (m && p && !p.taken && fits(m, p)) setMover(m, p); });
+moverSel = ARDUAN;
 
 await stage(.9, "Floating the furniture in Arduan's room…");
 // ---------------------------------------------------------------- Arduan's room: furniture on every surface
@@ -1884,9 +2145,11 @@ function where() {
   if (inRoom) return "Arduan's room · standing on " + FACE_NAME[roomFaceOf()];
   if (P.body === homePlot.body && !travel) { const v = bodyToVilla(P.p, tmp3); if (v.x > 0 && v.x < 16 && v.z > 0 && v.z < 15.5) return "Arduan's house · " + (v.y > ROOMA.y0 - .3 ? 'upstairs' : v.y > .3 ? 'on the stairs' : 'downstairs'); }
   if (travel) return 'Floating to ' + travel.dest.label;
+  if (flight) return flight.t < 1 ? flight.m.name + ' is floating to ' + flight.p.label : flight.m.name + ' has landed';
   const b = P.body;
+  { const m = MOVERS.find(m => m.id !== 'arduan' && m.plot && m.plot.body === b && Math.hypot(P.p.x - m.plot.x, P.p.z - m.plot.z) < 7); if (m) return m.name + ' · ' + m.plot.label; }
   if (b === town) { const e = estateAt(); if (e && inside(e)) return e.name + ' · ' + e.floors.find(([y]) => P.p.y > y)[1]; }
-  if (b === town) { const z = town.zones.find(z => P.p.x >= z.x0 && P.p.x <= z.x1 && P.p.z >= z.z0 && P.p.z <= z.z1 && !(P.p.y > z.y1)); return 'Celedonia' + (z ? ' · ' + z.name : ''); }
+  if (b === town) { const z = town.zones.find(z => P.p.x >= z.x0 && P.p.x <= z.x1 && P.p.z >= z.z0 && P.p.z <= z.z1 && !(P.p.y > z.y1)); return 'The town' + (z ? ' · ' + z.name : ''); }
   return b.name + (b.note ? ' · ' + b.note : '');
 }
 let lastWhere = '';
@@ -1905,14 +2168,14 @@ $('btnFly').addEventListener('click', toggleFly); $('btnLow').addEventListener('
 $('btnMap').addEventListener('click', () => press('m')); $('btnWho').addEventListener('click', switchWho);
 
 const DESTS = () => [
-  { group: 'Celedonia', items: [
+  { group: 'The town', items: [
     { label: "Arduan's house", sub: homePlot.label, get: () => { const d = doorOf(); return { body: d.body, x: d.x + Math.sin(d.yaw) * 3, z: d.z + Math.cos(d.yaw) * 3, yaw: d.yaw }; } },
     { label: 'The Gravity Arcade', sub: 'the game portals, in the park', body: town, x: ARCADE_C.x, z: ARCADE_C.z + 3, yaw: 0 },
-    { label: 'The Gravity Tube portal', sub: 'at the end of the Academy atrium', body: town, x: 20, y: .02, z: -89, yaw: 0 },
+    { label: 'The Gravity Tube portal', sub: 'at the end of the High School atrium', body: town, x: 20, y: .02, z: -89, yaw: 0 },
     { label: 'The café', sub: 'the top street', body: town, x: 119, z: -3, yaw: 0 },
-    { label: 'Celedonia Academy', sub: 'the High School, on the top street', body: town, x: 20, z: -3, yaw: 0 },
+    { label: 'The High School', sub: 'on the top street', body: town, x: 20, z: -3, yaw: 0 },
     { label: 'The Middle School', sub: 'the top street', body: town, x: 92, z: -3, yaw: 0 },
-    { label: "Taytum's house", sub: 'second street', body: town, x: taytumAt, z: 37, yaw: Math.PI },
+    ...MOVERS.filter(m => m !== ARDUAN && m.plot).map(m => { const p = m.plot, a = p.rot; return { label: m.name, sub: p.label, body: p.body, x: p.x + Math.sin(a) * 9, z: p.z + Math.cos(a) * 9, yaw: a }; }),
     { label: 'The tennis courts', sub: 'third street', body: town, x: 112, z: 107, yaw: 0 },
     { label: "Lilith and Brayden's mansion", sub: 'the bottom of the map', body: town, x: 156, z: 106, yaw: Math.PI },
     { label: "Mr. Walker's apartments", sub: 'the west end of second street', body: town, x: -21, z: 34, yaw: 0 },
@@ -1937,14 +2200,23 @@ function fillTravel() {
 }
 function fillMove() {
   const list = $('moveList'); list.innerHTML = '';
-  const groups = [['Celedonia', p => p.body === town], ['Floating plots', p => p.body.island], ['Gravity cities', p => p.body.city]];
+  const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; list.appendChild(e); return e; };
+  add('h3', 'Which building?');
+  const row = add('div', '', 'move-who');
+  MOVERS.forEach(m => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = m.name; b.setAttribute('aria-pressed', m === moverSel);
+    b.addEventListener('click', () => { moverSel = m; refreshPlots(); fillMove(); }); row.appendChild(b);
+  });
+  const groups = [['The town', p => p.body === town && !p.city], ['The city', p => p.body === town && p.city], ['Floating towns', p => p.body.island], ['Gravity cities', p => p.body.city]];
   groups.forEach(([name, f]) => {
-    const h = document.createElement('h3'); h.textContent = name; list.appendChild(h);
-    plots.filter(f).forEach(p => {
+    const here = plots.filter(f); if (!here.length) return;
+    add('h3', name);
+    here.forEach(p => {
       const b = document.createElement('button'); b.type = 'button';
-      b.innerHTML = '<span></span><small></small>'; b.firstChild.textContent = p.label; b.lastChild.textContent = p.taken ? 'his house is here' : 'free';
-      if (p.taken) { b.disabled = true; b.setAttribute('aria-current', 'true'); }
-      b.addEventListener('click', () => { moveHouseTo(p); fillMove(); toast("Arduan's house floated over to " + p.label + '. Float there to see it.'); });
+      b.innerHTML = '<span></span><small></small>'; b.firstChild.textContent = p.label;
+      b.lastChild.textContent = p.taken ? (p.taken === moverSel ? 'it stands here now' : p.taken.name + ' stands here') : fits(moverSel, p) ? 'free: float it here' : 'too small for it';
+      if (p.taken || !fits(moverSel, p)) { b.disabled = true; if (p.taken === moverSel) b.setAttribute('aria-current', 'true'); }
+      b.addEventListener('click', () => flyMover(moverSel, p));
       list.appendChild(b);
     });
   });
@@ -1975,8 +2247,8 @@ function act() {
   }
   // moving the house and standing on a free plot: move it here
   if (moving) {
-    const p = P.body.plots.find(p => !p.taken && Math.hypot(P.p.x - p.x, P.p.z - p.z) < 12.5);
-    if (p) { moveHouseTo(p); fillMove(); toast("Arduan's house floats down onto this plot!"); return; }
+    const p = P.body.plots.find(p => !p.taken && fits(moverSel, p) && Math.hypot(P.p.x - p.x, P.p.z - p.z) < (p.size === 'small' ? 5.7 : 12.5));
+    if (p && flyMover(moverSel, p)) return;
   }
   const d = doorOf();
   if (P.body === d.body && Math.hypot(P.p.x - d.x, P.p.z - d.z) < 4) return toast("Walk right in: the front doors are open. His room is up the stairs, on the right", 4);
@@ -1988,8 +2260,8 @@ function act() {
   }
   if (P.body === town && Math.hypot(P.p.x + 21, P.p.z - 29) < 4) return toast("Walk right in: the doors are open. Take the stairs, or the lift at the back, up to Mr. Walker's flat");
   if (P.body === town && Math.hypot(P.p.x - 157.3, P.p.z - 117) < 5) return toast("Walk right in: the front doors are open. Lilith's room is at the top of the stairs on the right, Brayden's on the left");
-  if (P.body === town && Math.abs(P.p.x - 20) < 8 && P.p.z > -36 && P.p.z < -26) return toast('Walk right in: the Academy doors are open');
-  toast(moving ? 'Stand on a glowing free plot and press E to move his house there' : "Walk in Arduan's front door and up the stairs to his room");
+  if (P.body === town && Math.abs(P.p.x - 20) < 8 && P.p.z > -36 && P.p.z < -26) return toast('Walk right in: the High School doors are open');
+  toast(moving ? 'Stand on a glowing free plot and press E to float ' + moverSel.name + ' there' : "Walk in Arduan's front door and up the stairs to his room");
 }
 
 // ---------------------------------------------------------------- floating from place to place
@@ -2007,7 +2279,7 @@ function floatTo(dest) {
 function landTravel() {
   const d = travel.dest; travel = null;
   P.body = d.body; P.p.set(d.x, (d.y || 0) + .3, d.z); P.v.set(0, 0, 0); P.yaw = d.yaw; P.face = d.yaw; P.grounded = false;
-  toast(d.body.palette === 'upside' ? 'You landed in the Upside-Down City. Look up: Celedonia hangs over your head!' : 'Landed: ' + d.label);
+  toast(d.body.palette === 'upside' ? 'You landed in the Upside-Down City. Look up: the town hangs over your head!' : 'Landed: ' + d.label);
 }
 
 // ---------------------------------------------------------------- the room: in, out, flipping gravity, sleeping
@@ -2112,16 +2384,16 @@ function click(e) {
 // ---------------------------------------------------------------- the map (the town, as on the notebook page)
 let mapOn = true;
 const mapC = $('map'), mg = mapC.getContext('2d');
-const MAP = { x0: -103, x1: 191, z0: -118, z1: 176 };
+const MAP = { x0: -169, x1: 257, z0: -250, z1: 176 };
 const mapBase = (() => {
   const c = document.createElement('canvas'); c.width = 488; c.height = 488; const g = c.getContext('2d');
   const sx = c.width / (MAP.x1 - MAP.x0), sz = c.height / (MAP.z1 - MAP.z0), R = (x0, x1, z0, z1) => [(x0 - MAP.x0) * sx, (z0 - MAP.z0) * sz, (x1 - x0) * sx, (z1 - z0) * sz];
   g.fillStyle = 'rgba(45,127,168,.85)'; g.beginPath(); g.roundRect(0, 0, c.width, c.height, 22); g.fill();
-  g.fillStyle = '#8fbf6a'; g.fillRect(...R(-30, 178, -118, 150));
+  g.fillStyle = '#8fbf6a'; g.fillRect(...R(-30, 178, -250, 150));
   g.fillStyle = '#ecd9a8'; g.beginPath(); beachShape(0).getPoints().forEach((p, i) => { const [x, z] = R(p.x, p.x, -p.y, -p.y); i ? g.lineTo(x, z) : g.moveTo(x, z); }); g.fill();
-  g.fillStyle = '#c9a77a'; g.fillRect(...R(-35.5, -30, -112, 146)); g.fillRect(...R(-41.5, -35.5, 40, 126));
+  g.fillStyle = '#c9a77a'; g.fillRect(...R(-35.5, -30, -244, 146)); g.fillRect(...R(-41.5, -35.5, 40, 126));
   g.fillStyle = '#4a4d52'; ROADS.forEach(r => g.fillRect(...R(...r)));
-  g.fillStyle = '#f4efe6'; town.boxes.forEach(s => { if (s.y0 < 1 && s.y0 > -1) g.fillRect(...R(s.x0, s.x1, s.z0, s.z1)); });
+  g.fillStyle = '#f4efe6'; town.boxes.forEach(s => { if (s.y0 < 1 && s.y0 > -1 && !s.tag) g.fillRect(...R(s.x0, s.x1, s.z0, s.z1)); });
   return c;
 })();
 function drawMap() {
@@ -2129,6 +2401,7 @@ function drawMap() {
   mapC.style.display = show ? '' : 'none'; if (!show) return;
   const W = mapC.width, H = mapC.height; mg.clearRect(0, 0, W, H); mg.drawImage(mapBase, 0, 0, W, H);
   const sx = W / (MAP.x1 - MAP.x0), sz = H / (MAP.z1 - MAP.z0), at = (x, z) => [(x - MAP.x0) * sx, (z - MAP.z0) * sz];
+  mg.fillStyle = '#f4efe6'; MOVERS.forEach(m => { if (m.plot && m.plot.body === town && m !== ARDUAN) { const [mx, mz] = at(m.plot.x, m.plot.z); mg.fillRect(mx - 3, mz - 3, 6, 6); } });
   if (homePlot.body === town) { const [hx, hz] = at(homePlot.x, homePlot.z); mg.fillStyle = '#7fd3ff'; mg.fillRect(hx - 3.5, hz - 3.5, 7, 7); mg.fillStyle = '#fff'; mg.font = '700 11px Fredoka, sans-serif'; mg.fillText('★', hx - 4, hz - 5); }
   const [px, pz] = at(P.p.x, P.p.z); mg.save(); mg.translate(px, pz); mg.rotate(-P.face);
   mg.fillStyle = '#ffd36b'; mg.strokeStyle = '#22201a'; mg.lineWidth = 1.5; mg.beginPath(); mg.moveTo(0, -7); mg.lineTo(5, 5); mg.lineTo(-5, 5); mg.closePath(); mg.fill(); mg.stroke(); mg.restore();
@@ -2154,7 +2427,7 @@ function step(dt, t) {
   scene.updateMatrixWorld();
   // ---- input → a wish to move, camera-relative
   let ix = 0, iz = 0;
-  if (playing && !sleeping && !travel) {
+  if (playing && !sleeping && !travel && !flight) {
     if (keys.has('w') || keys.has('arrowup')) iz += 1; if (keys.has('s') || keys.has('arrowdown')) iz -= 1;
     if (keys.has('d') || keys.has('arrowright')) ix += 1; if (keys.has('a') || keys.has('arrowleft')) ix -= 1;
     if (stick.id !== null) { ix += stick.dx; iz -= stick.dy; }
@@ -2190,7 +2463,7 @@ function step(dt, t) {
     }
     if (p.y < b.kill) {
       if (b === town) { p.set(-46, -10.5, 139); toast('Splash! You fell in the sea. A wave carries you up onto the beach'); }
-      else { p.set(b.spawn.x, 0, b.spawn.z); toast('The breeze carries you back onto ' + (b.island ? 'the floating plot' : b.name)); }
+      else { p.set(b.spawn.x, 0, b.spawn.z); toast('The breeze carries you back onto ' + (b.island ? 'the floating town' : b.name)); }
       P.v.set(0, 0, 0);
     }
     const hs = Math.hypot(P.v.x, P.v.z); P.speed = hs;
@@ -2228,6 +2501,7 @@ function step(dt, t) {
   camera.up.set(0, 1, 0).applyQuaternion(dispQ);
   if (close) camera.lookAt(camera.position.clone().add(new V3(-Math.sin(P.yaw) * cp, -Math.sin(P.pitch), -Math.cos(P.yaw) * cp).applyQuaternion(dispQ)));
   else camera.lookAt(head);
+  if (flight) stepFlight(dt, t);   // watching a building float across
 
   // ---- the character
   camLocal.copy(camera.position).sub(playerFrame.position).applyQuaternion(playerFrame.quaternion.clone().invert());
@@ -2266,6 +2540,7 @@ function step(dt, t) {
   animatePortals(t); checkPortals(dt);
   if (FOAM && !reduceMotion) { const w = Math.sin(t * 1.1); FOAM.material.opacity = .3 + w * .16; }
   // the Academy's armillary, stars and floating lab things turn, as on its own page
+  animateCity(dt, t);
   if (MS_ORB && Math.hypot(camera.position.x - MS.x, camera.position.z - MS.z) < 140) {
     MS_SPIN.forEach(o => { o.rotation.y += dt * .35; o.children[1].rotation.y -= dt * .6; });
     MS_ORB.position.y = 2.3 + Math.sin(t * 1.3) * .35; MS_ORB.rotation.y += dt * .5;
@@ -2350,7 +2625,7 @@ function foliate(root, skip = []) {
   });
   return cards;
 }
-{ let cards = foliate(villa); bodies.forEach(b => { cards += foliate(b.group, [villa]); }); if (params.has('debug')) console.log('foliage cards', cards); }
+{ let cards = 0; MOVERS.forEach(m => { cards += foliate(m.g); }); bodies.forEach(b => { cards += foliate(b.group, MOVERS.map(m => m.g)); }); if (params.has('debug')) console.log('foliage cards', cards); }
 
 await stage(.96, 'Switching on the lights…');
 // ---------------------------------------------------------------- start
@@ -2387,4 +2662,4 @@ $('loading').hidden = true; $('go').hidden = false;
   LOAD.set(1, 'Ready'); $('titleLoad').hidden = true; $('titleGo').hidden = false; $('titleGo').addEventListener('click', open); addEventListener('keydown', key);
   if (params.has('play')) title.hidden = true; }
 if (params.has('play')) begin();
-window.GravityTown = { PORTALS, playGame, get inGame() { return inGame; }, renderer, P, bodies, plots, furniture, floatTo, moveHouseTo, enterRoom, leaveRoom, setFace, villaToBody, roomFaceOf, get homePlot() { return homePlot; }, get inRoom() { return inRoom; }, get travel() { return travel; } };
+window.GravityTown = { PORTALS, playGame, MOVERS, flyMover, get flight() { return flight; }, get inGame() { return inGame; }, renderer, P, bodies, plots, furniture, floatTo, moveHouseTo, enterRoom, leaveRoom, setFace, villaToBody, roomFaceOf, get homePlot() { return homePlot; }, get inRoom() { return inRoom; }, get travel() { return travel; } };

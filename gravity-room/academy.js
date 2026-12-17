@@ -509,7 +509,7 @@ function buildAcademy(root, { town = false } = {}) {
   // the front: a rounded canopy over the doors and the Academy's name in gold
   {
     slabShape(roundRect(-6, HZ + .4, 6, HZ + 3.6, 1.6), 4.4, .3, MT.white); glowEdge(roundRect(-6, HZ + .4, 6, HZ + 3.6, 1.6), 4.38);
-    const name = canvasTex(1024, 128, (g, w, h) => { g.fillStyle = GOLD; g.font = '700 82px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CELEDONIA  ACADEMY', w / 2, h / 2 + 4); });
+    const name = canvasTex(1024, 128, (g, w, h) => { g.fillStyle = GOLD; g.font = '700 82px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('HIGH  SCHOOL', w / 2, h / 2 + 4); });
     const s = new THREE.Mesh(new THREE.PlaneGeometry(12, 1.5), new THREE.MeshStandardMaterial({ map: name, transparent: true, emissive: 0xffc461, emissiveMap: name, emissiveIntensity: .8 })); s.position.set(0, 10.6, HZ + .42); ROOT.add(s);
     // the doors stand open, gold-framed glass
     trim(-3.3, 0, HZ - .05, -3.15, 4.35, HZ + .45); trim(3.15, 0, HZ - .05, 3.3, 4.35, HZ + .45); trim(-3.3, 4.25, HZ - .05, 3.3, 4.38, HZ + .45);

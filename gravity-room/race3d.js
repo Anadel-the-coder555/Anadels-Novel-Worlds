@@ -904,7 +904,7 @@ class Tube {
     const pb = p.caught && (!best || this.time < best); if (pb) try { localStorage.setItem(key, this.time.toFixed(2)); } catch (_) {}
     return {
       win: p.caught, head: p.caught ? 'CAUGHT HIM' : 'HE GOT AWAY',
-      sub: p.caught ? 'The Gravity Thief is pinned to the wall. Celedonia keeps its gravity… for now.' : `You got within ${Math.round(this.closest)} m. Thread the gold rings and flip across the tube to close the gap.`,
+      sub: p.caught ? 'The Gravity Thief is pinned to the wall. The town keeps its gravity… for now.' : `You got within ${Math.round(this.closest)} m. Thread the gold rings and flip across the tube to close the gap.`,
       stats: [[p.caught ? 'Catch time' : 'Run time', fmt(this.time) + (pb ? '  · NEW BEST' : '')], ['Best catch', best || pb ? fmt(pb ? this.time : best) : '—'], ['Rings threaded', p.rings], ['Tricks landed', p.tricks], ['Best combo', '×' + p.maxCombo], ['Crashes', p.crashes + p.falls]],
       rows: [],
     };

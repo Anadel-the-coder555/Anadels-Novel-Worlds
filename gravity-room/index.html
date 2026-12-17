@@ -13,16 +13,16 @@
   <link rel="stylesheet" href="arcade.css">
 </head>
 <body>
-  <canvas id="view" aria-label="A 3D model of Celedonia: Celedonia Academy and the Middle School, the café, rows of houses with Arduan's family house among them, Lilith and Brayden's mansion, Mr. Walker's apartments and the boardwalk, with gravity cities floating all around it at every angle"></canvas>
+  <canvas id="view" aria-label="A 3D model of the town: the High School and the Middle School, the café, rows of houses with Arduan's family house among them, Lilith and Brayden's mansion, Mr. Walker's apartments and the boardwalk, with gravity cities floating all around it at every angle"></canvas>
 
   <div class="top">
     <a class="pill back" href="../index.html">← All realms</a>
-    <p class="pill where" id="where" role="status">Celedonia</p>
+    <p class="pill where" id="where" role="status">The town</p>
   </div>
   <div class="tools" role="toolbar" aria-label="Town controls">
     <button class="pill" id="btnWho" type="button">Playing: Arduan</button>
     <button class="pill float" id="btnTravel" type="button" aria-pressed="false">Float to… <kbd>T</kbd></button>
-    <button class="pill" id="btnMove" type="button" aria-pressed="false">Move Arduan's house <kbd>B</kbd></button>
+    <button class="pill" id="btnMove" type="button" aria-pressed="false">Float a building <kbd>B</kbd></button>
     <button class="pill" id="btnFly" type="button" aria-pressed="false">Fly <kbd>F</kbd></button>
     <button class="pill" id="btnLow" type="button" aria-pressed="false">Low gravity <kbd>G</kbd></button>
     <button class="pill" id="btnMap" type="button" aria-pressed="true">Map <kbd>M</kbd></button>
@@ -39,8 +39,8 @@
 
   <!-- pick a free plot for Arduan's house -->
   <section class="panel" id="move" hidden aria-labelledby="moveTitle">
-    <header><h2 id="moveTitle">Move Arduan's house</h2><button class="x" type="button" data-close aria-label="Close">✕</button></header>
-    <p class="panel-note">There's only one of his house. Pick any free plot, on the ground, on a floating plot or in another gravity city, and it moves there. Free plots glow gold in the world too: stand on one and press <kbd>E</kbd>.</p>
+    <header><h2 id="moveTitle">Float a building</h2><button class="x" type="button" data-close aria-label="Close">✕</button></header>
+    <p class="panel-note">Pick a building, then a free plot: on the ground, in the city, on a floating town or in another gravity city. It lifts off and floats there while you watch. Free plots glow gold in the world too: stand on one and press <kbd>E</kbd>.</p>
     <div class="panel-body" id="moveList"></div>
   </section>
 
@@ -82,11 +82,11 @@
   <section class="intro" id="intro" aria-labelledby="introTitle">
     <div class="card">
       <p class="kicker">Gravity Thief · 3D</p>
-      <h1 id="introTitle">Celedonia, the Town</h1>
-      <p>Celedonia Academy (the High School) and the Middle School up on the top street (walk into its glass rotunda, and out the back to the courtyard and its gravity fountain), the tall buildings between them and the black-and-white café. Street after street of houses below, every one with real doors and windows: Arduan's family house, Taytum's, Daire's, Ihro's and Gunner's, the tennis courts, and Lilith and Brayden's mansion at the far end. Out west, Mr. Walker's apartment building stands at the end of second street, by the boardwalk along the cliff, and the boardwalk runs down to the beach.</p>
-      <p><b>Every game is in here.</b> In the park, four portals glow round the Gravity Arcade: Skyline Sprint, Orbit Hop, Skyfall and Gravity Cube. The Gravity Tube waits at the end of the Academy's atrium. Walk into a portal to play, and you step back out into town when you're done.</p>
+      <h1 id="introTitle">The Town</h1>
+      <p>The High School and the Middle School up on the top street (walk into its glass rotunda, and out the back to the courtyard and its gravity fountain), the tall buildings between them and the black-and-white café. Street after street of houses below, every one with real doors and windows: Arduan's family house, Taytum's, Daire's, Ihro's and Gunner's, the tennis courts, and Lilith and Brayden's mansion at the far end. Out west, Mr. Walker's apartment building stands at the end of second street, by the boardwalk along the cliff, and the boardwalk runs down to the beach.</p>
+      <p><b>Every game is in here.</b> In the park, four portals glow round the Gravity Arcade: Skyline Sprint, Orbit Hop, Skyfall and Gravity Cube. The Gravity Tube waits at the end of the High School's atrium. Walk into a portal to play, and you step back out into town when you're done.</p>
       <p>Look up and all around: gravity cities hang at every angle. Upside down, left, right and on both diagonals, each with its own ground. Float to any of them and the world turns with you.</p>
-      <p class="arcade-note"><b>Arduan's house floats:</b> move it onto any free plot, even a floating one or the ceiling of the upside-down city. Walk in the front door and up the stairs to his room, where his furniture floats too: put the bed on the wall and sleep on it. The Academy's doors are open as well, and so are Lilith and Brayden's mansion (up to their rooms and the glass pavilion on the roof) and Mr. Walker's apartments (stairs or the lift, <kbd>E</kbd>, up to his flat, 2A).</p>
+      <p class="arcade-note"><b>Arduan's house floats:</b> move it onto any free plot, even a floating one or the ceiling of the upside-down city. Walk in the front door and up the stairs to his room, where his furniture floats too: put the bed on the wall and sleep on it. The High School's doors are open as well, and so are Lilith and Brayden's mansion (up to their rooms and the glass pavilion on the roof) and Mr. Walker's apartments (stairs or the lift, <kbd>E</kbd>, up to his flat, 2A).</p>
       <p class="pick-label">Who's walking?</p>
       <div class="picks">
         <button type="button" data-pick="arduan" aria-pressed="true">Arduan</button>
