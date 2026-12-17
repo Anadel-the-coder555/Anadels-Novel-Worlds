@@ -30,7 +30,7 @@ import { LOOKS, makeRig, pose, canvasTex, nameTag } from './cast3d.js';
 import { SpriteBody, PHOTO_SHEETS } from './sprite3d.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildWorld as buildVilla, setWorld as setVillaWorld } from './villa.js';
+import { buildWorld as buildVilla, setWorld as setVillaWorld, MT as VILLA_MT } from './villa.js';
 import './race3d.js';   // the two races (window.GravityRace), through portals in the park and the Academy
 import './arcade3d.js';   // the Gravity Arcade's three games (window.GravityArcade), through portals in the park
 import { buildAcademy, COL as ACADEMY_COL, CAM as ACADEMY_CAM, SPIN as ACADEMY_SPIN, MT as ACAD_MT, T as ACAD_T, STARS as ACAD_STARS, lockerTex as ACAD_lockerTex } from './academy.js';
@@ -62,11 +62,43 @@ const LIGHT = {
   upside: { sky: [0x16736f, 0x8fd9c4, 0xffcf9e], sun: 0xffc785, hemiTop: 0xc9fff0, hemiLow: 0x9b6a48, fog: 0xbfe6d8 },
 };
 for (const L of Object.values(LIGHT)) { L.sky = L.sky.map(c => new THREE.Color(c)); ['sun', 'hemiTop', 'hemiLow', 'fog'].forEach(k => { L[k] = new THREE.Color(L[k]); }); }
+// The sky: a deep blue overhead fading to a pale haze at the horizon, the sun with its glow, and soft clouds drifting
+// across it. The clouds lie on a high layer, so they bunch up and thin out towards the horizon as real ones do; each
+// is lit from the sun's side and shaded underneath.
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: LIGHT.normal.sky[0].clone() }, mid: { value: LIGHT.normal.sky[1].clone() }, low: { value: LIGHT.normal.sky[2].clone() }, up: { value: new V3(0, 1, 0) } },
+  uniforms: { top: { value: LIGHT.normal.sky[0].clone() }, mid: { value: LIGHT.normal.sky[1].clone() }, low: { value: LIGHT.normal.sky[2].clone() }, up: { value: new V3(0, 1, 0) },
+    uSun: { value: new V3(-30, 48, 38).normalize() }, uSunCol: { value: new THREE.Color(0xfff1dc) }, uTime: { value: 0 } },
   vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-  fragmentShader: 'uniform vec3 top, mid, low, up; varying vec3 vP; void main(){ float h = dot(normalize(vP), up); vec3 c = h > .12 ? mix(mid, top, smoothstep(.12,.7,h)) : mix(low, mid, smoothstep(-.05,.12,h)); gl_FragColor = vec4(c,1.); }',
+  fragmentShader: `uniform vec3 top, mid, low, up, uSun, uSunCol; uniform float uTime; varying vec3 vP;
+    float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
+    float fbm(vec2 p){ float t = 0., a = .5; mat2 m = mat2(1.6, 1.2, -1.2, 1.6); for (int i = 0; i < 6; i++) { t += a * noise(p); p = m * p; a *= .5; } return t; }
+    void main(){
+      vec3 d = normalize(vP); float h = dot(d, up);
+      // the blue: deepest straight up, paler and hazier down to the horizon
+      vec3 c = h > .0 ? mix(mid, top, pow(smoothstep(0., .85, h), .7)) : mix(low, mid, smoothstep(-.12, 0., h));
+      c = mix(c, low * 1.04, exp(-max(h, 0.) * 9.) * .55);   // the haze band along the horizon
+      float sd = max(dot(d, uSun), 0.);
+      c += uSunCol * (pow(sd, 6.) * .16 + pow(sd, 64.) * .35);   // the bright air round the sun
+      // the clouds, on a layer high overhead
+      if (h > .015) {
+        vec3 e1 = normalize(abs(up.y) < .99 ? cross(up, vec3(0., 1., 0.)) : vec3(1., 0., 0.)), e2 = cross(up, e1);
+        vec2 uv = vec2(dot(d, e1), dot(d, e2)) / (h + .06) * 1.15 + vec2(uTime * .006, uTime * .0025);
+        float n = fbm(uv * 1.3), base = fbm(uv * .35 + 7.3);
+        float cover = .42 + (base - .5) * .5;   // some patches of sky are cloudier than others
+        float cl = smoothstep(cover, cover + .28, n);
+        vec2 toSun = vec2(dot(uSun, e1), dot(uSun, e2)); toSun = length(toSun) > .001 ? normalize(toSun) : vec2(1., 0.);
+        float shade = clamp((n - fbm((uv + toSun * .09) * 1.3)) * 3.2 + .55, 0., 1.);   // lit on the side facing the sun
+        vec3 cloud = mix(vec3(.62, .67, .76), vec3(1.02, 1., .97) * (.9 + .1 * uSunCol), shade);
+        cloud += uSunCol * pow(sd, 10.) * .35;   // silver linings near the sun
+        float fade = smoothstep(.015, .22, h);
+        c = mix(c, cloud, cl * fade * .92);
+      }
+      c += uSunCol * smoothstep(.99965, .99985, sd) * 3.;   // the sun itself
+      gl_FragColor = vec4(c, 1.);
+    }`,
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 32, 16), skyMat); sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
 const hemi = new THREE.HemisphereLight(0xdcebff, 0x8d7b62, 1.45); scene.add(hemi);
@@ -182,6 +214,31 @@ const TREE_T = {
       const s = 13 + r() * 10, dir = a + (r() - .5) * 1.4, c = r();
       const col = c > .8 ? `rgb(${120 + r() * 35 | 0},${158 + r() * 30 | 0},${62 + r() * 20 | 0})` : c > .35 ? `rgb(${66 + r() * 28 | 0},${108 + r() * 30 | 0},${42 + r() * 16 | 0})` : `rgb(${38 + r() * 16 | 0},${70 + r() * 20 | 0},${30 + r() * 12 | 0})`;
       leaf(x - Math.cos(dir) * s * .5, y - Math.sin(dir) * s * .5, s, dir, col);
+    }
+  }),
+  // a sprig of box hedge: hundreds of small, round, glossy leaves packed tight, for hedges and clipped shrubs
+  box: canvasTex(256, 256, (g, w, h) => {
+    const r = rng(71); g.clearRect(0, 0, w, h);
+    for (let i = 0; i < 520; i++) {
+      const rad = Math.sqrt(r()) * 112, a = r() * TAU, x = 128 + Math.cos(a) * rad, y = 128 + Math.sin(a) * rad, s = 6 + r() * 5, c = r();
+      g.save(); g.translate(x, y); g.rotate(r() * TAU);
+      g.fillStyle = c > .8 ? `rgb(${104 + r() * 30 | 0},${146 + r() * 30 | 0},${58 + r() * 18 | 0})` : c > .35 ? `rgb(${56 + r() * 24 | 0},${98 + r() * 26 | 0},${40 + r() * 14 | 0})` : `rgb(${30 + r() * 14 | 0},${60 + r() * 18 | 0},${26 + r() * 10 | 0})`;
+      g.beginPath(); g.ellipse(0, 0, s, s * .62, 0, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(255,255,240,.16)'; g.beginPath(); g.ellipse(-s * .2, -s * .18, s * .55, s * .28, 0, 0, TAU); g.fill();   // the shine
+      g.restore();
+    }
+  }),
+  // a cluster of flowers: five-petalled blossoms with gold middles, among a few leaves. White, so they can be tinted
+  bloom: canvasTex(256, 256, (g, w, h) => {
+    const r = rng(93); g.clearRect(0, 0, w, h);
+    for (let i = 0; i < 26; i++) { const a = r() * TAU, d = Math.sqrt(r()) * 96, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d;
+      g.save(); g.translate(x, y); g.rotate(r() * TAU); g.fillStyle = `rgb(${60 + r() * 30 | 0},${104 + r() * 30 | 0},${44 + r() * 16 | 0})`;
+      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(12, -9, 26, 0); g.quadraticCurveTo(12, 9, 0, 0); g.fill(); g.restore(); }
+    for (let i = 0; i < 30; i++) {
+      const a = r() * TAU, d = Math.sqrt(r()) * 90, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, s = 9 + r() * 7, rot = r() * TAU, k = 225 + r() * 30 | 0;
+      for (let j = 0; j < 5; j++) { const b = rot + j / 5 * TAU; g.fillStyle = `rgb(${k},${k - 4},${k - 10})`; g.beginPath(); g.ellipse(x + Math.cos(b) * s * .55, y + Math.sin(b) * s * .55, s * .55, s * .38, b, 0, TAU); g.fill(); }
+      g.fillStyle = 'rgba(120,110,100,.25)'; g.beginPath(); g.arc(x, y, s * .38, 0, TAU); g.fill();
+      g.fillStyle = '#e8b93a'; g.beginPath(); g.arc(x, y, s * .2, 0, TAU); g.fill();
     }
   }),
 };
@@ -620,7 +677,7 @@ const SEA = new THREE.ShaderMaterial({
       float fres = .02 + .98 * pow(1. - max(dot(N, V), 0.), 5.);
       vec3 R = reflect(-V, N); float hy = abs(dot(R, up));
       vec3 sky = hy > .12 ? mix(mid, top, smoothstep(.12, .7, hy)) : mix(low, mid, smoothstep(-.05, .12, hy));
-      float cliff = sdBox(p, vec2(-30., -96.), vec2(178., 150.), 3.);
+      float cliff = sdBox(p, vec2(-30., -118.), vec2(178., 150.), 3.);
       float shore = min(cliff, min(sdBox(p, vec2(-64., 114.), vec2(-28., 170.), 9.), sdBox(p, vec2(-40., 146.), vec2(120., 177.), 9.)));
       float shallow = 1. - smoothstep(0., 34., shore);
       vec3 body = mix(vec3(.02, .13, .23), vec3(.04, .27, .38), smoothstep(-.3, .45, h0) * .7);
@@ -644,9 +701,9 @@ const grassTiles = new Map();   // the grass, repeated n times across a face who
 function grassTiled(n) { if (!grassTiles.has(n)) { const t = T.grass.clone(); t.repeat.set(n, n); t.needsUpdate = true; grassTiles.set(n, t); } return grassTiles.get(n); }
 function noise2(x, z, s = 1) { return tileFbm(x, z, 1 << 20, 1 << 20, s, 4); }
 function buildLand(G) {
-  const W = 208, D = 246, CX = 74, CZ = 27;
+  const W = 208, D = 268, CX = 74, CZ = 16;   // the land runs from x -30 to 178 and z -118 to 150
   T.grass.repeat.set(1, 1);
-  const top = new THREE.PlaneGeometry(W, D, 104, 123).rotateX(-Math.PI / 2);
+  const top = new THREE.PlaneGeometry(W, D, 104, 134).rotateX(-Math.PI / 2);
   { const p = top.attributes.position, uv = top.attributes.uv, col = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) + CX, z = p.getZ(i) + CZ, n = noise2(x * .035, z * .035, 3), m = noise2(x * .09 + 40, z * .09, 9);
@@ -658,7 +715,7 @@ function buildLand(G) {
   const lawn = new THREE.Mesh(top, mat(0xffffff, { map: T.grass, vertexColors: true, roughness: .95, bumpMap: T.grass, bumpScale: 1.2 }));
   lawn.position.set(CX, 0, CZ); lawn.receiveShadow = true; G.add(lawn);
   // the cliffs: a box whose sides are pushed out by noise (the same push for a corner shared by two sides)
-  const geo = new THREE.BoxGeometry(W, 14, D, 70, 10, 82), p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3), nrm = geo.attributes.normal;
+  const geo = new THREE.BoxGeometry(W, 14, D, 70, 10, 89), p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3), nrm = geo.attributes.normal;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ex = Math.abs(Math.abs(x) - W / 2) < .01, ez = Math.abs(Math.abs(z) - D / 2) < .01;
     const wy = y - 7, t = smooth(0, 2.2, -wy);   // world y: 0 at the top edge
@@ -695,7 +752,7 @@ const PORTALS = [
   { game: 'orbit', name: 'Orbit Hop', tag: '🌀 ORBIT HOP', a: 0x7fd6a0, b: 0x8fa8ff, x: 21.5, z: 47, arcade: true },
   { game: 'skyfall', name: 'Skyfall', tag: '🌀 SKYFALL', a: 0xffb36b, b: 0xff8fb8, x: 6.5, z: 61, arcade: true },
   { game: 'cube', name: 'Gravity Cube', tag: '🌀 GRAVITY CUBE', a: 0xff8fe6, b: 0xb48cff, x: 21.5, z: 61, arcade: true },
-  { game: 'tube', name: 'Gravity Tube', tag: 'GRAVITY TUBE', a: 0xff5fd2, b: 0x9b6bff, x: 20, z: -72.1, y: .02, face: 0 },
+  { game: 'tube', name: 'Gravity Tube', tag: 'GRAVITY TUBE', a: 0xff5fd2, b: 0x9b6bff, x: 20, z: -94.1, y: .02, face: 0 },
 ];
 function swirlTex(a, b) {
   const hex = n => '#' + n.toString(16).padStart(6, '0');
@@ -797,6 +854,7 @@ let taytumAt = 150;
 let FOAM = null;   // the line of foam where the waves come in on the beach
 const TREES = [], LAMPS = [];
 const MS = { x: 92, z: -24, R: 7.9 };   // the Middle School's rotunda: its middle and radius
+const ESTATE = { x: 91.9, z: 53.2, rot: -Math.PI / 2, x0: 39, x1: 105, z0: 40.3, z1: 65.7 };   // Arduan's estate: his house's lot, and how it's turned
 const MS_CAM = [], MS_SPIN = [];   // its camera walls, and the gold ring that turns over its dome
 let MS_ORB = null;   // the ball floating over the courtyard fountain
 const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buildings, for the camera and for where()
@@ -805,7 +863,7 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
   // the land: a plateau over the sea
   buildLand(G);
   town.houses = new THREE.Group(); G.add(town.houses);
-  walk(town, -30, 178, -96, 150);
+  walk(town, -30, 178, -118, 150);
   // the sea, far below, all round
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2), SEA);
   sea.position.y = -11; sea.receiveShadow = false; G.add(sea);
@@ -821,16 +879,18 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
 
   // ---- the top street, north of road A
   // the High School is Celedonia Academy: the real one, built by academy.js. Its front doors face road A.
-  { const A = new THREE.Group(), AT = { x: 20, y: .02, z: -26.6 }; A.position.set(AT.x, AT.y, AT.z); G.add(A);
+  { const A = new THREE.Group(), AT = { x: 20, y: .02, z: -48.6 }; A.position.set(AT.x, AT.y, AT.z); G.add(A);   // set back from road A, behind its car park
     ACADEMY = buildAcademy(A, { town: true });
     ACADEMY_COL.forEach(b => solid(town, b.x0 + AT.x, b.x1 + AT.x, b.z0 + AT.z, b.z1 + AT.z, b.y0 + AT.y, b.y1 + AT.y));
     ACADEMY_CAM.forEach(m => CAM_MESHES.push(m));
     mergeStatic(A, [...ACADEMY_SPIN, ACADEMY.armillary, ...ACADEMY.labFloat.map(f => f.o)]);
-    box(G, 8, .04, 6, mat(0xd9d3c6, { map: T.paving }), 20, 0, -5, false); }
+    parkingLot(-1, 41, -28.6, 18, 22, 'Celedonia Academy');
+    box(G, 14, .04, 2.2, mat(0xd9d3c6, { map: T.paving }), 20, 0, -29.6, false); }
   // the two buildings
   tower(town, 50, -24, 12, 30, 26, '#e7ecef', true); sign(G, 'Building', '#d8e6f2', 50, 29, -9, 1.1);
   tower(town, 65, -24, 12, 30, 32, '#dde6e4', false); sign(G, 'Building', '#d8e6f2', 65, 35, -9, 1.1);
-  buildMiddleSchool();
+  setBack(-22, buildMiddleSchool); MS.z -= 22;
+  parkingLot(74, 110, -27.5, 90, 94, 'Middle School');
   buildCafe();
   // a narrow shop next to the café, windows stacked up its front, as on the map
   { const S = new THREE.Group(); S.position.set(127.5, 0, -19); town.houses.add(S);
@@ -867,7 +927,7 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
   const free = new Set();
   const rows = [
     { key: 'b1n', z: 11, rot: Math.PI, x0: 28, x1: 172 }, { key: 'b1s', z: 23, rot: 0, x0: 28, x1: 172 },
-    { key: 'b2n', z: 47, rot: Math.PI, x0: 28, x1: 172, skip: [[44, 79]] }, { key: 'b2s', z: 59, rot: 0, x0: 28, x1: 172, skip: [[44, 79]] },
+    { key: 'b2n', z: 47, rot: Math.PI, x0: 28, x1: 172, skip: [[44, 101]] }, { key: 'b2s', z: 59, rot: 0, x0: 28, x1: 172, skip: [[44, 101]] },
     { key: 'b3n', z: 83, rot: Math.PI, x0: 6, x1: 172, skip: [[136, 173]] }, { key: 'b3s', z: 95, rot: 0, x0: 6, x1: 172, skip: [[96, 128], [136, 173]] },
     { key: 'b4n', z: 119, rot: Math.PI, x0: 6, x1: 130 },
   ];
@@ -892,7 +952,8 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
     });
   });
   // the big lots: Arduan's, facing third road, and a free one at the east end of third street
-  { const p = addPlot(town, 61.5, 53, 0, "Arduan's lot, Celedonia"); p.home = true; }
+  { const p = addPlot(town, ESTATE.x, ESTATE.z, ESTATE.rot, "Arduan's lot, Celedonia"); p.home = true; }
+  buildEstate();
   addPlot(town, 155, 89, Math.PI, 'Celedonia, third street');
   // the park at the west end of the first two blocks, with a pond
   for (let i = 0; i < 26; i++) TREES.push([4 + r() * 20, 6 + r() * 58, r()]);
@@ -921,13 +982,13 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
   mergeStatic(town.houses);
 
   town.zones.push(
-    { x0: -2, x1: 34, z0: -84, z1: -6, name: 'Celedonia Academy' }, { x0: 42, x1: 72, z0: -42, z1: -6, name: 'The top street' },
-    { x0: 74, x1: 110, z0: -74, z1: -6, name: 'The Middle School' }, { x0: 111, x1: 125, z0: -31, z1: -6, name: 'The café' },
+    { x0: -2, x1: 42, z0: -28.6, z1: -6, name: 'The Academy car park' }, { x0: -2, x1: 42, z0: -106, z1: -28.6, name: 'Celedonia Academy' }, { x0: 42, x1: 72, z0: -42, z1: -6, name: 'The top street' },
+    { x0: 74, x1: 110, z0: -27.5, z1: -6, name: 'The Middle School car park' }, { x0: 74, x1: 110, z0: -96, z1: -27.5, name: 'The Middle School' }, { x0: 111, x1: 125, z0: -31, z1: -6, name: 'The café' },
     { x0: 136, x1: 170, z0: -40, z1: -6, name: 'The ice skating rink' }, { x0: 2, x1: 26, z0: 4, z1: 66, name: 'The park' },
     { x0: 134, x1: 178, z0: 112, z1: 150, name: "Lilith and Brayden's mansion" },
     { x0: -30, x1: -10, z0: 4, z1: 30, name: "Mr. Walker's apartments" },
     { x0: -90, x1: -59, z0: 138, z1: 144, y1: -6, name: 'The jetty, out over the sea' }, { x0: -66, x1: -28, z0: 110, z1: 180, y1: -6, name: 'The beach' }, { x0: -48, x1: 124, z0: 146, z1: 180, y1: -6, name: 'The beach' },
-    { x0: -42, x1: -35.5, z0: 40, z1: 127, name: 'The boardwalk, on the way down to the sea' }, { x0: -36, x1: -30, z0: -90, z1: 146, name: 'The boardwalk along the cliff' },
+    { x0: -42, x1: -35.5, z0: 40, z1: 127, name: 'The boardwalk, on the way down to the sea' }, { x0: -36, x1: -30, z0: -112, z1: 146, name: 'The boardwalk along the cliff' },
   );
   town.spawn = { x: 60, z: 69, yaw: 0 };
 })();
@@ -1050,6 +1111,59 @@ function plantLamps(b, list) {
   b.group.add(pole, head);
 }
 
+// build something as usual, then set everything it made back from the road by dz (the Middle School is drawn where
+// it first stood, by road A; it now stands behind its car park)
+function setBack(dz, build) {
+  const n = { h: town.houses.children.length, g: town.group.children.length, b: town.boxes.length, z: town.zones.length, t: TREES.length, l: LAMPS.length };
+  build();
+  [...town.houses.children.slice(n.h), ...town.group.children.slice(n.g)].forEach(o => { o.position.z += dz; });
+  [...town.boxes.slice(n.b), ...town.zones.slice(n.z)].forEach(s => { s.z0 += dz; s.z1 += dz; });
+  [...TREES.slice(n.t), ...LAMPS.slice(n.l)].forEach(t => { t[1] += dz; });
+}
+// ---- a car park in front of a school: from road A (z -6) back to z0, rows of bays either side of a walk up the
+// middle to the front doors, with the aisles opening onto the road, planted islands, lamps and cars parked here and there
+function car(g, x, z, yaw, color) {
+  const c = new THREE.Group(); c.position.set(x, 0, z); c.rotation.y = yaw; g.add(c);
+  const body = new THREE.Mesh(geoOf('carBody', () => new RoundedBoxGeometry(1.86, .72, 4.5, 3, .28)), mat(color, { roughness: .22, metalness: .55 }));
+  body.position.y = .66; body.castShadow = true; c.add(body);
+  const cab = new THREE.Mesh(geoOf('carCab', () => new RoundedBoxGeometry(1.66, .6, 2.5, 3, .26)), mat(0x1c252e, { roughness: .08, metalness: .6 }));
+  cab.position.set(0, 1.18, -.15); cab.castShadow = true; c.add(cab);
+  [[-.86, 1.45], [.86, 1.45], [-.86, -1.45], [.86, -1.45]].forEach(([wx, wz]) => {
+    const w = new THREE.Mesh(geoOf('wheel', () => new THREE.CylinderGeometry(.34, .34, .26, 18).rotateZ(Math.PI / 2)), mat(0x16181b, { roughness: .8 })); w.position.set(wx, .34, wz); c.add(w); });
+  [-.6, .6].forEach(dx => { const l = bx(c, .42, .1, .04, LIT, dx, .78, 2.26); l.castShadow = false; const t = bx(c, .42, .1, .04, mat(0xc0303a, { emissive: 0x8a1018, emissiveIntensity: .6 }), dx, .78, -2.26); t.castShadow = false; });
+}
+function parkingLot(x0, x1, z0, wx0, wx1, name) {
+  const G = town.houses, z1 = -6, r = rng(Math.round(x0 * 7 + 3)), BAY = 2.7, DEEP = 5.2;
+  const CAR_COLORS = [0xf4f4f2, 0xf4f4f2, 0xc9ccd1, 0x2a2d33, 0x1f3a5f, 0x8f9e8b, 0xa9cbe0, 0xd9c7a8, 0x7a2e2e, 0x4b5563];
+  const tar = mat(0x3d4046, { roughness: .88 }), line = mat(0xf4f2ea, { roughness: .6 }), kerb = mat(0xe9e6df, { roughness: .5 });
+  box(G, x1 - x0, .045, z1 - z0, tar, (x0 + x1) / 2, 0, (z0 + z1) / 2, false);
+  // the walk up the middle to the doors, lined with low hedges
+  box(G, wx1 - wx0, .07, z1 - z0, mat(0xd9d3c6, { map: T.paving }), (wx0 + wx1) / 2, 0, (z0 + z1) / 2, false);
+  [wx0 - .25, wx1 + .25].forEach(x => { box(G, .5, .55, z1 - z0 - 2, VILLA_MT.hedge, x, 0, (z0 + z1) / 2 - 1); solid(town, x - .25, x + .25, z0 + 1, z1 - 1, 0, .55); });
+  // a kerb and a planted bank along the back, by the school
+  box(G, x1 - x0, .16, 1.6, kerb, (x0 + x1) / 2, 0, z0 + .8);
+  [[x0, wx0 - .5], [wx1 + .5, x1]].forEach(([a, b]) => {
+    for (let x = a + .8; x < b - .5; x += 1.1) shrub(G, x, z0 + .8, .34 + r() * .14, .16);
+    // each side: bays along both edges, an aisle down the middle that opens onto the road
+    const mid = (a + b) / 2, rows = [[a + .4, 1], [b - .4, -1]];   // bay rows: their outer edge, and which way the bays run
+    const zA = z0 + 3.4, zB = z1 - .6, n = Math.floor((zB - zA) / BAY);
+    rows.forEach(([edge, dir]) => {
+      const xi = edge + dir * DEEP;
+      for (let i = 0; i <= n; i++) { const z = zA + i * BAY; box(G, DEEP, .012, .12, line, edge + dir * DEEP / 2, .045, z, false); }
+      box(G, .12, .012, n * BAY, line, xi, .045, zA + n * BAY / 2, false);
+      for (let i = 0; i < n; i++) if (r() < .72) {
+        const cz = zA + (i + .5) * BAY, cx = edge + dir * (DEEP / 2 + .1);
+        car(G, cx, cz, dir > 0 ? -Math.PI / 2 : Math.PI / 2, CAR_COLORS[r() * CAR_COLORS.length | 0]);
+        solid(town, cx - 2.25, cx + 2.25, cz - .95, cz + .95, 0, 1.5);
+      }
+    });
+    // arrows painted in the aisle, and a lamp at each end of it
+    for (let z = zA + 2; z < zB - 2; z += 7) { const ar = bx(G, .14, .012, 1.6, line, mid, .045, z); const h1 = bx(G, .14, .012, .7, line, mid - .22, .045, z - .7); h1.rotation.y = -.6; const h2 = bx(G, .14, .012, .7, line, mid + .22, .045, z - .7); h2.rotation.y = .6; }
+    LAMPS.push([a + .4, z0 + 2.2], [b - .4, z0 + 2.2]);
+    TREES.push([a + .6, z0 + .8, r() * .7], [b - .6, z0 + .8, r() * .7]);
+  });
+  sign(town.group, name + ' parking', '#cfe3ff', (x0 + wx0) / 2, 3.2, z1 - .4, .75);
+}
 // ---- the Middle School: Celedonia Academy's little sister. The same white, gold light and navy banners, but laid out
 // its own way: a round glass rotunda you walk into (the lobby, under a glass dome with a gold ring floating over it),
 // and two-storey classroom wings that wrap round a courtyard behind it, with bright coloured fins between the windows,
@@ -1259,6 +1373,92 @@ function taytumHouse() {
 }
 
 // ---- Lilith and Brayden's mansion: three stories, elegant light blue, gold and white, organic futuristic shapes
+// ---- Arduan's estate: the house with the gardens and the long drive it had when it was first built in 3D. The lot
+// runs the length of the block between second and third roads, so the house is turned side-on at its east end, and
+// the marble drive runs from his garage the whole way down the lot, then curves round to the gates on third road.
+// The planters, cypresses, flower beds and blossom trees are the first garden's, in the same places by the house.
+function buildEstate() {
+  const G = town.houses, M = VILLA_MT, r = rng(612);
+  // the first garden's coordinates (villa x and z, front door to +z) to the town's
+  const V = (vx, vz) => [ESTATE.x - (vz - VC.z), ESTATE.z + (vx - VC.x)];
+  const rect = (x0, z0, x1, z1, y0, y1, m, hard = true) => {   // a block from x0..x1, z0..z1, in town coordinates
+    box(G, x1 - x0, y1 - y0, z1 - z0, m, (x0 + x1) / 2, y0, (z0 + z1) / 2);
+    if (hard) solid(town, x0, x1, z0, z1, y0, y1);
+  };
+  const ball = (x, y, z, rad, m, sy = 1) => { const b = new THREE.Mesh(geoOf('ball', () => new THREE.IcosahedronGeometry(1, 2)), m); b.position.set(x, y, z); b.scale.set(rad, rad * sy, rad); b.castShadow = true; b.receiveShadow = true; G.add(b); };
+  const marble = mat(0xefece6, { roughness: .25 }), stone = mat(0xf4f2ec, { roughness: .35 });
+  // the drive: a ribbon of white marble, 5.8 m wide
+  { const pts = [], W2 = 2.9;
+    for (let x = 86.5; x > 54; x -= 1) pts.push([x, 48.4]);
+    for (let i = 0; i <= 24; i++) { const a = -Math.PI / 2 - i / 24 * Math.PI / 2; pts.push([54 + Math.cos(a) * 8, 56.4 + Math.sin(a) * 8]); }
+    for (let z = 57.4; z <= 66.4; z += 1) pts.push([46, z]);
+    const P = [], UV = [], I = []; let L = 0;
+    pts.forEach(([x, z], i) => {
+      const [ax, az] = pts[Math.max(0, i - 1)], [bx2, bz] = pts[Math.min(pts.length - 1, i + 1)];
+      let tx = bx2 - ax, tz = bz - az; const tl = Math.hypot(tx, tz); tx /= tl; tz /= tl;
+      if (i) L += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
+      P.push(x - tz * W2, .035, z + tx * W2, x + tz * W2, .035, z - tx * W2); UV.push(0, L / 3, 2, L / 3);
+      if (i) { const k = i * 2; I.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+    });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); geo.setIndex(I); geo.computeVertexNormals();
+    if (geo.attributes.normal.getY(0) < 0) { const n = geo.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); geo.index.array.reverse(); }
+    const t = T.paving.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true;
+    const drive = new THREE.Mesh(geo, mat(0xf3f0ea, { map: t, roughness: .3 })); drive.receiveShadow = true; G.add(drive); }
+  // the front path from the porch, and a round fountain court where it meets the drive
+  box(G, 21.4, .04, 2.6, marble, 72.5, 0, 53.5, false);
+  const FX = 61.5, FZ = 57;
+  disc(G, 3.6, 0, .05, marble, FX, FZ);
+  disc(G, 1.9, 0, .55, stone, FX, FZ); disc(G, 1.95, .53, .05, GLOW, FX, FZ);
+  { const water = new THREE.Mesh(new THREE.CircleGeometry(1.78, 40).rotateX(-Math.PI / 2), mat(0x7fc8e2, { roughness: .05, metalness: .4, emissive: 0x24607a, emissiveIntensity: .3 })); water.position.set(FX, .57, FZ); G.add(water);
+    cyl(G, .18, .3, 1.3, stone, FX, .57, FZ, 16); const top = new THREE.Mesh(new THREE.SphereGeometry(.32, 20, 12), GOLD); top.position.set(FX, 1.95, FZ); G.add(top); }
+  solid(town, FX - 1.9, FX + 1.9, FZ - 1.9, FZ + 1.9, 0, .55);
+  [[FX - 3.1, FZ + 2.6, Math.PI * .78], [FX + 3.1, FZ + 2.6, -Math.PI * .78]].forEach(([x, z, a]) => {   // two white benches facing the fountain
+    const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = a; G.add(b);
+    box(b, 1.8, .08, .55, stone, 0, .42, 0); box(b, 1.8, .5, .07, stone, 0, .5, -.26); [-.75, .75].forEach(dx => box(b, .08, .42, .5, stone, dx, 0, 0)); });
+  // flowering shrubs: a mound of small leaves dotted with white (or pink) flowers, as in the first garden
+  const blooms = (x0, z0, x1, z1, y, n, pink) => {
+    for (let i = 0; i < n; i++) { const x = x0 + (x1 - x0) * r(), z = z0 + (z1 - z0) * r(), k = .24 + r() * .16;
+      ball(x, y + k * .6, z, k, M.leaf2, .75);
+      for (let j = 0; j < 3; j++) ball(x + (r() - .5) * k * 1.3, y + k * (.9 + r() * .4), z + (r() - .5) * k * 1.3, .09 + r() * .04, pink && r() < .5 ? M.blossom : M.bloom); }
+  };
+  // a neat garden tree, its round crown green or in pink blossom
+  const gardenTree = (x, z, s, m) => {
+    cyl(G, .08 * s, .13 * s, 2.4 * s, mat(0x8a7560, { map: TREE_T.bark }), x, 0, z, 9); solid(town, x - .2, x + .2, z - .2, z + .2, 0, 2.4 * s);
+    ball(x, 2.8 * s, z, 1.0 * s, m, .9); ball(x + .55 * s, 3.05 * s, z + .2 * s, .72 * s, m); ball(x - .5 * s, 3.15 * s, z - .3 * s, .68 * s, m); ball(x + .1 * s, 3.5 * s, z + .35 * s, .6 * s, m);
+  };
+  // the box-hedge planters full of white flowers, each round a little tree
+  const planter = (x0, z0, x1, z1, tree) => {
+    const t = .35, h = .55;
+    rect(x0, z0, x1, z0 + t, 0, h, M.hedge); rect(x0, z1 - t, x1, z1, 0, h, M.hedge); rect(x0, z0 + t, x0 + t, z1 - t, 0, h, M.hedge); rect(x1 - t, z0 + t, x1, z1 - t, 0, h, M.hedge);
+    box(G, x1 - x0 - 2 * t, .2, z1 - z0 - 2 * t, mat(0x5b4a3a, { roughness: 1 }), (x0 + x1) / 2, 0, (z0 + z1) / 2, false);
+    blooms(x0 + t + .25, z0 + t + .25, x1 - t - .25, z1 - t - .25, .2, Math.round((x1 - x0) * (z1 - z0) * 1.1), r() < .4);
+    if (tree) gardenTree((x0 + x1) / 2, (z0 + z1) / 2, .9, tree);
+  };
+  // the first garden's four, either side of the drive and the path by the house (villa z 19.6–23.6 and 25.4–29.4)
+  [[19.6, 23.6], [25.4, 29.4]].forEach(([c, d], j) => { const [xa] = V(0, d), [xb] = V(0, c);
+    planter(xa, 55.7, xb, 61.3, j ? M.blossom : M.leaf); planter(xa, 41.5, xb, 45.1, j ? M.leaf : M.blossom); });
+  // and more down the drive, and in the garden by the gates
+  planter(66.8, 55.7, 70.8, 61.3, false); planter(66.8, 41.5, 70.8, 45.1, M.blossom); planter(60.8, 41.5, 64.8, 45.1, M.leaf); planter(54.6, 41.5, 58.6, 45.1, false);
+  planter(40.4, 41.5, 44.6, 45.1, M.blossom); planter(40.4, 46.6, 44.6, 50.2, false);
+  // white shrubs between the drive and the path
+  for (let x = 63; x < 83; x += 2.6) blooms(x, 51.5, x + 2, 52, 0, 3, x > 75);
+  // the cypresses: tall, dark and slim, in an avenue down the drive and either side of the gates
+  [77.6, 71.8, 65.8, 59.7].forEach(x => TREES.push([x, 43.3, .9]));
+  [[50.5, 45.3], [42.2, 54], [42.2, 60], [49.8, 61.6], [65.6, 62.8], [57.4, 62.8], [83.6, 62.9]].forEach(([x, z], i) => TREES.push([x, z, .86 + i % 3 * .03]));
+  // blossom trees, and a green one, round the lawns
+  [[43, 52.6, 1.2, M.blossom], [52.2, 62.4, 1.1, M.blossom], [40.9, 63.2, .95, M.leaf], [73.7, 63.3, .9, M.blossom]].forEach(([x, z, s, m]) => gardenTree(x, z, s, m));
+  // the hedge round it all, with the gates on third road
+  rect(ESTATE.x0, 40.3, ESTATE.x1, 41, 0, .95, M.hedge); rect(ESTATE.x0, 41, ESTATE.x0 + .7, 65, 0, .95, M.hedge); rect(ESTATE.x1 - .7, 41, ESTATE.x1, 65, 0, .95, M.hedge);
+  rect(ESTATE.x0, 65, 42.15, 65.7, 0, .95, M.hedge); rect(49.85, 65, ESTATE.x1, 65.7, 0, .95, M.hedge);
+  [42.6, 49.4].forEach(x => {   // the gate posts: white, with a gold lamp on top
+    rect(x - .45, 64.9, x + .45, 65.8, 0, 2.4, stone); box(G, 1.05, .12, 1.05, stone, x, 2.4, 65.35, false);
+    const l = new THREE.Mesh(new THREE.SphereGeometry(.24, 16, 10), GLOW); l.position.set(x, 2.75, 65.35); G.add(l);
+  });
+  sign(town.group, "Arduan's house", '#7fd3ff', 46, 4.2, 66.2, .9);
+  // garden lamps along the drive
+  for (let x = 59; x < 86; x += 9) LAMPS.push([x, 51.75]);
+  town.zones.push({ x0: ESTATE.x0, x1: ESTATE.x1, z0: ESTATE.z0, z1: ESTATE.z1, name: "Arduan's garden" });
+}
 function blob(rx, rz, seed, n = 9) {
   const r = rng(seed), pts = [];
   for (let i = 0; i < n; i++) { const a = i / n * TAU, k = .86 + r() * .2; pts.push(new V2(Math.cos(a) * rx * k, Math.sin(a) * rz * k)); }
@@ -1301,14 +1501,14 @@ function buildBoardwalk() {
   const planks = (len) => { const t = T.planks.clone(); t.needsUpdate = true; t.repeat.set(1, len / 4); t.rotation = Math.PI / 2; return mat(0xffffff, { map: t, roughness: .85 }); };
   const rail = mat(0xf2f0ea), post = mat(0x6e5640, { map: T.rock, roughness: 1 });
   // along the top of the cliff
-  box(G, 5.5, .3, 236, planks(236), -32.75, -.3, 28);
-  walk(town, -35.5, -30, -90, 146);
+  box(G, 5.5, .3, 258, planks(258), -32.75, -.3, 17);
+  walk(town, -35.5, -30, -112, 146);
   // its sea-side rail, with a gap at the top of the way down (z 40 to 46)
-  [[-90, 40], [46, 146]].forEach(([z0, z1]) => { box(G, .1, .1, z1 - z0, rail, -35.4, 1, (z0 + z1) / 2); solid(town, -35.6, -35.3, z0, z1, 0, 1.05); });
-  [[-90, -89.8], [145.8, 146]].forEach(([z0, z1]) => solid(town, -35.6, -30, z0, z1, 0, 1.05));
-  for (let z = -88; z <= 144; z += 4) if (z < 40 || z > 46) box(G, .1, 1, .1, rail, -35.4, 0, z);
-  for (let z = -86; z <= 142; z += 12) { cyl(G, .25, .25, 11, post, -34.8, -11.3, z, 8); if (z > 124) solid(town, -35.05, -34.55, z - .25, z + .25, -11, -.3); }
-  for (let z = -80; z <= 140; z += 22) LAMPS.push([-35, z]);
+  [[-112, 40], [46, 146]].forEach(([z0, z1]) => { box(G, .1, .1, z1 - z0, rail, -35.4, 1, (z0 + z1) / 2); solid(town, -35.6, -35.3, z0, z1, 0, 1.05); });
+  [[-112, -111.8], [145.8, 146]].forEach(([z0, z1]) => solid(town, -35.6, -30, z0, z1, 0, 1.05));
+  for (let z = -110; z <= 144; z += 4) if (z < 40 || z > 46) box(G, .1, 1, .1, rail, -35.4, 0, z);
+  for (let z = -110; z <= 142; z += 12) { cyl(G, .25, .25, 11, post, -34.8, -11.3, z, 8); if (z > 124) solid(town, -35.05, -34.55, z - .25, z + .25, -11, -.3); }
+  for (let z = -102; z <= 140; z += 22) LAMPS.push([-35, z]);
 
   // ---- the way down to the sea: off the boardwalk at the end of second street, a landing, then a long gentle ramp
   // down the face of the cliff to a beach at the bottom, and a jetty out over the water
@@ -1670,7 +1870,7 @@ const DESTS = () => [
   { group: 'Celedonia', items: [
     { label: "Arduan's house", sub: homePlot.label, get: () => { const d = doorOf(); return { body: d.body, x: d.x + Math.sin(d.yaw) * 3, z: d.z + Math.cos(d.yaw) * 3, yaw: d.yaw }; } },
     { label: 'The Gravity Arcade', sub: 'the game portals, in the park', body: town, x: ARCADE_C.x, z: ARCADE_C.z + 3, yaw: 0 },
-    { label: 'The Gravity Tube portal', sub: 'at the end of the Academy atrium', body: town, x: 20, y: .02, z: -67, yaw: 0 },
+    { label: 'The Gravity Tube portal', sub: 'at the end of the Academy atrium', body: town, x: 20, y: .02, z: -89, yaw: 0 },
     { label: 'The café', sub: 'the top street', body: town, x: 119, z: -3, yaw: 0 },
     { label: 'Celedonia Academy', sub: 'the High School, on the top street', body: town, x: 20, z: -3, yaw: 0 },
     { label: 'The Middle School', sub: 'the top street', body: town, x: 92, z: -3, yaw: 0 },
@@ -1750,7 +1950,7 @@ function act() {
   }
   if (P.body === town && Math.hypot(P.p.x + 21, P.p.z - 29) < 4) return toast("Walk right in: the doors are open. Take the stairs, or the lift at the back, up to Mr. Walker's flat");
   if (P.body === town && Math.hypot(P.p.x - 157.3, P.p.z - 117) < 5) return toast("Walk right in: the front doors are open. Lilith's room is at the top of the stairs on the right, Brayden's on the left");
-  if (P.body === town && Math.abs(P.p.x - 20) < 8 && P.p.z > -12 && P.p.z < -2) return toast('Walk right in: the Academy doors are open');
+  if (P.body === town && Math.abs(P.p.x - 20) < 8 && P.p.z > -36 && P.p.z < -26) return toast('Walk right in: the Academy doors are open');
   toast(moving ? 'Stand on a glowing free plot and press E to move his house there' : "Walk in Arduan's front door and up the stairs to his room");
 }
 
@@ -1874,14 +2074,14 @@ function click(e) {
 // ---------------------------------------------------------------- the map (the town, as on the notebook page)
 let mapOn = true;
 const mapC = $('map'), mg = mapC.getContext('2d');
-const MAP = { x0: -92, x1: 180, z0: -96, z1: 176 };
+const MAP = { x0: -103, x1: 191, z0: -118, z1: 176 };
 const mapBase = (() => {
   const c = document.createElement('canvas'); c.width = 488; c.height = 488; const g = c.getContext('2d');
   const sx = c.width / (MAP.x1 - MAP.x0), sz = c.height / (MAP.z1 - MAP.z0), R = (x0, x1, z0, z1) => [(x0 - MAP.x0) * sx, (z0 - MAP.z0) * sz, (x1 - x0) * sx, (z1 - z0) * sz];
   g.fillStyle = 'rgba(45,127,168,.85)'; g.beginPath(); g.roundRect(0, 0, c.width, c.height, 22); g.fill();
-  g.fillStyle = '#8fbf6a'; g.fillRect(...R(-30, 178, -96, 150));
+  g.fillStyle = '#8fbf6a'; g.fillRect(...R(-30, 178, -118, 150));
   g.fillStyle = '#ecd9a8'; g.beginPath(); beachShape(0).getPoints().forEach((p, i) => { const [x, z] = R(p.x, p.x, -p.y, -p.y); i ? g.lineTo(x, z) : g.moveTo(x, z); }); g.fill();
-  g.fillStyle = '#c9a77a'; g.fillRect(...R(-35.5, -30, -90, 146)); g.fillRect(...R(-41.5, -35.5, 40, 126));
+  g.fillStyle = '#c9a77a'; g.fillRect(...R(-35.5, -30, -112, 146)); g.fillRect(...R(-41.5, -35.5, 40, 126));
   g.fillStyle = '#4a4d52'; ROADS.forEach(r => g.fillRect(...R(...r)));
   g.fillStyle = '#f4efe6'; town.boxes.forEach(s => { if (s.y0 < 1 && s.y0 > -1) g.fillRect(...R(s.x0, s.x1, s.z0, s.z1)); });
   return c;
@@ -1907,7 +2107,7 @@ const qB = new THREE.Quaternion(), camRay = new THREE.Raycaster(); camRay.layers
 let hinted = false;
 function camWalls() {   // the walls near you that the camera shouldn't see through
   if (P.body === homePlot.body && bodyToVilla(P.p, tmp3).distanceTo(new V3(8, P.p.y, 8)) < 16) return villaCam;
-  if (P.body === town && P.p.x > -6 && P.p.x < 46 && P.p.z < -4 && P.p.z > -90) return CAM_MESHES;
+  if (P.body === town && P.p.x > -6 && P.p.x < 46 && P.p.z < -26 && P.p.z > -112) return CAM_MESHES;
   if (P.body === town && Math.hypot(P.p.x - MS.x, P.p.z - MS.z) < MS.R + .4) return MS_CAM;
   if (P.body === town) { const e = estateAt(); if (e) return e.cam; }
   return null;
@@ -2008,8 +2208,8 @@ function step(dt, t) {
   light += (want - light) * damp(dt, 1.6);
   const A = LIGHT.normal, B = LIGHT.upside;
   ['top', 'mid', 'low'].forEach((u, i) => skyMat.uniforms[u].value.lerpColors(A.sky[i], B.sky[i], light));
-  skyMat.uniforms.up.value.set(0, 1, 0).applyQuaternion(dispQ);
-  sun.color.lerpColors(A.sun, B.sun, light); hemi.color.lerpColors(A.hemiTop, B.hemiTop, light); hemi.groundColor.lerpColors(A.hemiLow, B.hemiLow, light);
+  skyMat.uniforms.up.value.set(0, 1, 0).applyQuaternion(dispQ); skyMat.uniforms.uSun.value.copy(SUN_DIR).applyQuaternion(dispQ); skyMat.uniforms.uTime.value = reduceMotion ? 0 : t;
+  sun.color.lerpColors(A.sun, B.sun, light); skyMat.uniforms.uSunCol.value.copy(sun.color); hemi.color.lerpColors(A.hemiTop, B.hemiTop, light); hemi.groundColor.lerpColors(A.hemiLow, B.hemiLow, light);
   scene.fog.color.lerpColors(A.fog, B.fog, light); renderer.setClearColor(scene.fog.color);
   hemi.position.set(0, 1, 0).applyQuaternion(dispQ);
   SEA.uniforms.uSun.value.copy(SUN_DIR).applyQuaternion(dispQ); SEA.uniforms.uTime.value = reduceMotion ? 0 : t;
@@ -2023,11 +2223,11 @@ function step(dt, t) {
   animatePortals(t); checkPortals(dt);
   if (FOAM && !reduceMotion) { const w = Math.sin(t * 1.1); FOAM.material.opacity = .3 + w * .16; }
   // the Academy's armillary, stars and floating lab things turn, as on its own page
-  if (MS_ORB && Math.hypot(camera.position.x - MS.x, camera.position.z + 40) < 140) {
+  if (MS_ORB && Math.hypot(camera.position.x - MS.x, camera.position.z - MS.z) < 140) {
     MS_SPIN.forEach(o => { o.rotation.y += dt * .35; o.children[1].rotation.y -= dt * .6; });
     MS_ORB.position.y = 2.3 + Math.sin(t * 1.3) * .35; MS_ORB.rotation.y += dt * .5;
   }
-  if (ACADEMY && Math.hypot(camera.position.x - 20, camera.position.z + 50) < 120) {
+  if (ACADEMY && Math.hypot(camera.position.x - 20, camera.position.z + 72) < 120) {
     ACADEMY_SPIN.forEach((o, i) => { o.rotation.y += dt * (.25 + (i % 3) * .1); });
     ACADEMY.armillary.rotation.y += dt * .3; ACADEMY.armillary.children[0].rotation.z += dt * .4;
     ACADEMY.labFloat.forEach(f => { f.o.position.y = f.y + .25 + Math.sin(t * f.k + f.ph) * .3; if (f.spin) { f.o.rotation.x += dt * f.spin * .4; f.o.rotation.y += dt * f.spin; } else f.o.rotation.z = Math.sin(t * f.k * .7 + f.ph) * .25; });
@@ -2040,6 +2240,74 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 1 / 20), t = clock.elapsedTime;
   step(dt, t); renderer.render(scene, camera); requestAnimationFrame(frame);
 }
+
+// ---------------------------------------------------------------- every plant made real
+// The town's trees are real, but the older plants (the round shrubs in planters, the box hedges, the cone cypresses
+// and the blobs of flowers in the house's garden, the Academy and the mansion) were plain green shapes. Each of them is
+// kept as the dark, shady middle of the plant, and covered all over with sprays of leaves (or flowers), like the trees.
+const FOLIAGE = new Map([   // material → [card texture, card size in metres, tint, the colour its middle turns]
+  [LEAFY, ['box', .34, [.95, 1, .88], 0x2c4825]],
+  [ACAD_MT.leaf, ['spray', .34, [.95, 1, .88], 0x2c4825]], [ACAD_MT.leaf2, ['spray', .3, [1.08, 1.1, .9], 0x35552b]], [ACAD_MT.ivy, ['spray', .2, [.85, .95, .8], 0x2a4323]],
+  [VILLA_MT.leaf, ['spray', .36, [.95, 1, .88], 0x2c4825]], [VILLA_MT.leaf2, ['box', .3, [1.05, 1.08, .92], 0x35552b]],
+  [VILLA_MT.hedge, ['box', .42, [.8, .9, .76], 0x1f3a1c]], [VILLA_MT.cypress, ['spray', .44, [.62, .74, .62], 0x1c331a]],
+  [VILLA_MT.blossom, ['bloom', .32, [1, .74, .84], 0x7a4f5a]], [VILLA_MT.bloom, ['bloom', .2, [1, 1, .98], null]],
+]);
+const foliageMats = {};
+function foliageMat(tex) {
+  return foliageMats[tex] ||= new THREE.MeshStandardMaterial({ map: TREE_T[tex], alphaTest: .5, side: THREE.DoubleSide, vertexColors: true, roughness: .8 });
+}
+FOLIAGE.forEach(([, , , core], m) => { if (core === null) m.visible = false; else { m.color.set(core).multiplyScalar(1.6); m.map = T.leaf; m.roughness = 1; m.metalness = 0; m.needsUpdate = true; } });
+function foliate(root, skip = []) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), mm = new THREE.Matrix4(), skipSet = new Set(skip), r = rng(4242);
+  const out = {}, A = new V3(), B = new V3(), C = new V3(), n = new V3(), p = new V3(), e1 = new V3(), e2 = new V3(), upv = new V3(0, 1, 0);
+  (function walk(o, shown) {
+    if (skipSet.has(o)) return;
+    shown = shown && o.visible;
+    if (o.isMesh && shown && !o.isInstancedMesh && (o.layers.mask & 1) && FOLIAGE.has(o.material)) {
+      const [tex, size, tint] = FOLIAGE.get(o.material), g = o.geometry, pos = g.attributes.position, idx = g.index;
+      const T_ = out[tex] ||= { P: [], N: [], UV: [], C: [], I: [] };
+      mm.multiplyMatrices(inv, o.matrixWorld);
+      const dens = 4.4 / (size * size), tris = idx ? idx.count / 3 : pos.count / 3;
+      for (let t = 0; t < tris; t++) {
+        const ia = idx ? idx.getX(t * 3) : t * 3, ib = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, ic = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+        A.fromBufferAttribute(pos, ia).applyMatrix4(mm); B.fromBufferAttribute(pos, ib).applyMatrix4(mm); C.fromBufferAttribute(pos, ic).applyMatrix4(mm);
+        e1.subVectors(B, A); e2.subVectors(C, A); n.crossVectors(e1, e2); const area = n.length() / 2; if (area < 1e-6) continue; n.normalize();
+        if (n.y < -.6) continue;   // underneath, where nobody looks
+        let k = area * dens; k = Math.floor(k) + (r() < k % 1 ? 1 : 0);
+        for (let i = 0; i < k; i++) {
+          let u = r(), v = r(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+          p.copy(A).addScaledVector(e1, u).addScaledVector(e2, v);
+          const hs = size * (.7 + r() * .6) / 2;
+          p.addScaledVector(n, hs * .35);
+          const nr = n.clone().add(new V3(r() - .5, r() - .5, r() - .5).multiplyScalar(1.4)).normalize();
+          const ta = new V3().crossVectors(nr, Math.abs(nr.y) > .9 ? new V3(1, 0, 0) : upv).normalize(), tb = new V3().crossVectors(nr, ta);
+          const a = r() * TAU, ca = Math.cos(a), sa = Math.sin(a);
+          const tt = ta.clone().multiplyScalar(ca).addScaledVector(tb, sa).multiplyScalar(hs), bb = ta.clone().multiplyScalar(-sa).addScaledVector(tb, ca).multiplyScalar(hs);
+          const ln = n.clone().lerp(upv, .3).normalize();   // lit as part of a rounded plant, not as a flat card
+          const lit = .62 + (n.y * .5 + .5) * .38 + (r() - .5) * .14, base = T_.P.length / 3;
+          [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]].forEach(([x, y, s0, t0]) => {
+            T_.P.push(p.x + tt.x * x + bb.x * y, p.y + tt.y * x + bb.y * y, p.z + tt.z * x + bb.z * y); T_.N.push(ln.x, ln.y, ln.z); T_.UV.push(s0, t0);
+            T_.C.push(lit * tint[0], lit * tint[1], lit * tint[2]);
+          });
+          T_.I.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+      }
+    }
+    o.children.forEach(c => walk(c, shown));
+  })(root, true);
+  let cards = 0;
+  Object.entries(out).forEach(([tex, d]) => {
+    if (!d.I.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(d.P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(d.N, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(d.UV, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(d.C, 3)); geo.setIndex(d.I);
+    const mesh = new THREE.Mesh(geo, foliageMat(tex)); mesh.castShadow = true; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; root.add(mesh);
+    cards += d.I.length / 6;
+  });
+  return cards;
+}
+{ let cards = foliate(villa); bodies.forEach(b => { cards += foliate(b.group, [villa]); }); if (params.has('debug')) console.log('foliage cards', cards); }
 
 // ---------------------------------------------------------------- start
 document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
