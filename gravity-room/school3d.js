@@ -168,7 +168,7 @@ CAST.forEach(k => {
   chars[k] = { k, rig, tag, p: new THREE.Vector3(s.x, s.y, s.z), v: new THREE.Vector3(), face: s.yaw, grounded: true, airJumps: 1, phase: 0, flip: 0,
     h: k === 'cat' ? .5 : 1.75, r: k === 'cat' ? .22 : PR, wander: Math.random() * 3, goal: null, inLab: false };
 });
-CAST.forEach(k => { if (PHOTO_SHEETS[k]) chars[k].sprite = new SpriteBody(scene, PHOTO_SHEETS[k]); });   // Arduan and Lilith walk as their photo cut-outs (see sprite3d.js)
+CAST.forEach(k => { if (PHOTO_SHEETS[k]) chars[k].sprite = new SpriteBody(scene, PHOTO_SHEETS[k]); });   // Arduan, Lilith and Lucio walk as their photo cut-outs (see sprite3d.js)
 let who = 'arduan';
 const me = () => chars[who];
 

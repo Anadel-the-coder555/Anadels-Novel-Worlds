@@ -1,7 +1,7 @@
 // Gravity Thief · photo cut-outs in 3D. A character drawn from walk sheets (front, back and side) on a flat card
 // that turns to face the camera; which sheet shows depends on which side of them the camera sees.
 // Used by the family house (house3d.js), the 3D races (race3d.js) and the walk-sheet demo (arduan.html).
-// Arduan and Lilith have sheets for every side (PHOTO_SHEETS).
+// Arduan, Lilith and Lucio have sheets for every side (PHOTO_SHEETS).
 import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
@@ -22,8 +22,15 @@ export const LILITH_SHEETS = {
   side: { src: 'lilith-walk.png', frames: 8, fw: 259, fh: 420, ax: 120, walk: [0, 1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .2 },   // facing right
 };
 
+// Lucio in his cap, bomber jacket and slip-ons. Every sheet: frame 0 stands, 1–6 walk both steps, 7 stands again.
+export const LUCIO_SHEETS = {
+  front: { src: 'lucio-front-walk.png', frames: 8, fw: 144, fh: 420, ax: 72, walk: [1, 2, 3, 4, 5, 6], idle: 0, stride: .22 },
+  back: { src: 'lucio-back-walk.png', frames: 8, fw: 150, fh: 420, ax: 75, walk: [1, 2, 3, 4, 5, 6], idle: 0, stride: .22 },
+  side: { src: 'lucio-side-walk.png', frames: 8, fw: 206, fh: 420, ax: 103, walk: [1, 2, 3, 4, 5, 6], idle: 0, stride: .22 },  // facing right
+};
+
 // who walks as a photo cut-out in 3D, and their sheets
-export const PHOTO_SHEETS = { arduan: ARDUAN_SHEETS, lilith: LILITH_SHEETS };
+export const PHOTO_SHEETS = { arduan: ARDUAN_SHEETS, lilith: LILITH_SHEETS, lucio: LUCIO_SHEETS };
 
 // which side of someone the camera sees: 'front', 'back' or 'side'; flip is true when they walk to the screen's left
 export function viewOf(face, from, camPos) {
