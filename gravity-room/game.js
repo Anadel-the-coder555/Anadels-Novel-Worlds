@@ -16,7 +16,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BOYS = {
   arduan: { name: 'Arduan', img: 'arduan-side-walk.png', frames: 8, fw: 181, fh: 420, ax: 90, cycle: 220, walk0: 1 },   // suede jacket: frame 0 stands, 1–7 walk both steps
   lucio:  { name: 'Lucio',  img: 'lucio-walk.png',  frames: 4, fw: 236, fh: 420, ax: 97, cycle: 120 },
-  lilith: { name: 'Lilith', img: 'lilith-walk.png', frames: 8, fw: 200, fh: 420, ax: 100, cycle: 102, h: 229, walk: [2, 1, 6, 3, 4, 5] },   // one step per loop, frame 0 stands; a head shorter than Arduan
+  lilith: { name: 'Lilith', img: 'lilith-yellow-side-walk.png', frames: 8, fw: 184, fh: 420, ax: 92, cycle: 92, h: 229, walk: [2, 4, 3, 5, 1] },   // yellow jacket; one step per loop, frame 0 stands; a head shorter than Arduan
   brayden: { name: 'Brayden', img: 'brayden-walk.png', frames: 8, fw: 279, fh: 420, ax: 135, cycle: 291 },   // Lilith's twin
   day:    { name: 'Day',    img: 'day-walk.png',    frames: 4, fw: 230, fh: 420, ax: 104, cycle: 236 },   // Arduan and Lucio's brother; 4 frames span both steps
   brennan: { name: 'Brennan', img: 'brennan-walk.png', frames: 8, fw: 237, fh: 420, ax: 115, cycle: 253 },   // Arduan's friend

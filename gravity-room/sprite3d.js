@@ -15,16 +15,15 @@ export const ARDUAN_SHEETS = {
   side: { src: 'arduan-side-walk.png', frames: 8, fw: 181, fh: 420, ax: 90, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .2 },    // suede jacket, facing right
 };
 
-// Lilith in her aqua suit and white boots, a head shorter than Arduan (height in metres; his are the default 1.86).
-// Front and back: frame 0 stands, 1–7 walk both steps. Side: frame 0 stands; one step loops 2 (heel strike), 1, 6,
-// 3 (back foot lifts), 4, 5 (swing through), so the planted foot slides steadily back. Frame 7 (standing) is unused.
-// Her yellow jacket sheets (lilith-yellow-front-walk.png, lilith-yellow-back-walk.png, same layout as these) are
-// ready for when her yellow side sheet arrives.
+// Lilith in her yellow jacket, white trousers and trainers, a head shorter than Arduan (height in metres; his are
+// the default 1.86). Front and back: frame 0 stands, 1–7 walk both steps. Side: frame 0 stands; one step loops
+// 2 (heel strike), 4, 3, 5 (back foot peels off and lifts), 1 (passing), so the planted foot slides steadily back.
+// Her aqua suit sheets (lilith-front-walk.png, lilith-back-walk.png, lilith-walk.png) are kept for another day.
 export const LILITH_SHEETS = {
   height: 1.7,
-  front: { src: 'lilith-front-walk.png', frames: 8, fw: 132, fh: 420, ax: 66, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .18 },
-  back: { src: 'lilith-back-walk.png', frames: 8, fw: 142, fh: 420, ax: 71, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .18 },
-  side: { src: 'lilith-walk.png', frames: 8, fw: 200, fh: 420, ax: 100, walk: [2, 1, 6, 3, 4, 5], idle: 0, stride: .123 },   // facing right; one step per loop
+  front: { src: 'lilith-yellow-front-walk.png', frames: 8, fw: 130, fh: 420, ax: 65, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .18 },
+  back: { src: 'lilith-yellow-back-walk.png', frames: 8, fw: 142, fh: 420, ax: 71, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .18 },
+  side: { src: 'lilith-yellow-side-walk.png', frames: 8, fw: 184, fh: 420, ax: 92, walk: [2, 4, 3, 5, 1], idle: 0, stride: .136 },   // facing right; one step per loop
 };
 
 // who walks as a photo cut-out in 3D, and their sheets
