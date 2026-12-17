@@ -1,7 +1,6 @@
 // Gravity Thief · the family house (the villa), as a kit of parts: its textures, materials and building blocks,
 // and buildWorld(), which builds the house, its garden and its street into whatever world setWorld() points at.
-// Shared by the family house page (house3d.js) and the town (town3d.js), so both show the very same house.
-// Moved here from house3d.js unchanged, apart from setWorld().
+// Used by the town (town3d.js): Celedonia is the one 3D world, and this is Arduan's house in it.
 import * as THREE from 'three';
 import { LOOKS, canvasTex, nameTag } from './cast3d.js';
 
@@ -71,15 +70,15 @@ function themed(color, o) {
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ roughness: .75, metalness: 0, ...themed(color, o) });
 const tmat = (map, o = {}) => new THREE.MeshStandardMaterial({ map, roughness: .8, ...themed(o.color ?? 0xffffff, o) });
 const makeMT = () => ({
-  plaster: mat(0xf7f4ee, { roughness: .35 }), inner: mat(0xf8f5ef), trim: mat(0xc9a66b, { metalness: .65, roughness: .3 }), dark: mat(0x2a2d33, { roughness: .5 }),
+  plaster: mat(0x8fa582, { roughness: .4 }), inner: mat(0xf8f5ef), trim: mat(0xc9a66b, { metalness: .65, roughness: .3 }), dark: mat(0x2a2d33, { roughness: .5 }),
   wood: tmat(T.wood), woodDark: mat(0x6b4a33), woodLight: mat(0xc99d6c), tile: tmat(T.tile, { roughness: .35 }),
   concrete: tmat(T.concrete), grass: tmat(T.grass, { roughness: 1 }), paving: tmat(T.paving), road: tmat(T.road),
   ceiling: mat(0xfbf8f3), glass: new THREE.MeshPhysicalMaterial({ color: 0xd4eef2, transparent: true, opacity: .16, roughness: .04, metalness: .15, depthWrite: false, side: THREE.DoubleSide }),
   metal: mat(0xb9bec4, { metalness: .8, roughness: .3 }), white: mat(0xf4f4f2, { roughness: .45 }), black: mat(0x18191c, { roughness: .4 }),
   counter: mat(0xe7e2d8, { roughness: .3 }), screen: mat(0x0b1630, { emissive: 0x2a6bd6, emissiveIntensity: .55, roughness: .2 }),
   lampGlow: mat(0xfff2d2, { emissive: 0xffd9a0, emissiveIntensity: 1.6 }), leaf: mat(0x4f8a45), leaf2: mat(0x6aa55a), trunk: mat(0x6e5038),
-  hedge: mat(0x35602f, { roughness: .9 }), roof: mat(0xf5f2ec, { roughness: .4 }),
-  gold: mat(0xf3d29a, { emissive: 0xffc067, emissiveIntensity: 1.5, roughness: .3 }), sage: mat(0x8f9e8b, { roughness: .45, metalness: .15 }),
+  hedge: mat(0x35602f, { roughness: .9 }), roof: mat(0xd3ddc9, { roughness: .4 }),
+  gold: mat(0xf3d29a, { emissive: 0xffc067, emissiveIntensity: 1.5, roughness: .3 }), sage: mat(0x6f8466, { roughness: .45, metalness: .15 }),
   marble: mat(0xefece6, { roughness: .25 }), cypress: mat(0x2f5a2c, { roughness: .9 }), blossom: mat(0xf2a9c6, { roughness: .9 }), bloom: mat(0xfbfbf6, { roughness: .8 }),
   spire: mat(0xf4f2f6, { roughness: .3, metalness: .1 }), spireGlass: mat(0x9fc8e8, { emissive: 0x6fb6e8, emissiveIntensity: .35, roughness: .2 }), solar: mat(0x1c2c4a, { metalness: .5, roughness: .25 }),
   windowsCity: new THREE.MeshStandardMaterial({ map: T.windows, emissive: 0xffffff, emissiveMap: T.windows, emissiveIntensity: .7, roughness: .4 }),

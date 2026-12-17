@@ -10,6 +10,8 @@
 import * as THREE from 'three';
 import { canvasTex } from './cast3d.js';
 import { MT, mat as freshMat, art, box, deco, trim, cyl, ball, picture, wall, slab, railing, roundRect, slabShape, glowEdge, railArc, uvScale, W } from './villa.js';
+// the family house's plaster is sage green (it's Arduan's colour); these buildings keep the kit's original white
+const PLASTER = freshMat(0xf7f4ee, { roughness: .35 });
 
 const TAU = Math.PI * 2;
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -21,7 +23,7 @@ const mat = (c, o = {}) => { const k = c + '|' + Object.entries(o).map(([a, v]) 
 // ---------------------------------------------------------------- shared pieces
 // an arch standing out from a wall that runs along x, round an opening from s0 to s1 (as on the family house's
 // front). face: the wall's outer face (z), dir: -1 if the wall looks north (-z), +1 south.
-function archX(s0, s1, top, r, face, dir, m = MT.plaster, y0 = 0, depth = .24, rim = .34) {
+function archX(s0, s1, top, r, face, dir, m = PLASTER, y0 = 0, depth = .24, rim = .34) {
   const sh = new THREE.Shape();
   sh.moveTo(s0 - rim, 0); sh.lineTo(s0 - rim, top + rim); sh.lineTo(s1 + rim, top + rim); sh.lineTo(s1 + rim, 0); sh.lineTo(s1, 0);
   sh.lineTo(s1, top - r); sh.quadraticCurveTo(s1, top, s1 - r, top); sh.lineTo(s0 + r, top); sh.quadraticCurveTo(s0, top, s0, top - r); sh.lineTo(s0, 0);
@@ -35,7 +37,7 @@ function archX(s0, s1, top, r, face, dir, m = MT.plaster, y0 = 0, depth = .24, r
 }
 // a rounded floor plate seen from outside: white, edged in a glowing gold line, with holes where stairs come through.
 // It's only for looks: the walkable floor is a slab() underneath it.
-function plate(x0, z0, x1, z1, r, y, h, holes = [], m = MT.plaster) {
+function plate(x0, z0, x1, z1, r, y, h, holes = [], m = PLASTER) {
   const sh = roundRect(x0, z0, x1, z1, r);
   holes.forEach(([a0, b0, a1, b1]) => { const p = new THREE.Path(); p.moveTo(a0, -b0); p.lineTo(a0, -b1); p.lineTo(a1, -b1); p.lineTo(a1, -b0); p.lineTo(a0, -b0); sh.holes.push(p); });
   slabShape(sh, y, h, m); glowEdge(roundRect(x0 - .03, z0 - .03, x1 + .03, z1 + .03, r + .02), y - .02);
@@ -181,7 +183,7 @@ function buildMansion() {
   wall('z', X0, Z0, Z1, 0, H1, EXT, blue, [[122, 127, .5, 3.3, true], [132.5, 138, .5, 3.3, true]]);
   wall('z', X1, Z0, Z1, 0, H1, EXT, blue, [[122, 127, .5, 3.3, true], [132.5, 138, .5, 3.3, true]]);
   // white pilasters with gold capitals between the arches
-  [[142.9, Z0], [149.2, Z0], [160.4, Z0], [169.1, Z0]].forEach(([x, z]) => { deco(x - .3, 0, z - .45, x + .3, H1, z - .1, MT.plaster); deco(x - .34, H1 - .3, z - .5, x + .34, H1 - .22, z - .08, MT.gold); });
+  [[142.9, Z0], [149.2, Z0], [160.4, Z0], [169.1, Z0]].forEach(([x, z]) => { deco(x - .3, 0, z - .45, x + .3, H1, z - .1, PLASTER); deco(x - .34, H1 - .3, z - .5, x + .34, H1 - .22, z - .08, MT.gold); });
   // inside: arched openings from the foyer into the living room and the dining room
   wall('z', 150, Z0, Z1, 0, H1, INT, MT.inner, [[121.4, 126.4, 0, 3.2], [131, 137.6, 0, 3.2]]);
   wall('z', 162, Z0, Z1, 0, H1, INT, MT.inner, [[121.4, 126.4, 0, 3.2], [131, 137.6, 0, 3.2]]);
@@ -216,16 +218,16 @@ function buildMansion() {
   slab(X0 - .12, Z0 - .12, X1 + .12, Z1 + .12, F2 - .25, F2, MT.ceiling, [[FOY.x0, Z0 + .12, FOY.x1, S1.z0], [S1.x0, S1.z0, S1.x1, S1.z1]], { uv: 2 });
   // its balcony, right round: a rounded white plate edged in gold, a glass rail
   const B = { x0: X0 - 1.8, z0: Z0 - 2, x1: X1 + 1.8, z1: Z1 + 1.8, r: 2.6 };
-  [[B.x0, B.z0, B.x1, Z0 - .12], [B.x0, Z1 + .12, B.x1, B.z1], [B.x0, Z0 - .12, X0 - .12, Z1 + .12], [X1 + .12, Z0 - .12, B.x1, Z1 + .12]].forEach(([a, b, c, d]) => box(a, F2 - .25, b, c, F2, d, MT.plaster, { hidden: true }));
+  [[B.x0, B.z0, B.x1, Z0 - .12], [B.x0, Z1 + .12, B.x1, B.z1], [B.x0, Z0 - .12, X0 - .12, Z1 + .12], [X1 + .12, Z0 - .12, B.x1, Z1 + .12]].forEach(([a, b, c, d]) => box(a, F2 - .25, b, c, F2, d, PLASTER, { hidden: true }));
   plate(B.x0, B.z0, B.x1, B.z1, B.r, F2 - .3, .3, [[X0 + .2, Z0 + .2, X1 - .2, Z1 - .2]]);
   rimRail(B.x0, B.z0, B.x1, B.z1, B.r, F2);
   floorOf(X0, Z0, FOY.x0, Z1, F2, MT.wood); floorOf(FOY.x1, Z0, X1, Z1, F2, MT.wood); floorOf(FOY.x0, S1.z1, FOY.x1, Z1, F2, MT.marble, 3);
   // outside walls: white, nearly all glass, slim gold mullions
-  wall('x', Z0, X0 - .12, X1 + .12, F2, H2, EXT, MT.plaster, [[143, 145.6, .05, 3.2, true], [146, 148, 0, 2.7], [148.4, 154.2, .05, 3.2, true], [154.9, 159.5, .05, 3.2, true], [160.2, 163.6, .05, 3.2, true], [164, 166, 0, 2.7], [166.4, 169.6, .05, 3.2, true]]);
+  wall('x', Z0, X0 - .12, X1 + .12, F2, H2, EXT, PLASTER, [[143, 145.6, .05, 3.2, true], [146, 148, 0, 2.7], [148.4, 154.2, .05, 3.2, true], [154.9, 159.5, .05, 3.2, true], [160.2, 163.6, .05, 3.2, true], [164, 166, 0, 2.7], [166.4, 169.6, .05, 3.2, true]]);
   openLeaf(146.05, Z0 + .15, 'z', .9, 2.6, F2, true); openLeaf(165.95, Z0 + .15, 'z', .9, 2.6, F2, true);
-  wall('x', Z1, X0 - .12, X1 + .12, F2, H2, EXT, MT.plaster, [[143, 153.8, .05, 3.2, true], [155.2, 159.4, .9, 3, true], [160.2, 169.6, .05, 3.2, true]]);
-  wall('z', X0, Z0, Z1, F2, H2, EXT, MT.plaster, [[121, 139, .05, 3.2, true]]);
-  wall('z', X1, Z0, Z1, F2, H2, EXT, MT.plaster, [[121, 128.6, .05, 3.2, true], [129.4, 131.4, 0, 2.7], [131.8, 139, .05, 3.2, true]]);
+  wall('x', Z1, X0 - .12, X1 + .12, F2, H2, EXT, PLASTER, [[143, 153.8, .05, 3.2, true], [155.2, 159.4, .9, 3, true], [160.2, 169.6, .05, 3.2, true]]);
+  wall('z', X0, Z0, Z1, F2, H2, EXT, PLASTER, [[121, 139, .05, 3.2, true]]);
+  wall('z', X1, Z0, Z1, F2, H2, EXT, PLASTER, [[121, 128.6, .05, 3.2, true], [129.4, 131.4, 0, 2.7], [131.8, 139, .05, 3.2, true]]);
   openLeaf(X1 - .15, 129.45, 'z', .9, 2.6, F2, true);
   // inside walls: the hall in the middle, the bedrooms either side, their doors at the back by the stairs
   wall('z', FOY.x0, Z0, Z1, F2, H2, INT, MT.inner, [[137.2, 138.8, 0, 2.5]]);
@@ -262,18 +264,18 @@ function buildMansion() {
   // ---- the top floor: a roof terrace all round the glass pavilion
   slab(X0 - .12, Z0 - .12, X1 + .12, Z1 + .12, F3 - .25, F3, MT.ceiling, [[S2.x0, S2.z0, S2.x1, S2.z1]], { uv: 2 });
   plate(X0 - .9, Z0 - .9, X1 + .9, Z1 + .9, 2, F3 - .3, .32, [[X0 + .2, Z0 + .2, X1 - .2, Z1 - .2]]);
-  [[X0 - .9, Z0 - .9, X1 + .9, Z0 - .12], [X0 - .9, Z1 + .12, X1 + .9, Z1 + .9], [X0 - .9, Z0, X0 - .12, Z1], [X1 + .12, Z0, X1 + .9, Z1]].forEach(([a, b, c, d]) => box(a, F3 - .25, b, c, F3, d, MT.plaster, { hidden: true }));
+  [[X0 - .9, Z0 - .9, X1 + .9, Z0 - .12], [X0 - .9, Z1 + .12, X1 + .9, Z1 + .9], [X0 - .9, Z0, X0 - .12, Z1], [X1 + .12, Z0, X1 + .9, Z1]].forEach(([a, b, c, d]) => box(a, F3 - .25, b, c, F3, d, PLASTER, { hidden: true }));
   rimRail(X0 - .9, Z0 - .9, X1 + .9, Z1 + .9, 2, F3);
   floorOf(X0, Z0, X1, Z1, F3, mat(0xe6dccb, { map: MT.wood.map, roughness: .8 }), 2);
   const P = { x0: 148, x1: 164, z0: 123, z1: 137 }, PH = 3.2;
-  wall('x', P.z0, P.x0, P.x1, F3, PH, .16, MT.plaster, [[148.4, 154.6, .05, 3, true], [155, 157, 0, 2.6], [157.4, 163.6, .05, 3, true]]);
+  wall('x', P.z0, P.x0, P.x1, F3, PH, .16, PLASTER, [[148.4, 154.6, .05, 3, true], [155, 157, 0, 2.6], [157.4, 163.6, .05, 3, true]]);
   openLeaf(155.05, P.z0 + .12, 'z', .95, 2.5, F3, true);
-  wall('x', P.z1, P.x0, P.x1, F3, PH, .16, MT.plaster, [[148.4, 149.6, .05, 3, true], [150, 152, 0, 2.6], [152.4, 163.6, .05, 3, true]]);
-  wall('z', P.x0, P.z0, P.z1, F3, PH, .16, MT.plaster, [[123.4, 136.6, .05, 3, true]]);
-  wall('z', P.x1, P.z0, P.z1, F3, PH, .16, MT.plaster, [[123.4, 136.6, .05, 3, true]]);
+  wall('x', P.z1, P.x0, P.x1, F3, PH, .16, PLASTER, [[148.4, 149.6, .05, 3, true], [150, 152, 0, 2.6], [152.4, 163.6, .05, 3, true]]);
+  wall('z', P.x0, P.z0, P.z1, F3, PH, .16, PLASTER, [[123.4, 136.6, .05, 3, true]]);
+  wall('z', P.x1, P.z0, P.z1, F3, PH, .16, PLASTER, [[123.4, 136.6, .05, 3, true]]);
   // its roof: a big rounded plate, a glass dome ringed in gold on top
   const RT = F3 + PH;
-  slab(P.x0 - .1, P.z0 - .1, P.x1 + .1, P.z1 + .1, RT, RT + .3, MT.plaster, [], { hidden: true });
+  slab(P.x0 - .1, P.z0 - .1, P.x1 + .1, P.z1 + .1, RT, RT + .3, PLASTER, [], { hidden: true });
   plate(P.x0 - 1.4, P.z0 - 1.4, P.x1 + 1.4, P.z1 + 1.4, 4, RT, .35);
   deco(P.x0, RT - .02, P.z0, P.x1, RT, P.z1, MT.ceiling, { shadow: false });
   { const dome = new THREE.Mesh(new THREE.SphereGeometry(4.2, 40, 14, 0, TAU, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0xcfeaf7, transparent: true, opacity: .45, roughness: .05, metalness: .3, side: THREE.DoubleSide, depthWrite: false }));
@@ -292,7 +294,7 @@ function buildMansion() {
   [[143.4, 121], [143.4, 125]].forEach(([x, z]) => { box(x, F3, z, x + 2, F3 + .35, z + .8, MT.white); const back = new THREE.Mesh(new THREE.BoxGeometry(.6, .06, .8), MT.white); back.position.set(x + .25, F3 + .6, z + .4); back.rotation.z = -.7; W.root.add(back); });
   box(165.2, F3, 124, 169, F3 + .45, 135, MT.white);
   deco(165.4, F3 + .45, 124.2, 168.8, F3 + .47, 134.8, mat(0x6fc6e8, { roughness: .05, metalness: .3, emissive: 0x1f6f90, emissiveIntensity: .35 }), { shadow: false });
-  [[143, 138.4], [168.6, 138.4], [156, 121.2]].forEach(([x, z]) => { box(x - .6, F3, z - .4, x + .6, F3 + .5, z + .4, MT.plaster); for (let i = 0; i < 3; i++) ball(x - .35 + i * .35, F3 + .7, z, .3, i % 2 ? MT.leaf : MT.leaf2); });
+  [[143, 138.4], [168.6, 138.4], [156, 121.2]].forEach(([x, z]) => { box(x - .6, F3, z - .4, x + .6, F3 + .5, z + .4, PLASTER); for (let i = 0; i < 3; i++) ball(x - .35 + i * .35, F3 + .7, z, .3, i % 2 ? MT.leaf : MT.leaf2); });
 }
 
 // ================================================================ Mr. Walker's apartments
@@ -316,13 +318,13 @@ function buildApartments() {
 
   // ---- the lobby
   floorOf(X0, Z0, X1, Z1, 0, MT.marble, 2.4);
-  wall('x', Z1, X0 - .12, X1 + .12, 0, H, EXT, MT.plaster, [[-28.6, -23, .08, 3.25, true], [-22.4, -19.6, 0, 3], [-19, -13.4, .08, 3.25, true]]);
+  wall('x', Z1, X0 - .12, X1 + .12, 0, H, EXT, PLASTER, [[-28.6, -23, .08, 3.25, true], [-22.4, -19.6, 0, 3], [-19, -13.4, .08, 3.25, true]]);
   openLeaf(-22.35, Z1 - .15 - 1.3, 'z', 1.3, 2.9, 0, true); openLeaf(-19.65, Z1 - .15 - 1.3, 'z', 1.3, 2.9, 0, true);
-  wall('x', Z0, X0 - .12, X1 + .12, 0, H, EXT, MT.plaster, [[-28.4, -26.8, .7, 3.1, true]]);
-  wall('z', X0, Z0, Z1, 0, H, EXT, MT.plaster, [[8, 12, .6, 3.1, true], [23, 26.4, .6, 3.1, true]]);
-  wall('z', X1, Z0, Z1, 0, H, EXT, MT.plaster, [[8.4, 12.4, .6, 3.1, true], [14, 19, .6, 3.1, true], [20.4, 26.4, .6, 3.1, true]]);
+  wall('x', Z0, X0 - .12, X1 + .12, 0, H, EXT, PLASTER, [[-28.4, -26.8, .7, 3.1, true]]);
+  wall('z', X0, Z0, Z1, 0, H, EXT, PLASTER, [[8, 12, .6, 3.1, true], [23, 26.4, .6, 3.1, true]]);
+  wall('z', X1, Z0, Z1, 0, H, EXT, PLASTER, [[8.4, 12.4, .6, 3.1, true], [14, 19, .6, 3.1, true], [20.4, 26.4, .6, 3.1, true]]);
   // the entrance: a white canopy on slim gold posts, the building's number in gold over the doors
-  box(-24.4, H - .1, Z1 + .12, -17.6, H + .2, Z1 + 3.2, MT.plaster, { cam: false }); deco(-24.45, H - .14, Z1 + .1, -17.55, H - .08, Z1 + 3.25, MT.gold);
+  box(-24.4, H - .1, Z1 + .12, -17.6, H + .2, Z1 + 3.2, PLASTER, { cam: false }); deco(-24.45, H - .14, Z1 + .1, -17.55, H - .08, Z1 + 3.25, MT.gold);
   [-24, -18].forEach(x => cyl(x, 0, Z1 + 2.9, .07, H - .1, MT.trim, { solid: true }));
   { const t = canvasTex(256, 96, (g, w, h) => { g.fillStyle = '#1f4f86'; g.fillRect(0, 0, w, h); g.fillStyle = '#f3d29a'; g.font = '700 64px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('12', w / 2, h / 2 + 4); });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .6), new THREE.MeshStandardMaterial({ map: t, roughness: .4, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .25 })); m.position.set(-21, H + .55, Z1 + .15); W.root.add(m); }
@@ -378,35 +380,35 @@ function buildApartments() {
   furn.shelf(-19.4, 18 + INT / 2, -17.4, 18 + INT / 2 + .38, 2.2, F2, 11, 's');
   furn.plant(-13.8, 19, 1, F2);
   // the outside of this floor
-  wall('x', Z1, X0 - .12, X1 + .12, F2, H, EXT, MT.plaster, [[-28.4, -25.4, .7, 3.1, true], [-24.6, -21.4, .7, 3.1, true], [-20.6, -19.2, 0, 2.6], [-18.8, -17.4, .7, 3.1, true], [-16.6, -13.4, .7, 3.1, true]]);
+  wall('x', Z1, X0 - .12, X1 + .12, F2, H, EXT, PLASTER, [[-28.4, -25.4, .7, 3.1, true], [-24.6, -21.4, .7, 3.1, true], [-20.6, -19.2, 0, 2.6], [-18.8, -17.4, .7, 3.1, true], [-16.6, -13.4, .7, 3.1, true]]);
   openLeaf(-19.25, Z1 - .15 - .85, 'z', .85, 2.5, F2, true);
-  wall('x', Z0, X0 - .12, X1 + .12, F2, H, EXT, MT.plaster, [[-28.4, -26.9, .7, 3.1, true], [-25.8, -22.2, .7, 3.1, true], [-21.4, -19.6, .7, 3.1, true], [-14.6, -13.4, .7, 3.1, true]]);
-  wall('z', X0, Z0, Z1, F2, H, EXT, MT.plaster, [[8, 11.6, .7, 3.1, true], [12.4, 16.4, .7, 3.1, true], [17.6, 21.6, .7, 3.1, true], [22.4, 26.2, .7, 3.1, true]]);
-  wall('z', X1, Z0, Z1, F2, H, EXT, MT.plaster, [[8.2, 10.2, .7, 3.1, true], [11, 16.6, .7, 3.1, true], [18.4, 21.6, .7, 3.1, true], [22.4, 26.2, .7, 3.1, true]]);
+  wall('x', Z0, X0 - .12, X1 + .12, F2, H, EXT, PLASTER, [[-28.4, -26.9, .7, 3.1, true], [-25.8, -22.2, .7, 3.1, true], [-21.4, -19.6, .7, 3.1, true], [-14.6, -13.4, .7, 3.1, true]]);
+  wall('z', X0, Z0, Z1, F2, H, EXT, PLASTER, [[8, 11.6, .7, 3.1, true], [12.4, 16.4, .7, 3.1, true], [17.6, 21.6, .7, 3.1, true], [22.4, 26.2, .7, 3.1, true]]);
+  wall('z', X1, Z0, Z1, F2, H, EXT, PLASTER, [[8.2, 10.2, .7, 3.1, true], [11, 16.6, .7, 3.1, true], [18.4, 21.6, .7, 3.1, true], [22.4, 26.2, .7, 3.1, true]]);
 
   // ---- the floors above: the same windows all round, other people's flats behind them, some lit, some not
   const rooms = [roomTex(3, true), roomTex(7, false), roomTex(11, true)].map(t => new THREE.MeshStandardMaterial({ map: t, roughness: .8, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .18 }));
   for (let f = 2; f < NF; f++) {
     const y = f * FH;
-    slab(X0 - .12, Z0 - .12, X1 + .12, Z1 + .12, y - .25, y, MT.plaster);
+    slab(X0 - .12, Z0 - .12, X1 + .12, Z1 + .12, y - .25, y, PLASTER);
     const winX = [[-28.4, -25.4, .7, 3.1, true], [-24.6, -21.4, .7, 3.1, true], [-20.6, -17.4, .7, 3.1, true], [-16.6, -13.4, .7, 3.1, true]];
     const winZ = [[8, 11.6, .7, 3.1, true], [12.4, 16, .7, 3.1, true], [18, 21.6, .7, 3.1, true], [22.4, 26.2, .7, 3.1, true]];
-    wall('x', Z1, X0 - .12, X1 + .12, y, H, EXT, MT.plaster, winX); wall('x', Z0, X0 - .12, X1 + .12, y, H, EXT, MT.plaster, winX);
-    wall('z', X0, Z0, Z1, y, H, EXT, MT.plaster, winZ); wall('z', X1, Z0, Z1, y, H, EXT, MT.plaster, winZ);
+    wall('x', Z1, X0 - .12, X1 + .12, y, H, EXT, PLASTER, winX); wall('x', Z0, X0 - .12, X1 + .12, y, H, EXT, PLASTER, winX);
+    wall('z', X0, Z0, Z1, y, H, EXT, PLASTER, winZ); wall('z', X1, Z0, Z1, y, H, EXT, PLASTER, winZ);
     const m = rooms[f % 3], b = box(X0 + .6, y, Z0 + .6, X1 - .6, y + H, Z1 - .6, m); uvScale(b.geometry, X1 - X0 - 1.2, H, Z1 - Z0 - 1.2, 4);
   }
   // the roof: a parapet, the lift's machine room, solar panels, a gold ring of light
-  slab(X0 - .12, Z0 - .12, X1 + .12, Z1 + .12, TOP - .25, TOP, MT.plaster);
-  [[X0 - .3, Z0 - .3, X1 + .3, Z0], [X0 - .3, Z1, X1 + .3, Z1 + .3], [X0 - .3, Z0, X0, Z1], [X1, Z0, X1 + .3, Z1]].forEach(([a, b, c, d]) => box(a, TOP, b, c, TOP + 1.1, d, MT.plaster));
+  slab(X0 - .12, Z0 - .12, X1 + .12, Z1 + .12, TOP - .25, TOP, PLASTER);
+  [[X0 - .3, Z0 - .3, X1 + .3, Z0], [X0 - .3, Z1, X1 + .3, Z1 + .3], [X0 - .3, Z0, X0, Z1], [X1, Z0, X1 + .3, Z1]].forEach(([a, b, c, d]) => box(a, TOP, b, c, TOP + 1.1, d, PLASTER));
   deco(X0 - .34, TOP + 1.1, Z0 - .34, X1 + .34, TOP + 1.16, Z1 + .34, MT.gold, { shadow: false });
-  box(-19.4, TOP, 7.4, -15.4, TOP + 2.8, 11, MT.plaster); deco(-19.44, TOP + 2.1, 7.36, -15.36, TOP + 2.4, 11.04, navy);
+  box(-19.4, TOP, 7.4, -15.4, TOP + 2.8, 11, PLASTER); deco(-19.44, TOP + 2.1, 7.36, -15.36, TOP + 2.4, 11.04, navy);
   for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(2.2, .06, 1.4), MT.solar); p.position.set(-26 + (i % 2) * 3.2, TOP + .6, 15 + (i >> 1) * 3.4); p.rotation.x = -.35; W.root.add(p); }
 
   // ---- the façade, the same on every floor: white floor bands standing out, blue fins between the windows,
   // and a balcony for every front flat with a glass rail
   for (let f = 1; f <= NF; f++) {
     const y = f * FH - .25;
-    deco(X0 - .45, y - .05, Z0 - .45, X1 + .45, y + .3, Z1 + .45, MT.plaster);
+    deco(X0 - .45, y - .05, Z0 - .45, X1 + .45, y + .3, Z1 + .45, PLASTER);
     deco(X0 - .47, y - .1, Z0 - .47, X1 + .47, y - .05, Z1 + .47, MT.gold, { shadow: false });
   }
   // blue glass bands under the windows, right round the building, on every floor above the lobby
@@ -420,7 +422,7 @@ function buildApartments() {
   [12, 17, 22].forEach(z => { deco(X0 - .6, FH, z - .12, X0 - .12, TOP, z + .12, blueGlass); deco(X1 + .12, FH, z - .12, X1 + .6, TOP, z + .12, blueGlass); });
   for (let f = 1; f < NF; f++) {
     const y = f * FH;
-    box(-24.8, y - .25, Z1 + .12, -16.8, y, Z1 + 1.7, MT.plaster, { cam: false });
+    box(-24.8, y - .25, Z1 + .12, -16.8, y, Z1 + 1.7, PLASTER, { cam: false });
     railing(-24.7, Z1 + 1.6, -16.9, Z1 + 1.6, y); railing(-24.7, Z1 + .2, -24.7, Z1 + 1.6, y); railing(-16.9, Z1 + .2, -16.9, Z1 + 1.6, y);
     if (f === 1) { furn.chair(-23.6, 28.2, 's', 0x1f4f86, y); furn.plant(-17.6, 28.3, .7, y); }
   }

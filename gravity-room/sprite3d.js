@@ -1,6 +1,6 @@
 // Gravity Thief · photo cut-outs in 3D. A character drawn from walk sheets (front, back and side) on a flat card
 // that turns to face the camera; which sheet shows depends on which side of them the camera sees.
-// Used by the family house (house3d.js), the 3D races (race3d.js) and the walk-sheet demo (arduan.html).
+// Used by the town (town3d.js), the 3D races (race3d.js) and the walk-sheet demo (arduan.html).
 // Arduan, Lilith, Lucio and Mom have sheets for every side (PHOTO_SHEETS).
 import * as THREE from 'three';
 

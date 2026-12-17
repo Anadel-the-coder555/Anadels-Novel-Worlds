@@ -11,10 +11,12 @@
 // (sea-green and peach, not purple); every other city keeps normal colours. Floating plots of land hang over the town,
 // some the right way up, some upside down.
 //
-// Arduan's house floats: there's only one, the real family house (built by villa.js, the same as house.html), and
+// Arduan's house floats: there's only one, the real family house (built by villa.js), in sage green, and
 // you move it yourself onto any free plot, anywhere. Walk in the front door and up the stairs to his room, where the
 // furniture floats too: put the bed on the wall or the ceiling, turn that surface into your floor, and sleep on it.
-// The High School on the map is Celedonia Academy, the real one (built by academy.js, the same as school.html).
+// The High School on the map is Celedonia Academy, the real one (built by academy.js).
+// It's the one 3D world: every game is inside it, through the portals of the Gravity Arcade in the park and the
+// Gravity Tube's at the end of the Academy atrium.
 //
 // Every walkable place is a "body": a group with its own position and turn, and its own ground, walls and plots in
 // its own coordinates, where down is always -y. You walk in your body's coordinates, so walking on a wall city is
@@ -27,6 +29,8 @@ import { SpriteBody, PHOTO_SHEETS } from './sprite3d.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildWorld as buildVilla, setWorld as setVillaWorld } from './villa.js';
+import './race3d.js';   // the two races (window.GravityRace), through portals in the park and the Academy
+import './arcade3d.js';   // the Gravity Arcade's three games (window.GravityArcade), through portals in the park
 import { buildAcademy, COL as ACADEMY_COL, CAM as ACADEMY_CAM, SPIN as ACADEMY_SPIN } from './academy.js';
 import { buildMansion as kitMansion, buildApartments as kitApartments, MAN, APT } from './estates.js';
 
@@ -437,8 +441,8 @@ function mergeStatic(root, skip = []) {
 }
 
 // ---------------------------------------------------------------- Arduan's house: the real family house
-// Built by villa.js exactly as on house.html, then trimmed to the house and its front garden (the street, the
-// neighbours, the hedges and the far-off hills stay on house.html). Villa coordinates: the house fills x 0–16,
+// Built by villa.js, then trimmed to the house and its front garden (villa.js also draws a street, neighbours,
+// hedges and far-off hills, which the town doesn't need). Villa coordinates: the house fills x 0–16,
 // z 0–15.5, front door on +z. VC is the middle of the trimmed lot: the house is placed on a plot by that point.
 const VCLIP = { x0: -3, x1: 19.6, z0: -1.4, z1: 21.6 }, VC = { x: 8.3, z: 10.1 };
 const ROOMA = { x0: 10.2, x1: 16, z0: 0, z1: 4.5, y0: 3.2, y1: 6.0 };   // Arduan's Room, upstairs by the stairs
@@ -476,6 +480,57 @@ function addPlot(b, x, z, rot, label) {
   const p = { id: b.id + ':' + b.plots.length, body: b, x, z, rot, label, mark, taken: false, solid: null };
   b.plots.push(p); plots.push(p); return p;
 }
+
+// ---- the sea: moving water drawn by its own shader. Several swells and finer ripples bend the surface; looking
+// across it you see the sky reflected (the same sky as overhead), looking down you see into deep blue water that turns
+// turquoise in the shallows by the cliffs and the beach, with a glitter of sun, foam breaking at the foot of the
+// cliffs, and the odd whitecap.
+const SEA = new THREE.ShaderMaterial({
+  uniforms: {
+    uTime: { value: 0 }, uSun: { value: SUN_DIR.clone() },
+    top: skyMat.uniforms.top, mid: skyMat.uniforms.mid, low: skyMat.uniforms.low, up: skyMat.uniforms.up,
+    fogColor: { value: scene.fog.color }, fogNear: { value: scene.fog.near }, fogFar: { value: scene.fog.far },
+  },
+  vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: `
+    uniform float uTime, fogNear, fogFar; uniform vec3 uSun, top, mid, low, up, fogColor; varying vec3 vW;
+    float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vn(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f); return mix(mix(hsh(i), hsh(i + vec2(1, 0)), u.x), mix(hsh(i + vec2(0, 1)), hsh(i + vec2(1, 1)), u.x), u.y); }
+    // the finer ripples fade out with distance (fine detail far off only flickers)
+    float waves(vec2 p, float t, float d){
+      float s = sin(dot(p, vec2(.12, .05)) + t * 1.1) * .35 + sin(dot(p, vec2(-.07, .15)) + t * 1.4) * .25;
+      float m = 1. - smoothstep(60., 260., d), f = 1. - smoothstep(10., 70., d);
+      s += (sin(dot(p, vec2(.31, -.22)) + t * 2.1) * .12 + sin(dot(p, vec2(-.45, -.38)) + t * 2.7) * .07) * (.4 + .6 * m);
+      s += (vn(p * .25 + vec2(t * .2, t * .12)) - .5) * .45 + (vn(p * .7 - vec2(t * .35, -t * .2)) - .5) * .22 * m + (vn(p * 1.6 + vec2(t * .6, t * .45)) - .5) * .08 * f;
+      return s;
+    }
+    float sdBox(vec2 p, vec2 a, vec2 b, float r){ vec2 c = (a + b) * .5, e = (b - a) * .5 - r, q = abs(p - c) - e; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+    void main(){
+      vec2 p = vW.xz; float t = uTime, dist = length(cameraPosition - vW);
+      float e = .3 + dist * .004, h0 = waves(p, t, dist);
+      vec3 N = normalize(vec3(-(waves(p + vec2(e, 0.), t, dist) - h0) / e * .7, 1., -(waves(p + vec2(0., e), t, dist) - h0) / e * .7));
+      N = normalize(mix(N, vec3(0., 1., 0.), smoothstep(150., 1000., dist) * .6));   // calmer far off, so it doesn't shimmer
+      vec3 V = normalize(cameraPosition - vW);
+      float fres = .02 + .98 * pow(1. - max(dot(N, V), 0.), 5.);
+      vec3 R = reflect(-V, N); float hy = abs(dot(R, up));
+      vec3 sky = hy > .12 ? mix(mid, top, smoothstep(.12, .7, hy)) : mix(low, mid, smoothstep(-.05, .12, hy));
+      float cliff = sdBox(p, vec2(-30., -96.), vec2(178., 150.), 3.);
+      float shore = min(cliff, min(sdBox(p, vec2(-64., 114.), vec2(-28., 170.), 9.), sdBox(p, vec2(-40., 146.), vec2(120., 177.), 9.)));
+      float shallow = 1. - smoothstep(0., 34., shore);
+      vec3 body = mix(vec3(.02, .13, .23), vec3(.04, .27, .38), smoothstep(-.3, .45, h0) * .7);
+      body = mix(body, vec3(.12, .5, .52), shallow * .85);
+      body += vec3(.02, .07, .06) * max(dot(N, normalize(vec3(uSun.x, .0, uSun.z))), 0.);
+      vec3 col = mix(body, sky, fres);
+      float sd = max(dot(R, uSun), 0.);
+      col += vec3(1., .95, .85) * (pow(sd, 300.) * 2. + pow(sd, 30.) * .15);
+      float fn = vn(p * .9 + vec2(t * .5, -t * .3)) * vn(p * 2.3 - vec2(t * .4, t * .2));
+      float foam = (1. - smoothstep(0., 3. + sin(t * 1.2 + cliff * .7) * 1.2, cliff)) * smoothstep(.1, .3, fn + .12);
+      foam += smoothstep(.66, .76, h0 * .7 + fn) * .3 * (1. - smoothstep(150., 500., dist));
+      col = mix(col, vec3(.9, .95, .96), clamp(foam, 0., 1.) * .8);
+      col = mix(col, pow(fogColor, vec3(1. / 2.2)), smoothstep(fogNear, fogFar, dist));
+      gl_FragColor = vec4(col, 1.);
+    }`,
+});
 
 // ---- the land: grass on top, broken into patches of deeper and drier green so it never looks tiled, and cliffs of
 // layered rock that bulge and fold, mossy at the top and dark and wet where the sea meets them
@@ -518,10 +573,112 @@ function buildLand(G) {
   for (let i = 0; i < 140; i++) {
     const side = rk() * 4 | 0, a = rk(), out = 2.5 + rk() * 5;
     let x, z; if (side === 0) { x = CX - W / 2 - out; z = CZ - D / 2 + a * D; } else if (side === 1) { x = CX + W / 2 + out; z = CZ - D / 2 + a * D; } else if (side === 2) { z = CZ - D / 2 - out; x = CX - W / 2 + a * W; } else { z = CZ + D / 2 + out; x = CX - W / 2 + a * W; }
-    if (side === 0 && z > 118 && z < 158) continue;   // the beach is here
+    if ((side === 0 && z > 108) || (side === 3 && x < 124)) continue;   // the beach is here
     const s = .6 + rk() * 1.8; q.setFromEuler(e.set(rk() * 3, rk() * 3, rk() * 3)); m4.compose(new V3(x, -11.2 + s * .3, z), q, new V3(s, s * (.6 + rk() * .4), s * (.8 + rk() * .5))); bould.setMatrixAt(i, m4);
   }
   bould.castShadow = bould.receiveShadow = true; G.add(bould);
+}
+
+// ---------------------------------------------------------------- the game portals: every Gravity Thief game, inside the town
+// One world, with the games inside it. Four portals stand round the Gravity Arcade plaza in the park: the
+// Skyline Sprint race (race3d.js) and the three Gravity Arcade games (arcade3d.js). The Gravity Tube race glows at
+// the end of the Academy's atrium, as it always has. Walk into one to play; when you leave, you step back out of it.
+const ARCADE_C = { x: 14, z: 54 };
+const PORTALS = [
+  { game: 'skyline', name: 'Skyline Sprint', tag: 'SKYLINE SPRINT', a: 0x7ff6ff, b: 0xffd36b, x: 6.5, z: 47 },
+  { game: 'orbit', name: 'Orbit Hop', tag: '🌀 ORBIT HOP', a: 0x7fd6a0, b: 0x8fa8ff, x: 21.5, z: 47, arcade: true },
+  { game: 'skyfall', name: 'Skyfall', tag: '🌀 SKYFALL', a: 0xffb36b, b: 0xff8fb8, x: 6.5, z: 61, arcade: true },
+  { game: 'cube', name: 'Gravity Cube', tag: '🌀 GRAVITY CUBE', a: 0xff8fe6, b: 0xb48cff, x: 21.5, z: 61, arcade: true },
+  { game: 'tube', name: 'Gravity Tube', tag: 'GRAVITY TUBE', a: 0xff5fd2, b: 0x9b6bff, x: 20, z: -72.1, y: .02, face: 0 },
+];
+function swirlTex(a, b) {
+  const hex = n => '#' + n.toString(16).padStart(6, '0');
+  return canvasTex(256, 256, (g) => {
+    const rg = g.createRadialGradient(128, 128, 4, 128, 128, 128);
+    rg.addColorStop(0, 'rgba(255,255,255,.95)'); rg.addColorStop(.35, hex(a) + 'cc'); rg.addColorStop(.8, hex(b) + '88'); rg.addColorStop(1, hex(b) + '00');
+    g.fillStyle = rg; g.fillRect(0, 0, 256, 256);
+    g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    for (let i = 0; i < 7; i++) { g.strokeStyle = i % 2 ? 'rgba(255,255,255,.5)' : hex(a) + 'aa'; g.lineWidth = 7 - i * .6; g.beginPath(); for (let k = 0; k < 60; k++) { const u = k / 59, r = 10 + u * 110, th = i * .9 + u * 4.2; k ? g.lineTo(128 + Math.cos(th) * r, 128 + Math.sin(th) * r) : g.moveTo(128 + Math.cos(th) * r, 128 + Math.sin(th) * r); } g.stroke(); }
+  });
+}
+function buildPortals() {
+  const G = town.group;
+  // the plaza: white stone in a ring of gold light, with the arcade's name over the middle
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(11.5, 64).rotateX(-Math.PI / 2), mat(0xefece6, { roughness: .3 })); plaza.position.set(ARCADE_C.x, .03, ARCADE_C.z); plaza.receiveShadow = true; G.add(plaza);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(11.5, .06, 6, 96), GLOW); rim.rotation.x = Math.PI / 2; rim.position.set(ARCADE_C.x, .05, ARCADE_C.z); G.add(rim);
+  sign(G, 'The Gravity Arcade', '#ffd36b', ARCADE_C.x, 6.5, ARCADE_C.z, 1.5);
+  for (let i = TREES.length - 1; i >= 0; i--) if (Math.hypot(TREES[i][0] - ARCADE_C.x, TREES[i][1] - ARCADE_C.z) < 13) TREES.splice(i, 1);
+  PORTALS.forEach(Pt => {
+    const g = new THREE.Group(); g.position.set(Pt.x, Pt.y || 0, Pt.z);
+    g.rotation.y = Pt.face ?? Math.atan2(ARCADE_C.x - Pt.x, ARCADE_C.z - Pt.z);   // turned to face the middle of the plaza
+    const glow = (c, k = 2) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: k, roughness: .3 });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, .1, 40), mat(0xefece6, { roughness: .25 })); base.position.y = .05; base.receiveShadow = true; g.add(base);
+    const baseRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, .035, 8, 60), glow(Pt.a)); baseRing.rotation.x = Math.PI / 2; baseRing.position.y = .11; g.add(baseRing);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, .1, 14, 64), glow(Pt.a, 2.4)); ring.position.y = 1.6; g.add(ring);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.08, .045, 10, 64, Math.PI * 1.4), glow(Pt.b, 2.2)); ring2.position.y = 1.6; g.add(ring2);
+    const ring3 = new THREE.Mesh(new THREE.TorusGeometry(1.42, .03, 8, 64, Math.PI * .9), glow(Pt.b, 2)); ring3.position.y = 1.6; g.add(ring3);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.18, 48), new THREE.MeshBasicMaterial({ map: swirlTex(Pt.a, Pt.b), transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false }));
+    disc.position.y = 1.6; g.add(disc);
+    const n = 70, pos = new Float32Array(n * 3), seeds = [];
+    for (let i = 0; i < n; i++) seeds.push([Math.random() * TAU, 1.3 + Math.random() * .5, Math.random()]);
+    const pts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ color: Pt.b, size: .07, transparent: true, opacity: .9, depthWrite: false }));
+    pts.position.y = 1.6; pts.frustumCulled = false; g.add(pts);
+    const light = new THREE.PointLight(Pt.a, 6, 7, 1.6); light.position.set(0, 1.6, .6); g.add(light);
+    const tag = nameTag(Pt.tag, '#' + Pt.a.toString(16).padStart(6, '0')); tag.material.depthTest = true; tag.scale.set(2.4, .6, 1); tag.position.y = 3.35; g.add(tag);
+    G.add(g);
+    Object.assign(Pt, { g, ring2, ring3, disc, pts, seeds, cool: 0, hint: false });
+  });
+  town.zones.unshift({ x0: ARCADE_C.x - 12, x1: ARCADE_C.x + 12, z0: ARCADE_C.z - 12, z1: ARCADE_C.z + 12, name: 'The Gravity Arcade, in the park' });
+}
+function animatePortals(t) {
+  PORTALS.forEach(Pt => {
+    Pt.ring2.rotation.z = t * 1.7; Pt.ring3.rotation.z = -t * 1.1; Pt.disc.rotation.z = -t * 1.3;
+    const a = Pt.pts.geometry.attributes.position;
+    Pt.seeds.forEach(([th, r, u], i) => { const k = (u + t * .35) % 1, rr = r * (1 - k * .85), q = th + t * (1.5 + u); a.setXYZ(i, Math.cos(q) * rr, Math.sin(q) * rr, (k - .5) * .4); });
+    a.needsUpdate = true;
+  });
+}
+// walking into a portal: a hint when you're close, the game when you step onto it
+let inGame = false;
+function checkPortals(dt) {
+  if (P.body !== town || travel || inRoom || inGame) return;
+  PORTALS.forEach(Pt => {
+    Pt.cool = Math.max(0, Pt.cool - dt);
+    const d = Math.hypot(P.p.x - Pt.x, P.p.z - Pt.z), low = Math.abs(P.p.y - (Pt.y || 0)) < 2.5;
+    if (d < 4 && low && !Pt.hint && !Pt.cool) { Pt.hint = true; toast(`${Pt.name}: walk into the portal to play`); } else if (d > 5) Pt.hint = false;
+    if (!Pt.cool && low && d < .85) playGame(Pt);
+  });
+}
+function playGame(Pt) {
+  if (inGame || !Pt) return;
+  const api = Pt.arcade ? window.GravityArcade : window.GravityRace;
+  if (!api) { toast('The game is still warming up…'); return; }
+  inGame = true; keys.clear(); hold.clear(); stick.id = null; stick.dx = stick.dy = 0; $('stick').classList.remove('on');
+  if (P.fly) toggleFly();
+  closePanels(); document.body.classList.add('in-game');
+  if (document.pointerLockElement) document.exitPointerLock?.();
+  const onExit = () => {   // step back out of the portal, facing away from it, so you don't walk straight back in
+    const a = Pt.g.rotation.y;
+    P.body = town; P.p.set(Pt.x + Math.sin(a) * 2.6, Pt.y || 0, Pt.z + Math.cos(a) * 2.6); P.v.set(0, 0, 0);
+    P.yaw = P.face = a + Math.PI; dispQ.copy(bodyQ(town));
+    Pt.cool = 1.5; Pt.hint = true; inGame = false; keys.clear(); clock.getDelta();
+    document.body.classList.remove('in-game');
+    toast('Back in Celedonia. Walk into any portal to play again');
+  };
+  if (Pt.arcade) api.start({ game: Pt.game, who, onExit });
+  else api.start({ game: Pt.game, runner: who, muted: false, back: 'Back to Celedonia', onExit });
+}
+
+// The beach's outline, in town (x, z): from the bottom of the ramp, out round the corner and along the south cliffs.
+const BEACH_PTS = [[-30, 116], [-40, 113], [-52, 117], [-61, 128], [-64, 142], [-61, 158], [-50, 168], [-30, 174], [0, 176], [30, 177], [60, 176], [90, 174], [110, 170], [120, 162], [118, 154], [105, 148], [60, 147], [10, 147], [-24, 147], [-28, 140], [-28, 126]];
+// a smooth closed outline, pushed out by `grow` metres all round (for the wet sand and the foam)
+function beachShape(grow) {
+  const curve = new THREE.SplineCurve(BEACH_PTS.map(([x, z]) => new V2(x, z)).concat([new V2(...BEACH_PTS[0])]));
+  const pts = curve.getSpacedPoints(160); pts.pop();
+  let area = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; area += p.x * q.y - q.x * p.y; });
+  const sgn = area > 0 ? 1 : -1;
+  const out = pts.map((p, i) => { const a = pts[(i - 1 + pts.length) % pts.length], b = pts[(i + 1) % pts.length], tx = b.x - a.x, tz = b.y - a.y, l = Math.hypot(tx, tz) || 1; return new V2(p.x + sgn * tz / l * grow, -(p.y - sgn * tx / l * grow)); });
+  return new THREE.Shape(out);
 }
 
 // ---------------------------------------------------------------- the town (up)
@@ -541,8 +698,8 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
   town.houses = new THREE.Group(); G.add(town.houses);
   walk(town, -30, 178, -96, 150);
   // the sea, far below, all round
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2), mat(0x2d7fa8, { roughness: .15, metalness: .4, emissive: 0x0b3550, emissiveIntensity: .3 }));
-  sea.position.y = -11; G.add(sea);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2), SEA);
+  sea.position.y = -11; sea.receiveShadow = false; G.add(sea);
 
   // roads: four across (A to D, top to bottom on the map) and the west avenue
   const H = roadTex(false), Vt = roadTex(true);
@@ -659,6 +816,7 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
   buildBoardwalk();
   // streetlamps along every road
   [[-1, 178, -6], [-1, 178, 4], [-1, 178, 30], [-1, 178, 40], [-1, 178, 66], [-1, 178, 76], [-1, 178, 102], [-1, 178, 112]].forEach(([x0, x1, z]) => { for (let x = x0 + 8; x < x1; x += 22) LAMPS.push([x, z]); });
+  buildPortals();
   plantTrees(town, TREES); plantLamps(town, LAMPS);
   mergeStatic(town.houses);
 
@@ -668,7 +826,7 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
     { x0: 136, x1: 170, z0: -40, z1: -6, name: 'The ice skating rink' }, { x0: 2, x1: 26, z0: 4, z1: 66, name: 'The park' },
     { x0: 134, x1: 178, z0: 112, z1: 150, name: "Lilith and Brayden's mansion" },
     { x0: -30, x1: -10, z0: 4, z1: 30, name: "Mr. Walker's apartments" },
-    { x0: -90, x1: -59, z0: 138, z1: 144, y1: -6, name: 'The jetty, out over the sea' }, { x0: -66, x1: -28, z0: 124, z1: 156, y1: -6, name: 'The beach' },
+    { x0: -90, x1: -59, z0: 138, z1: 144, y1: -6, name: 'The jetty, out over the sea' }, { x0: -66, x1: -28, z0: 110, z1: 180, y1: -6, name: 'The beach' }, { x0: -48, x1: 124, z0: 146, z1: 180, y1: -6, name: 'The beach' },
     { x0: -42, x1: -35.5, z0: 40, z1: 127, name: 'The boardwalk, on the way down to the sea' }, { x0: -36, x1: -30, z0: -90, z1: 146, name: 'The boardwalk along the cliff' },
   );
   town.spawn = { x: 60, z: 69, yaw: 0 };
@@ -919,24 +1077,30 @@ function buildBoardwalk() {
   // stilts under the ramp, down into the sea
   for (let z = ZT + 8; z < ZB; z += 10) [X0 + .3, X1 - .3].forEach(x => cyl(G, .18, .18, yAt(z) + 11.6, post, x, -11.6, z, 8));
 
-  // ---- the beach: soft sand at the foot of the cliff, wet and darker where the waves come in, then foam
-  const BX = -46, BZ = 139;
+  // ---- the beach: a long strand of soft sand at the foot of the cliffs, from the bottom of the ramp round the
+  // corner and all along the south of the town, wet and darker where the waves come in, then a line of foam
   const sand = (() => { const t = T.sand.clone(); t.needsUpdate = true; t.repeat.set(.25, .25); return t; })();
-  const beach = slabOf(blob(20, 15, 12), .8, mat(0xffffff, { map: sand, roughness: 1 }), -11.55); beach.position.set(BX, -11.55, BZ); G.add(beach);
-  const wetSand = slabOf(blob(21.5, 16.3, 12), .4, mat(0xb39a72, { map: sand, roughness: .35, metalness: .1 }), -11.42); wetSand.position.set(BX, -11.42, BZ); G.add(wetSand);
-  const foam = blob(23.5, 18, 12); foam.holes.push(blob(20.5, 15.4, 12));
+  const BEACH = beachShape(0);
+  { const geo = new THREE.ExtrudeGeometry(BEACH, { depth: .8, bevelEnabled: true, bevelThickness: .24, bevelSize: .6, bevelSegments: 3, curveSegments: 40 }); geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, mat(0xffffff, { map: sand, roughness: 1 })); m.position.y = -11.55; m.receiveShadow = true; G.add(m); }
+  { const geo = new THREE.ExtrudeGeometry(beachShape(2.2), { depth: .4, bevelEnabled: true, bevelThickness: .12, bevelSize: .5, bevelSegments: 2, curveSegments: 40 }); geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, mat(0xb39a72, { map: sand, roughness: .35, metalness: .1 })); m.position.y = -11.42; m.receiveShadow = true; G.add(m); }
+  const foam = beachShape(5); foam.holes.push(beachShape(1.2));
   FOAM = new THREE.Mesh(new THREE.ShapeGeometry(foam, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .4, depthWrite: false }));
-  FOAM.position.set(BX, -10.94, BZ); G.add(FOAM);
-  walk(town, -62, -31, ZB, 151, -10.5);
-  // shells of light: two parasols with loungers, and a few rocks
+  FOAM.position.y = -10.94; G.add(FOAM);
+  walk(town, -58, -33.5, 122, 166, -10.5); walk(town, -46, 114, 153.5, 171, -10.5);
+  // parasols with loungers, all along the sand, and a few rocks
   const r = rng(404);
-  [[-50, 134], [-42, 144]].forEach(([x, z], i) => {
+  [[-50, 134], [-44, 152], [-20, 162], [12, 165], [44, 165], [78, 163], [104, 160]].forEach(([x, z], i) => {
     cyl(G, .06, .06, 2.6, GOLD, x, -10.5, z, 8);
-    const top = new THREE.Mesh(new THREE.SphereGeometry(1.7, 28, 8, 0, TAU, 0, Math.PI / 2), mat(i ? 0x8fdcc2 : 0xf7f4ee, { roughness: .5, side: THREE.DoubleSide })); top.scale.y = .32; top.position.set(x, -8, z); top.castShadow = true; G.add(top);
+    const top = new THREE.Mesh(new THREE.SphereGeometry(1.7, 28, 8, 0, TAU, 0, Math.PI / 2), mat([0xf7f4ee, 0x8fdcc2, 0xa3b596, 0xffd0a8][i % 4], { roughness: .5, side: THREE.DoubleSide })); top.scale.y = .32; top.position.set(x, -8, z); top.castShadow = true; G.add(top);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(1.7, .04, 6, 40), GLOW); rim.rotation.x = Math.PI / 2; rim.position.set(x, -8, z); G.add(rim);
     [-1, 1].forEach(sd => { const lo = box(G, .8, .25, 2, WHITE, x + sd * 1.1, -10.5, z + .4); lo.rotation.x = .08; box(G, .8, .5, .2, WHITE, x + sd * 1.1, -10.35, z - .55).rotation.x = -.6; solid(town, x + sd * 1.1 - .4, x + sd * 1.1 + .4, z - .6, z + 1.4, -10.5, -10.1); });
   });
-  for (let i = 0; i < 9; i++) { const a = r() * TAU, d = .75 + r() * .25, s = .4 + r() * .9, rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 1), mat(0xffffff, { map: T.rock, roughness: .95 })); rock.position.set(BX + Math.cos(a) * 19 * d, -10.7, BZ + Math.sin(a) * 14 * d); rock.rotation.set(r() * 3, r() * 3, r() * 3); rock.scale.y = .6; rock.castShadow = true; if (rock.position.x < -31) G.add(rock); }
+  for (let i = 0; i < 22; i++) {
+    const s = .4 + r() * .9, west = i < 7, x = west ? -60 + r() * 4 : -40 + r() * 155, z = west ? 124 + r() * 40 : 171 + r() * 3;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 1), mat(0xffffff, { map: T.rock, roughness: .95 })); rock.position.set(x, -10.7, z); rock.rotation.set(r() * 3, r() * 3, r() * 3); rock.scale.y = .6; rock.castShadow = true; G.add(rock);
+  }
   // the jetty, out to sea from the beach
   const JZ = 141, JX0 = -86, JX1 = -60;
   { const t = T.planks.clone(); t.needsUpdate = true; t.repeat.set(1, (JX1 - JX0) / 4); box(G, JX1 - JX0, .25, 4, mat(0xffffff, { map: t, roughness: .85 }), (JX0 + JX1) / 2, -10.55, JZ); }
@@ -945,7 +1109,7 @@ function buildBoardwalk() {
   [JZ - 1.9, JZ + 1.9].forEach(z => { box(G, JX1 - JX0, .08, .08, rail, (JX0 + JX1) / 2, -9.4, z); solid(town, JX0, JX1, z - .1, z + .1, -10.3, -9.3); });
   solid(town, JX0 - .2, JX0, JZ - 2, JZ + 2, -10.3, -9.3); box(G, .08, .08, 4, rail, JX0, -9.4, JZ);
   { const l = new THREE.Mesh(new THREE.SphereGeometry(.3, 14, 10), mat(0xfff4d6, { emissive: 0xffd890, emissiveIntensity: 2 })); l.position.set(JX0 + .5, -7.4, JZ - 1.8); G.add(l); cyl(G, .07, .1, 3, GOLD, JX0 + .5, -10.3, JZ - 1.8, 8); }
-  sign(G, 'The beach', '#ffe6b8', BX, -5.5, BZ, 1.2);
+  sign(G, 'The beach', '#ffe6b8', -46, -5.5, 140, 1.2); sign(G, 'The beach', '#ffe6b8', 40, -5.5, 162, 1.2);
 
   // Mr. Walker's: built with the family house's kit (see estates.js), so you can go in
   kitBuilding(kitApartments, { name: "Mr. Walker's apartments", x0: APT.x0 - 1, x1: APT.x1 + 1, z0: APT.z0 - 1, z1: APT.z1 + 4, floors: [[APT.fh - .3, 'first floor'], [.3, 'on the stairs'], [-1, 'the lobby']] });
@@ -1170,7 +1334,7 @@ const look = new Map();
 const isTouch = matchMedia('(pointer: coarse)').matches;
 if (isTouch) document.body.classList.add('touch');
 addEventListener('keydown', e => {
-  if (!playing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!playing || inGame || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key.toLowerCase();
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) e.preventDefault();
   keys.add(k); if (!e.repeat) press(k);
@@ -1255,6 +1419,8 @@ $('btnMap').addEventListener('click', () => press('m')); $('btnWho').addEventLis
 const DESTS = () => [
   { group: 'Celedonia', items: [
     { label: "Arduan's house", sub: homePlot.label, get: () => { const d = doorOf(); return { body: d.body, x: d.x + Math.sin(d.yaw) * 3, z: d.z + Math.cos(d.yaw) * 3, yaw: d.yaw }; } },
+    { label: 'The Gravity Arcade', sub: 'the game portals, in the park', body: town, x: ARCADE_C.x, z: ARCADE_C.z + 3, yaw: 0 },
+    { label: 'The Gravity Tube portal', sub: 'at the end of the Academy atrium', body: town, x: 20, y: .02, z: -67, yaw: 0 },
     { label: 'The café', sub: 'the top street', body: town, x: 119, z: -3, yaw: 0 },
     { label: 'Celedonia Academy', sub: 'the High School, on the top street', body: town, x: 20, z: -3, yaw: 0 },
     { label: 'The Middle School', sub: 'the top street', body: town, x: 92, z: -3, yaw: 0 },
@@ -1458,13 +1624,13 @@ function click(e) {
 // ---------------------------------------------------------------- the map (the town, as on the notebook page)
 let mapOn = true;
 const mapC = $('map'), mg = mapC.getContext('2d');
-const MAP = { x0: -66, x1: 180, z0: -96, z1: 150 };
+const MAP = { x0: -92, x1: 180, z0: -96, z1: 176 };
 const mapBase = (() => {
   const c = document.createElement('canvas'); c.width = 488; c.height = 488; const g = c.getContext('2d');
   const sx = c.width / (MAP.x1 - MAP.x0), sz = c.height / (MAP.z1 - MAP.z0), R = (x0, x1, z0, z1) => [(x0 - MAP.x0) * sx, (z0 - MAP.z0) * sz, (x1 - x0) * sx, (z1 - z0) * sz];
   g.fillStyle = 'rgba(45,127,168,.85)'; g.beginPath(); g.roundRect(0, 0, c.width, c.height, 22); g.fill();
   g.fillStyle = '#8fbf6a'; g.fillRect(...R(-30, 178, -96, 150));
-  g.fillStyle = '#ecd9a8'; g.beginPath(); g.ellipse(...(([x, z, w, h]) => [x + w / 2, z + h / 2, w / 2, h / 2])(R(-66, -26, 124, 154)), 0, 0, TAU); g.fill();
+  g.fillStyle = '#ecd9a8'; g.beginPath(); beachShape(0).getPoints().forEach((p, i) => { const [x, z] = R(p.x, p.x, -p.y, -p.y); i ? g.lineTo(x, z) : g.moveTo(x, z); }); g.fill();
   g.fillStyle = '#c9a77a'; g.fillRect(...R(-35.5, -30, -90, 146)); g.fillRect(...R(-41.5, -35.5, 40, 126));
   g.fillStyle = '#4a4d52'; ROADS.forEach(r => g.fillRect(...R(...r)));
   g.fillStyle = '#f4efe6'; town.boxes.forEach(s => { if (s.y0 < 1 && s.y0 > -1) g.fillRect(...R(s.x0, s.x1, s.z0, s.z1)); });
@@ -1595,6 +1761,7 @@ function step(dt, t) {
   sun.color.lerpColors(A.sun, B.sun, light); hemi.color.lerpColors(A.hemiTop, B.hemiTop, light); hemi.groundColor.lerpColors(A.hemiLow, B.hemiLow, light);
   scene.fog.color.lerpColors(A.fog, B.fog, light); renderer.setClearColor(scene.fog.color);
   hemi.position.set(0, 1, 0).applyQuaternion(dispQ);
+  SEA.uniforms.uSun.value.copy(SUN_DIR).applyQuaternion(dispQ); SEA.uniforms.uTime.value = reduceMotion ? 0 : t;
   sun.target.position.copy(playerW); sun.position.copy(playerW).addScaledVector(SUN_DIR.clone().applyQuaternion(dispQ), 100);
   sky.position.copy(camera.position);
   // free plots pulse while you're choosing one
@@ -1602,7 +1769,8 @@ function step(dt, t) {
 
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
   if (!reduceMotion) WIND.value = t;
-  if (FOAM && !reduceMotion) { const w = Math.sin(t * 1.1); FOAM.material.opacity = .32 + w * .14; FOAM.scale.set(1 + w * .012, 1, 1 + w * .012); }
+  animatePortals(t); checkPortals(dt);
+  if (FOAM && !reduceMotion) { const w = Math.sin(t * 1.1); FOAM.material.opacity = .3 + w * .16; }
   // the Academy's armillary, stars and floating lab things turn, as on its own page
   if (ACADEMY && Math.hypot(camera.position.x - 20, camera.position.z + 50) < 120) {
     ACADEMY_SPIN.forEach((o, i) => { o.rotation.y += dt * (.25 + (i % 3) * .1); });
@@ -1613,6 +1781,7 @@ function step(dt, t) {
   drawMap();
 }
 function frame() {
+  if (inGame) { clock.getDelta(); requestAnimationFrame(frame); return; }   // the town holds still while a game is on
   const dt = Math.min(clock.getDelta(), 1 / 20), t = clock.elapsedTime;
   step(dt, t); renderer.render(scene, camera); requestAnimationFrame(frame);
 }
@@ -1627,14 +1796,19 @@ dispQ.copy(bodyQ(town));
   const d = doorOf(); P.body = d.body; P.p.set(d.x + Math.sin(d.yaw) * 4, 0, d.z + Math.cos(d.yaw) * 4); P.yaw = d.yaw; P.face = d.yaw; dispQ.copy(bodyQ(d.body));
   const at = params.get('at');
   if (at && byId[at]) { const b = byId[at]; P.body = b; P.p.set(b.spawn.x, 0, b.spawn.z); P.yaw = b.spawn.yaw; dispQ.copy(bodyQ(b)); }
+  // places in town: ?at=academy, arcade or beach
+  const SPOTS = { academy: [20, 0, -3, 0], arcade: [ARCADE_C.x, 0, ARCADE_C.z + 3, 0], beach: [-48, -10.5, 140, Math.PI / 2] };
+  if (SPOTS[at]) { const [x, y, z, yaw] = SPOTS[at]; P.body = town; P.p.set(x, y, z); P.yaw = P.face = yaw; dispQ.copy(bodyQ(town)); }
 }
 function begin() {
   playing = true; document.body.classList.add('playing'); $('intro').hidden = true; canvas.focus?.();
+  const game = PORTALS.find(Pt => Pt.game === params.get('game'));
   if (params.has('room')) enterRoom();
+  else if (game) playGame(game);   // ?game=skyline, tube, orbit, skyfall or cube opens that game straight away
   else toast("You're outside Arduan's house. Walk in the front door (his room is upstairs), T floats you anywhere, B moves his house", 5.5);
 }
 $('go').addEventListener('click', begin);
 frame();
 $('loading').hidden = true; $('go').hidden = false;
 if (params.has('play')) begin();
-window.GravityTown = { renderer, P, bodies, plots, furniture, floatTo, moveHouseTo, enterRoom, leaveRoom, setFace, villaToBody, roomFaceOf, get homePlot() { return homePlot; }, get inRoom() { return inRoom; }, get travel() { return travel; } };
+window.GravityTown = { PORTALS, playGame, get inGame() { return inGame; }, renderer, P, bodies, plots, furniture, floatTo, moveHouseTo, enterRoom, leaveRoom, setFace, villaToBody, roomFaceOf, get homePlot() { return homePlot; }, get inRoom() { return inRoom; }, get travel() { return travel; } };
