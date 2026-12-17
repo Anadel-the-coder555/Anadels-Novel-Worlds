@@ -424,8 +424,6 @@ function rail(g, w, y, z) {
 // A house window: tall glass in a slim white frame, split about every 1.3 m, like the glass walls on Arduan's house.
 function big(g, x, y, z, w, h, ry = 0, o = {}) { return win(g, x, y, z, w, h, ry, { frame: FRAME_WHITE, fw: .07, sill: false, panes: Math.max(1, Math.round(w / 1.3)), ...o }); }
 function bigSides(g, w, d, rad, y, h, sides, o = {}) { sideWins(g, w, d, rad, y, h, sides, { w: 2.3, gap: 3, frame: FRAME_WHITE, fw: .07, sill: false, panes: 2, ...o }); }
-// a lighter shade of a house's colour, for its upper floor
-const lighter = c => '#' + new THREE.Color(c).lerp(new THREE.Color(0xfbf9f4), .3).getHexString();
 
 // the six kinds of house. Each takes { wall, accent, door } and a random source, builds round (0, 0) with its door
 // on +z, and gives back { g, w, d, top }
@@ -438,7 +436,7 @@ const HOUSE_KINDS = [
     big(g, w * .33, .3, d / 2, 1.9, 2.45, 0, { glow: true });
     bigSides(g, w, d, rad * .6, .3, 2.45);
     rplate(g, w + .4, d + .4, rad, 3, .3, plaster(wall));
-    const uw = w - 1.4, ud = d - 1.4; rslab(g, rrect(uw, ud, rad * .7), 3.3, 2.6, plaster(lighter(wall)));
+    const uw = w - 1.4, ud = d - 1.4; rslab(g, rrect(uw, ud, rad * .7), 3.3, 2.6, plaster(0xf7f4ee));
     big(g, 0, 3.4, ud / 2, uw - rad * 1.4 - .3, 2.35, 0, { glow: true });   // the upstairs front is one glass wall
     bigSides(g, uw, ud, rad * .7, 3.4, 2.35);
     rail(g, w - .4, 3.3, d / 2 + .05);
@@ -487,7 +485,7 @@ const HOUSE_KINDS = [
     const lv = [[w, d, 0], [w * .8, d * .7, d * .15], [w * .58, d * .48, d * .26]];
     lv.forEach(([lw, ld, oz], i) => {
       const y = i * 2.85, iw = lw - .3, id = ld - .3, zc = -oz;
-      rslab(g, rrect(iw, id, rad, 0, zc), y, 2.5, plaster(i === 1 ? lighter(wall) : wall));
+      rslab(g, rrect(iw, id, rad, 0, zc), y, 2.5, plaster(i === 1 ? accent : wall));
       const sub = new THREE.Group(); sub.position.z = zc; g.add(sub);
       if (i === 0) { frontDoor(sub, -iw * .28, id / 2, { color: door }); big(sub, iw * .18, .1, id / 2, 3, 2.3, 0, { glow: true }); }
       else big(sub, 0, y + .1, id / 2, Math.max(1.2, iw - rad * 2 - .3), 2.25, 0, { glow: true, r: .12 });
@@ -902,11 +900,9 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
 
 
   // ---- the houses, row by row. Lots are 11 m wide; rows face their road.
-  // every house its own colour, soft but clearly different, and never the same as the house next door
-  const WALLS = ['#8fae7c', '#6f9cc2', '#d0805e', '#e3bf5f', '#dc8f91', '#9d88c7', '#c9a473', '#6fbba4', '#6f8194', '#f1e6cf', '#b8714f', '#7fa592', '#e3a066', '#869fd6'];
+  const WALLS = ['#f7f4ee', '#f7f4ee', '#f7f4ee', '#efe6da', '#dfe8ee', '#f3e1d6', '#e5efe2', '#f6f1dc', '#d9e2e8'];
   const ROOFS = ['#8f9e8b', '#c9a66b', '#3d4652', '#7fa7bf', '#b98a7a', '#4a5560', '#a3b8a0'];
   const DOORS = ['#2a2d33', '#8f9e8b', '#c9a66b', '#3d4652', '#f4f2ec'];
-  let lastWall = -1; const nextWall = () => { let k = r() * WALLS.length | 0; if (k === lastWall) k = (k + 1) % WALLS.length; lastWall = k; return WALLS[k]; };
   const named = {
     'b2n:150': { who: 'Taytum', color: '#4fe0d8', make: () => taytumHouse() },
     'b1s:72': { who: 'Daire', color: '#ffb48a', house: { wall: '#cfdcc6', roof: '#3f4a3c', door: '#2f3b2d', kind: 3 } },
@@ -933,7 +929,7 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
       if (frees.has(x)) { addPlot(town, x, row.z, row.rot, 'Celedonia, ' + streetName(row.z)); return; }
       let made;
       if (n && n.make) { made = n.make(); taytumAt = x; }
-      else made = makeHouse(n && n.house ? { ...n.house, seed: x * 7 + row.z * 13 } : { wall: nextWall(), roof: ROOFS[r() * ROOFS.length | 0], door: DOORS[r() * DOORS.length | 0], seed: r() * 1e9 | 0 });
+      else made = makeHouse(n && n.house ? { ...n.house, seed: x * 7 + row.z * 13 } : { wall: WALLS[r() * WALLS.length | 0], roof: ROOFS[r() * ROOFS.length | 0], door: DOORS[r() * DOORS.length | 0], seed: r() * 1e9 | 0 });
       placeHouse(town, made.g, x, row.z, row.rot, made.w, made.d, made.top);
       if (n) { sign(G, n.who + "'s house", n.color, x, made.top + 2.2, row.z); town.zones.push({ x0: x - 6, x1: x + 6, z0: row.z - 7, z1: row.z + 7, name: n.who + "'s house" }); }
       // a tree between this lot and the next, at the kerb
@@ -1428,7 +1424,7 @@ const CITY_DEFS = [
   { id: 'diagRopp', name: "Right Diagonal's Opposite", phi: -3 * Math.PI / 4, note: 'gravity pulls up and left' },
 ];
 const UPSIDE_COLORS = { walls: ['#f08a76', '#8fdcc2', '#fff0d6', '#f6b98e', '#bfe9dc'], roofs: ['#c77d4f', '#2f8f8a', '#9e5a3c'], tower: ['#fde3c8', '#c8f0e2', '#f7c3b0'] };
-const NORMAL_COLORS = { walls: ['#8fae7c', '#6f9cc2', '#d0805e', '#e3bf5f', '#dc8f91', '#9d88c7', '#6fbba4', '#f1e6cf'], roofs: ['#8f9e8b', '#c9a66b', '#3d4652', '#7fa7bf'], tower: ['#e7ecef', '#f1efe9', '#dde6e4'] };
+const NORMAL_COLORS = { walls: ['#f7f4ee', '#f7f4ee', '#dfe8ee', '#efe6da', '#e5efe2', '#f3e1d6'], roofs: ['#8f9e8b', '#c9a66b', '#3d4652', '#7fa7bf'], tower: ['#e7ecef', '#f1efe9', '#dde6e4'] };
 CITY_DEFS.forEach((d, i) => {
   const up = new V3(-Math.sin(d.phi), Math.cos(d.phi), 0);
   const pos = RING_C.clone().addScaledVector(up, -RING_R);
