@@ -676,12 +676,14 @@ function buildLand(G) {
   cliff.position.set(CX, -7.03, CZ); cliff.receiveShadow = true; cliff.castShadow = true; G.add(cliff);
   // boulders fallen at the foot of the cliffs, half in the water
   const rk = rng(88), bould = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 1), mat(0xffffff, { map: T.rock, roughness: .95 }), 140), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  let placed = 0;   // only the boulders actually placed are drawn: an unused slot would sit at the middle of town, on first street
   for (let i = 0; i < 140; i++) {
     const side = rk() * 4 | 0, a = rk(), out = 2.5 + rk() * 5;
     let x, z; if (side === 0) { x = CX - W / 2 - out; z = CZ - D / 2 + a * D; } else if (side === 1) { x = CX + W / 2 + out; z = CZ - D / 2 + a * D; } else if (side === 2) { z = CZ - D / 2 - out; x = CX - W / 2 + a * W; } else { z = CZ + D / 2 + out; x = CX - W / 2 + a * W; }
     if ((side === 0 && z > 108) || (side === 3 && x < 124)) continue;   // the beach is here
-    const s = .6 + rk() * 1.8; q.setFromEuler(e.set(rk() * 3, rk() * 3, rk() * 3)); m4.compose(new V3(x, -11.2 + s * .3, z), q, new V3(s, s * (.6 + rk() * .4), s * (.8 + rk() * .5))); bould.setMatrixAt(i, m4);
+    const s = .6 + rk() * 1.8; q.setFromEuler(e.set(rk() * 3, rk() * 3, rk() * 3)); m4.compose(new V3(x, -11.2 + s * .3, z), q, new V3(s, s * (.6 + rk() * .4), s * (.8 + rk() * .5))); bould.setMatrixAt(placed++, m4);
   }
+  bould.count = placed;
   bould.castShadow = bould.receiveShadow = true; G.add(bould);
 }
 
