@@ -1038,7 +1038,7 @@ function seatNPCs() {
 }
 
 // ---------------------------------------------------------------- the player
-const P = { body: town, p: new V3(town.spawn.x, 0, town.spawn.z), v: new V3(), face: Math.PI, yaw: 0, pitch: .32, dist: 8.5, grounded: true, fly: false, low: false, phase: 0, speed: 0 };
+const P = { body: town, p: new V3(town.spawn.x, 0, town.spawn.z), v: new V3(), face: Math.PI, yaw: 0, pitch: .32, dist: 5, grounded: true, fly: false, low: false, phase: 0, speed: 0 };
 const dispQ = new THREE.Quaternion();   // the frame the camera sees from: follows your body's turn, softly
 let travel = null, inRoom = null, sleeping = false, playing = false, holding = null;
 const R_PLAYER = .3;
@@ -1262,7 +1262,7 @@ function enterRoom() {   // straight to his room (?room, and for tests): stand o
 function leaveRoom() {   // back down and out the front door
   setHolding(null);
   fade('', () => {
-    const d = doorOf(); P.body = d.body; P.p.set(d.x + Math.sin(d.yaw) * 1.5, 0, d.z + Math.cos(d.yaw) * 1.5); P.v.set(0, 0, 0); P.yaw = d.yaw; P.face = d.yaw; P.dist = 8.5; P.pitch = .32;
+    const d = doorOf(); P.body = d.body; P.p.set(d.x + Math.sin(d.yaw) * 1.5, 0, d.z + Math.cos(d.yaw) * 1.5); P.v.set(0, 0, 0); P.yaw = d.yaw; P.face = d.yaw; P.dist = 5; P.pitch = .32;
     dispQ.copy(bodyQ(P.body));
   });
 }
