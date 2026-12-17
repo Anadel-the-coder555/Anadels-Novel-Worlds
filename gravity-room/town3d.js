@@ -109,6 +109,16 @@ Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, n
 sun.shadow.bias = -.0004; sun.shadow.normalBias = .04;
 scene.add(sun, sun.target);
 
+// ---------------------------------------------------------------- the loading bar
+// The world is built in stages, with a breath between each so the title screen's bar (index.html) can move on.
+// (Without the breaths the page couldn't redraw until the whole world was built.)
+const LOAD = window.GTLoad || { set() {} };
+function stage(p, text) {
+  LOAD.set(p, text);
+  return new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 80); });
+}
+await stage(.47, 'Painting the grass and the cliffs…');
+
 // ---------------------------------------------------------------- textures and materials
 // Noise that tiles: value noise on a lattice that wraps every P cells, summed over a few octaves.
 function hash2(x, y, s) { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1442695041); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; }
@@ -603,6 +613,7 @@ function mergeStatic(root, skip = []) {
   });
 }
 
+await stage(.55, "Building Arduan's house…");
 // ---------------------------------------------------------------- Arduan's house: the real family house
 // Built by villa.js, then trimmed to the house and its front garden (villa.js also draws a street, neighbours,
 // hedges and far-off hills, which the town doesn't need). Villa coordinates: the house fills x 0–16,
@@ -858,7 +869,8 @@ const ESTATE = { x: 91.9, z: 53.2, rot: -Math.PI / 2, x0: 39, x1: 105, z0: 40.3,
 const MS_CAM = [], MS_SPIN = [];   // its camera walls, and the gold ring that turns over its dome
 let MS_ORB = null;   // the ball floating over the courtyard fountain
 const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buildings, for the camera and for where()
-(function buildTown() {
+await stage(.62, 'Raising Celedonia out of the sea…');
+await (async function buildTown() {
   const G = town.group;
   // the land: a plateau over the sea
   buildLand(G);
@@ -873,10 +885,12 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
   const road = (x0, x1, z0, z1, vertical) => {
     const t = (vertical ? Vt : H).clone(); t.needsUpdate = true; t.repeat.set(vertical ? 1 : (x1 - x0) / 10, vertical ? (z1 - z0) / 10 : 1);
     box(G, x1 - x0, .05, z1 - z0, new THREE.MeshStandardMaterial({ map: t, roughness: .9 }), (x0 + x1) / 2, 0, (z0 + z1) / 2, false);
+    walk(town, x0, x1, z0, z1, .05);   // stand on the road's top, not 5 cm down in it (it hid the shoes)
     ROADS.push([x0, x1, z0, z1]);
   };
   road(-30, 178, -6, 4); road(-30, 178, 30, 40); road(-10, 178, 66, 76); road(-10, 178, 102, 112); road(-10, 0, 4, 102, true);
 
+  await stage(.68, 'Opening Celedonia Academy…');
   // ---- the top street, north of road A
   // the High School is Celedonia Academy: the real one, built by academy.js. Its front doors face road A.
   { const A = new THREE.Group(), AT = { x: 20, y: .02, z: -48.6 }; A.position.set(AT.x, AT.y, AT.z); G.add(A);   // set back from road A, behind its car park
@@ -914,6 +928,7 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
   // the gap in the boards is the gate, on the street side
 
 
+  await stage(.74, 'Building the streets of houses…');
   // ---- the houses, row by row. Lots are 11 m wide; rows face their road.
   const WALLS = ['#f7f4ee', '#f7f4ee', '#f7f4ee', '#efe6da', '#dfe8ee', '#f3e1d6', '#e5efe2', '#f6f1dc', '#d9e2e8'];
   const ROOFS = ['#8f9e8b', '#c9a66b', '#3d4652', '#7fa7bf', '#b98a7a', '#4a5560', '#a3b8a0'];
@@ -956,8 +971,13 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
   buildEstate();
   addPlot(town, 155, 89, Math.PI, 'Celedonia, third street');
   // the park at the west end of the first two blocks, with a pond
-  for (let i = 0; i < 26; i++) TREES.push([4 + r() * 20, 6 + r() * 58, r()]);
-  { const pond = new THREE.Mesh(new THREE.CircleGeometry(5, 40).rotateX(-Math.PI / 2), mat(0x5fa8c8, { roughness: .1, metalness: .3 })); pond.position.set(14, .06, 35); pond.scale.set(1.4, 1, 1); G.add(pond); }
+  // second street (z 30 to 40) runs through the park, so the trees grow either side of it, and not in the pond
+  const POND = { x: 14, z: 17 };
+  for (let i = 0; i < 26; i++) {
+    const x = 4 + r() * 20; let z = 6 + r() * 44; if (z > 28) z += 14; const s = r();
+    if (Math.hypot((x - POND.x) / 1.4, z - POND.z) > 6.2) TREES.push([x, z, s]);
+  }
+  { const pond = new THREE.Mesh(new THREE.CircleGeometry(5, 40).rotateX(-Math.PI / 2), mat(0x5fa8c8, { roughness: .1, metalness: .3 })); pond.position.set(POND.x, .06, POND.z); pond.scale.set(1.4, 1, 1); G.add(pond); }
   // lawn trees along the bottom and in the gaps
   for (let i = 0; i < 18; i++) TREES.push([8 + r() * 120, 128 + r() * 18, r()]);
   // the tennis courts: two courts, nets and a low fence
@@ -973,11 +993,15 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
     box(G, .06, 2.2, 13, fence, cx - 15, 0, cz, false); box(G, .06, 2.2, 13, fence, cx + 15, 0, cz, false);
     sign(G, 'Tennis Courts', '#bff0c8', cx, 4.2, cz);
     town.zones.push({ x0: cx - 15, x1: cx + 15, z0: cz - 7, z1: cz + 7, name: 'The tennis courts' }); }
+  await stage(.81, 'The mansion, the apartments and the boardwalk down to the sea…');
   buildMansion();
   buildBoardwalk();
   // streetlamps along every road
   [[-1, 178, -6], [-1, 178, 4], [-1, 178, 30], [-1, 178, 40], [-1, 178, 66], [-1, 178, 76], [-1, 178, 102], [-1, 178, 112]].forEach(([x0, x1, z]) => { for (let x = x0 + 8; x < x1; x += 22) LAMPS.push([x, z]); });
+  await stage(.86, 'Lighting the game portals and planting the trees…');
   buildPortals();
+  // no tree ever stands in a road
+  for (let i = TREES.length - 1; i >= 0; i--) { const [x, z] = TREES[i]; if (ROADS.some(([x0, x1, z0, z1]) => x > x0 - 1 && x < x1 + 1 && z > z0 - 1 && z < z1 + 1)) TREES.splice(i, 1); }
   plantTrees(town, TREES); plantLamps(town, LAMPS);
   mergeStatic(town.houses);
 
@@ -1293,6 +1317,7 @@ function buildMiddleSchool() {
   // the courtyard: paths in a cross, the gravity fountain, benches, trees, and steps to sit on for lessons outside
   { const pv = mat(0xe6e0d4, { map: T.paving, roughness: .6 });
     box(G, 2.6, .05, 30, pv, MS.x, 0, -47, false); box(G, 15.6, .05, 2.6, pv, MS.x, 0, -44, false);
+    walk(town, MS.x - 1.3, MS.x + 1.3, -62, -32, .05); walk(town, MS.x - 7.8, MS.x + 7.8, -45.3, -42.7, .05);   // on the paving, not in it
     const fz = -44; disc(G, 3.2, 0, .55, wallM, MS.x, fz); disc(G, 3.25, .53, .05, GLOW, MS.x, fz);
     const water = new THREE.Mesh(new THREE.CircleGeometry(2.9, 48).rotateX(-Math.PI / 2), mat(0x7fd0ea, { roughness: .05, metalness: .4, emissive: 0x2a7090, emissiveIntensity: .4 })); water.position.set(MS.x, .5, fz); G.add(water);
     solid(town, MS.x - 3.1, MS.x + 3.1, fz - 3.1, fz + 3.1, 0, .55);
@@ -1567,6 +1592,7 @@ function buildBoardwalk() {
   sign(G, "Mr. Walker's apartments", '#9fd0ff', -21, APT.fh * APT.floors + 4, 17, 1.5);
 }
 
+await stage(.88, 'Hanging the gravity cities at every angle…');
 // ---------------------------------------------------------------- the gravity cities (her second page)
 // Up is the town. The others hang round one big ring, each one's ground facing its middle.
 const CITY_DEFS = [
@@ -1661,6 +1687,7 @@ let moving = false;
 function refreshPlots() { plots.forEach(p => { p.mark.visible = moving && !p.taken; }); }
 moveHouseTo(plots.find(p => p.id === save.plot) || plots.find(p => p.home));
 
+await stage(.9, "Floating the furniture in Arduan's room…");
 // ---------------------------------------------------------------- Arduan's room: furniture on every surface
 // His real bedroom, upstairs in the house. Each of its six surfaces is a body of its own, so any of them can be
 // your floor: the floor itself is just the house. Furniture sits on a surface, in that surface's coordinates:
@@ -1728,6 +1755,7 @@ function roomFaceOf() {
 }
 const tmp3 = new V3();
 
+await stage(.93, 'Waking everyone up…');
 // ---------------------------------------------------------------- the cast in town
 const chars = {};
 let who = 'arduan';
@@ -1741,11 +1769,21 @@ Object.keys(NPC_SPOTS).forEach(k => {
 });
 // Arduan, Lilith and Lucio walk as their photo cut-outs (see sprite3d.js); everyone else is their 3D model
 const sprites = Object.fromEntries(Object.entries(PHOTO_SHEETS).map(([k, sh]) => { const s = new SpriteBody(scene, sh); playerFrame.add(s.g); return [k, s]; }));
+// and when they're not the one you play, they stand at their spots as cut-outs too, turning to face the camera
+const npcSprites = {};
+Object.keys(NPC_SPOTS).forEach(k => {
+  if (!PHOTO_SHEETS[k]) return;
+  const c = chars[k], s = npcSprites[k] = new SpriteBody(scene, PHOTO_SHEETS[k]);
+  c.home.body.group.add(s.g);
+  c.spriteTag = nameTag(LOOKS[k].name, LOOKS[k].tag); c.spriteTag.material.depthTest = true;
+  c.spriteTag.position.y = s.height + .4; s.g.add(c.spriteTag);
+});
 function seatNPCs() {
   Object.values(chars).forEach(c => {
     const R = c.rig.root;
     if (c.k === who) { playerFrame.add(R); R.visible = !sprites[who]; c.tag.visible = false; return; }
-    c.home.body.group.add(R); R.visible = true; c.tag.visible = true; R.position.set(c.home.x, 0, c.home.z); R.rotation.y = c.home.yaw;
+    c.home.body.group.add(R); R.visible = !npcSprites[c.k]; c.tag.visible = true;
+    const gy = groundAt(c.home.body, c.home.x, c.home.z, 0); R.position.set(c.home.x, Number.isFinite(gy) ? gy : 0, c.home.z); R.rotation.y = c.home.yaw;
   });
 }
 
@@ -2202,6 +2240,11 @@ function step(dt, t) {
   P.phase += dt * P.speed * 2.2;
   pose(me, mode, P.phase, P.speed * 2.6, dt, t);
   Object.values(chars).forEach(c => { if (c.k === who) return; c.t += dt; c.rig.root.rotation.y = c.home.yaw + Math.sin(c.t * .4) * .5; pose(c.rig, 'idle', 0, 0, dt, t + c.t); });
+  Object.entries(npcSprites).forEach(([k, s]) => {
+    const c = chars[k];
+    if (k === who) { s.update({ pos: c.rig.root.position, face: 0, camera, hide: true }); return; }
+    s.update({ pos: c.rig.root.position, face: c.rig.root.rotation.y, camera: { position: toLocal(c.home.body, camera.position, tmp3) } });
+  });
 
   // ---- light: sun and sky turn with you; the upside-down city has its own colours
   const want = (travel ? (travel.t > .5 ? travel.dest.body : P.body) : P.body).palette === 'upside' ? 1 : 0;
@@ -2309,6 +2352,7 @@ function foliate(root, skip = []) {
 }
 { let cards = foliate(villa); bodies.forEach(b => { cards += foliate(b.group, [villa]); }); if (params.has('debug')) console.log('foliage cards', cards); }
 
+await stage(.96, 'Switching on the lights…');
 // ---------------------------------------------------------------- start
 document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('[data-pick]').forEach(o => o.setAttribute('aria-pressed', o === b)); setWho(b.dataset.pick);
@@ -2331,13 +2375,16 @@ function begin() {
   else toast("You're outside Arduan's house. Walk in the front door (his room is upstairs), T floats you anywhere, B moves his house", 5.5);
 }
 $('go').addEventListener('click', begin);
+// get the graphics card ready for every material before the first picture (the bar keeps creeping meanwhile)
+LOAD.creep?.(.99);
+try { await renderer.compileAsync(scene, camera); } catch (e) {}
 frame();
 $('loading').hidden = true; $('go').hidden = false;
 // the title screen: once the world is built, "Step into the city" (or any key) takes you to the character picker
 { const title = $('title');
   const open = () => { if (title.hidden) return; title.hidden = true; removeEventListener('keydown', key); $('go').focus?.(); };
   const key = e => { if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); open(); } };
-  $('titleStatus').hidden = true; $('titleGo').hidden = false; $('titleGo').addEventListener('click', open); addEventListener('keydown', key);
+  LOAD.set(1, 'Ready'); $('titleLoad').hidden = true; $('titleGo').hidden = false; $('titleGo').addEventListener('click', open); addEventListener('keydown', key);
   if (params.has('play')) title.hidden = true; }
 if (params.has('play')) begin();
 window.GravityTown = { PORTALS, playGame, get inGame() { return inGame; }, renderer, P, bodies, plots, furniture, floatTo, moveHouseTo, enterRoom, leaveRoom, setFace, villaToBody, roomFaceOf, get homePlot() { return homePlot; }, get inRoom() { return inRoom; }, get travel() { return travel; } };
