@@ -15,6 +15,8 @@
 // you move it yourself onto any free plot, anywhere. Walk in the front door and up the stairs to his room, where the
 // furniture floats too: put the bed on the wall or the ceiling, turn that surface into your floor, and sleep on it.
 // The High School on the map is Celedonia Academy, the real one (built by academy.js, the same as school.html).
+// The Middle School is the Academy's little sister: a glass rotunda lobby you can walk into, and classroom wings
+// with coloured fins round a courtyard behind it.
 //
 // Every walkable place is a "body": a group with its own position and turn, and its own ground, walls and plots in
 // its own coordinates, where down is always -y. You walk in your body's coordinates, so walking on a wall city is
@@ -27,7 +29,7 @@ import { SpriteBody, PHOTO_SHEETS } from './sprite3d.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildWorld as buildVilla, setWorld as setVillaWorld } from './villa.js';
-import { buildAcademy, COL as ACADEMY_COL, CAM as ACADEMY_CAM, SPIN as ACADEMY_SPIN } from './academy.js';
+import { buildAcademy, COL as ACADEMY_COL, CAM as ACADEMY_CAM, SPIN as ACADEMY_SPIN, MT as ACAD_MT, T as ACAD_T, STARS as ACAD_STARS, lockerTex as ACAD_lockerTex } from './academy.js';
 import { buildMansion as kitMansion, buildApartments as kitApartments, MAN, APT } from './estates.js';
 
 const TAU = Math.PI * 2, V3 = THREE.Vector3, V2 = THREE.Vector2;
@@ -275,11 +277,6 @@ function rslab(g, shape, y, h, m, seg = 8) {
 // a rounded slab with its glowing gold edge, the family house's signature
 function rplate(g, w, d, r, y, h, m, cx = 0, cz = 0) { rslab(g, rrect(w, d, r, cx, cz), y, h, m); rslab(g, rrect(w + .07, d + .07, r + .035, cx, cz), y - .05, .06, GLOW); }
 function disc(g, rad, y, h, m, x = 0, z = 0, seg = 40) { return cyl(g, rad, rad, h, m, x, y, z, seg); }
-function front(g, w, d, door, y = 0) {   // the front door in a gold frame, and the path to the road
-  box(g, 1.3, 2.3, .14, mat(door, { roughness: .3, metalness: .2 }), 0, y, d / 2 + .02);
-  box(g, 1.6, .08, .1, GLOW, 0, y + 2.32, d / 2 + .06, false); box(g, .08, 2.3, .1, GLOW, -.7, y, d / 2 + .06, false); box(g, .08, 2.3, .1, GLOW, .7, y, d / 2 + .06, false);
-  box(g, 1.6, .06, 2.6, mat(0xefece6, { roughness: .3 }), 0, 0, d / 2 + 1.3, false);
-}
 function shrub(g, x, z, s, y = 0) {   // a clipped round shrub
   const m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 1), LEAFY); m.position.set(x, y + s * .8, z); m.scale.y = .85; m.castShadow = true; m.receiveShadow = true; g.add(m);
 }
@@ -295,82 +292,191 @@ function roofExtras(g, w, d, y, r, accent) {   // what's up on the roof: solar p
   else { [[.55, .64], [.95, 1.0]].forEach(([a, b]) => { const ring = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), GLOW); ring.rotation.x = -Math.PI / 2; ring.position.set(0, y + .02, 0); g.add(ring); }); box(g, 1.2, .3, 1.2, mat(accent), w * .28, y, -d * .25); }
 }
 
+// ---- windows and doors: every house has real ones, on every side
+// A window pane: the sky reflected at the top, a warm room behind, a sheer curtain drawn to one side (or blinds).
+function winTex(seed) {
+  const r = rng(seed), W = 128, H = 160;
+  const tex = canvasTex(W, H, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#d6ecf6'); gr.addColorStop(.38, '#9cc2d6'); gr.addColorStop(.6, '#6f8ea0'); gr.addColorStop(1, '#4e6676'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const room = g.createRadialGradient(w * (.3 + r() * .4), h * .7, 4, w * .5, h * .7, w * .8); room.addColorStop(0, 'rgba(255,214,150,.75)'); room.addColorStop(1, 'rgba(255,200,130,.12)'); g.fillStyle = room; g.fillRect(0, h * .35, w, h * .65);
+    const kind = r();
+    if (kind < .45) { const left = r() < .5, cw = w * (.22 + r() * .14); for (let x = 0; x < cw; x += 6) { g.fillStyle = `rgba(250,246,236,${.55 + (x / 6 % 2) * .15})`; g.fillRect(left ? x : w - cw + x, 0, 6, h); } }
+    else if (kind < .7) { for (let y = 0; y < h * (.25 + r() * .3); y += 7) { g.fillStyle = 'rgba(244,240,230,.85)'; g.fillRect(0, y, w, 5); } }
+    else { g.fillStyle = 'rgba(40,60,45,.55)'; g.beginPath(); g.ellipse(w * .78, h * .86, 16, 20, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(60,45,35,.5)'; g.fillRect(w * .73, h * .9, 14, h * .1); }
+    g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.moveTo(w * .15, 0); g.lineTo(w * .38, 0); g.lineTo(w * .05, h * .55); g.lineTo(0, h * .55); g.lineTo(0, h * .22); g.fill();
+  });
+  const glow = canvasTex(W, H, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#000'); gr.addColorStop(.45, '#000'); gr.addColorStop(1, '#bba080'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+  return mat(0xffffff, { map: tex, emissive: 0xffd9a0, emissiveMap: glow, emissiveIntensity: .7, roughness: .06, metalness: .25 });
+}
+const PANES = [1, 2, 3, 4].map(winTex);
+const FRAME_DARK = mat(0x2c3138, { roughness: .32, metalness: .55 }), FRAME_WHITE = mat(0xf7f5f0, { roughness: .3 });
+const GARAGE = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#e9e6df'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) { g.fillStyle = '#c9c4ba'; g.fillRect(0, y, w, 3); g.fillStyle = '#fbfaf6'; g.fillRect(0, y + 3, w, 2); } g.fillStyle = 'rgba(150,190,210,.9)'; for (let x = 8; x < w; x += 30) g.fillRect(x, 6, 22, 20); }, true);
+const doorMat = c => mat(c, { roughness: .32, metalness: .25 });
+// shapes and geometries are shared: there are thousands of windows
+const GEO = new Map();
+function geoOf(key, make) { if (!GEO.has(key)) GEO.set(key, make()); return GEO.get(key); }
+function bx(g, w, h, d, m, x, y, z, shadow = false) {
+  const mesh = new THREE.Mesh(geoOf(`b${w.toFixed(2)},${h.toFixed(2)},${d.toFixed(2)}`, () => new THREE.BoxGeometry(w, h, d)), m);
+  mesh.position.set(x, y + h / 2, z); mesh.castShadow = shadow; mesh.receiveShadow = true; g.add(mesh); return mesh;
+}
+function rr(w, h, r) { const s = new THREE.Shape(), x0 = -w / 2, x1 = w / 2; r = Math.max(.005, Math.min(r, w / 2 - .005, h / 2 - .005)); s.moveTo(x0 + r, 0); s.lineTo(x1 - r, 0); s.quadraticCurveTo(x1, 0, x1, r); s.lineTo(x1, h - r); s.quadraticCurveTo(x1, h, x1 - r, h); s.lineTo(x0 + r, h); s.quadraticCurveTo(x0, h, x0, h - r); s.lineTo(x0, r); s.quadraticCurveTo(x0, 0, x0 + r, 0); return s; }
+// A window, standing on the wall at (x, y, z) and looking out along +z turned by ry: a frame round a pane, mullions,
+// a white sill, and (o.glow) a gold line of light over it. o.r rounds the corners, o.panes splits it into lights.
+function win(g, x, y, z, w, h, ry = 0, o = {}) {
+  const k = new THREE.Group(); k.position.set(x, y, z); k.rotation.y = ry; g.add(k);
+  const fr = o.frame || FRAME_DARK, rad = o.r ?? .06, f = o.fw ?? .09, key = `${w.toFixed(2)},${h.toFixed(2)},${rad.toFixed(2)}`;
+  const outer = new THREE.Mesh(geoOf('wf' + key, () => new THREE.ExtrudeGeometry(rr(w, h, rad), { depth: .1, bevelEnabled: false, curveSegments: 4 })), fr); outer.receiveShadow = true; k.add(outer);
+  const pane = new THREE.Mesh(geoOf('wp' + key + f, () => { const s = rr(w - f * 2, h - f * 2, Math.max(.01, rad - f * .6)), ge = new THREE.ShapeGeometry(s, 4); ge.translate(0, f, 0); const uv = ge.attributes.uv, p = ge.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + w / 2) / w, p.getY(i) / h); return ge; }), o.pane || PANES[o.seed ?? ((x * 7 + y * 3 + z * 5) & 3)]);
+  pane.position.z = .105; k.add(pane);
+  const n = o.panes || (w > 1.9 ? 2 : 1);
+  for (let i = 1; i < n; i++) bx(k, .06, h - f * 2, .05, fr, -w / 2 + w * i / n, f, .12);
+  if (o.transom) bx(k, w - f * 2, .06, .05, fr, 0, h * o.transom, .12);
+  if (o.sill !== false) bx(k, w + .24, .07, .26, FRAME_WHITE, 0, -.07, .11);
+  if (o.glow) bx(k, w + .1, .04, .05, GLOW, 0, h + .12, .06);
+  return k;
+}
+// Windows along the flat part of each side of a rounded box w by d (corner radius rad), from y, h tall.
+// sides: which of 'back', 'left', 'right', 'front' get them; spacing about every 2.6 m.
+function sideWins(g, w, d, rad, y, h, sides = ['back', 'left', 'right'], o = {}) {
+  const ww = o.w || 1.3, gap = o.gap || 2.6;
+  const run = (len, place) => { const n = Math.max(1, Math.floor((len - .6) / gap)); for (let i = 0; i < n; i++) place((i - (n - 1) / 2) * Math.min(gap, (len - ww) / Math.max(1, n - 1 || 1))); };
+  for (const s of sides) {
+    if (s === 'back') run(w - rad * 2, u => win(g, u, y, -d / 2 - .005, ww, h, Math.PI, o));
+    if (s === 'front') run(w - rad * 2, u => win(g, u, y, d / 2 + .005, ww, h, 0, o));
+    if (s === 'right') run(d - rad * 2, u => win(g, w / 2 + .005, y, -u, ww, h, Math.PI / 2, o));
+    if (s === 'left') run(d - rad * 2, u => win(g, -w / 2 - .005, y, u, ww, h, -Math.PI / 2, o));
+  }
+}
+// The front door: a door leaf with a long gold handle and a strip of glass beside it in a dark frame, a canopy with
+// a light under it, the house number lit up, two steps, and the path to the road. At x, on the wall at z, facing +z.
+function frontDoor(g, x, z, o = {}) {
+  const k = new THREE.Group(); k.position.set(x, o.y || 0, z); k.rotation.y = o.ry || 0; g.add(k);
+  const c = o.color || '#2a2d33', s = o.steps ?? true, y0 = s ? .24 : 0;
+  win(k, 0, y0, -.02, 1.75, 2.5, 0, { frame: o.frame || FRAME_DARK, r: .05, sill: false, pane: PANES[2], panes: 1 });
+  bx(k, 1.08, 2.32, .1, doorMat(c), -.25, y0 + .09, .14, true);                          // the door itself
+  bx(k, .04, 2.12, .03, mat(0x000000, { roughness: .6, transparent: true, opacity: .25 }), -.25, y0 + .19, .205);   // a groove down the middle
+  bx(k, .05, 1.1, .08, GOLD, .18, y0 + .75, .22);                                      // the long handle
+  bx(k, .3, .18, .04, LIT, 1.15, y0 + 1.55, .03);                                      // the lit house number
+  bx(k, 2.5, .14, 1.4, FRAME_WHITE, 0, y0 + 2.62, .62, true);                         // the canopy
+  bx(k, 2.54, .04, .04, GLOW, 0, y0 + 2.6, 1.32); bx(k, .5, .03, .3, LIT, 0, y0 + 2.6, .5);
+  if (s) { bx(k, 2.1, .12, .9, mat(0xe8e4dc, { roughness: .5 }), 0, 0, .45, true); bx(k, 2.1, .12, .55, mat(0xe8e4dc, { roughness: .5 }), 0, .12, .28, true); }
+  if (o.path !== false) bx(k, 1.6, .06, 2.6, mat(0xefece6, { roughness: .3 }), 0, 0, 2.2);
+  if (o.lamps !== false) [-1.05, 1.05].forEach(dx => { bx(k, .14, .4, .12, FRAME_DARK, dx * 1.12, y0 + 1.7, .05); bx(k, .1, .3, .03, GLOW, dx * 1.12, y0 + 1.75, .12); });
+  return k;
+}
+// a garage door: sectional panels with a row of little windows, in a dark frame, and the drive
+function garage(g, x, z, w) {
+  const t = GARAGE.clone(); t.repeat.set(Math.round(w / 1.2), 1); t.needsUpdate = true;
+  bx(g, w + .2, 2.45, .08, FRAME_DARK, x, 0, z + .03); bx(g, w, 2.3, .1, mat(0xffffff, { map: t, roughness: .4, metalness: .2 }), x, 0, z + .06);
+  bx(g, w + .4, .05, 3, mat(0xdcd8cf, { roughness: .6 }), x, 0, z + 1.6);
+}
+// a glass balcony rail along the front
+function rail(g, w, y, z) {
+  bx(g, w, 1, .04, mat(0xcfe6ee, { transparent: true, opacity: .45, roughness: .05, metalness: .3 }), 0, y, z); bx(g, w, .05, .08, GOLD, 0, y + 1, z);
+  const n = Math.max(1, Math.round(w / 1.4)); for (let i = 0; i <= n; i++) bx(g, .05, 1, .06, FRAME_WHITE, -w / 2 + w * i / n, y, z);
+}
+
 // the six kinds of house. Each takes { wall, accent, door } and a random source, builds round (0, 0) with its door
 // on +z, and gives back { g, w, d, top }
 const HOUSE_KINDS = [
-  function villaHouse({ wall, accent, door }, r) {   // like the family house: plaster below, a glass floor, a wide rounded roof
-    const g = new THREE.Group(), w = 8 + r() * 1, d = 7.6 + r() * .7, rad = 1.2 + r() * 1.2;
+  function villaHouse({ wall, accent, door }, r) {   // like the family house: two floors, a garage, a balcony, a wide rounded roof
+    const g = new THREE.Group(), w = 8.6 + r() * .8, d = 7.8 + r() * .6, rad = 1 + r() * .8;
     rslab(g, rrect(w, d, rad * .6), 0, 3, plaster(wall));
-    box(g, w * .38, 2.3, .1, mat(accent, { roughness: .45, metalness: .2 }), -w * .26, .1, d / 2 - .02);   // a garage door
-    box(g, w * .3, 2.2, .1, LIT, w * .27, .3, d / 2 - .02, false);                                      // a lit glass room
-    rplate(g, w + .4, d + .4, rad, 2.85, .3, plaster(wall));
-    rslab(g, rrect(w - 1.6, d - 1.6, rad * .7), 3.15, 2.65, bandMat());
-    rplate(g, w + .8, d + .8, rad + .3, 5.8, .45, plaster(0xf5f2ec));
-    [[-w / 2 + .1, d / 2 + .15], [w / 2 - .1, d / 2 + .15]].forEach(([x, z]) => cyl(g, .14, .14, 2.85, plaster(0xf5f2ec), x, 0, z, 16));
-    front(g, w, d, door); roofExtras(g, w, d, 6.25, r, accent);
-    return { g, w: w + .8, d: d + .8, top: 6.25 };
+    garage(g, -w * .26, d / 2, w * .34);
+    frontDoor(g, w * .1, d / 2, { color: door });
+    win(g, w * .33, .7, d / 2, 1.3, 1.7, 0, { glow: true });
+    sideWins(g, w, d, rad * .6, .8, 1.5);
+    rplate(g, w + .4, d + .4, rad, 3, .3, plaster(wall));
+    const uw = w - 1.4, ud = d - 1.4; rslab(g, rrect(uw, ud, rad * .7), 3.3, 2.6, plaster(0xf7f4ee));
+    [-1, 0, 1].forEach(i => win(g, i * uw * .3, 3.75, ud / 2, 1.6, 1.85, 0, { glow: true, transom: .7 }));
+    sideWins(g, uw, ud, rad * .7, 3.85, 1.5);
+    rail(g, w - .4, 3.3, d / 2 + .05);
+    rplate(g, w + .8, d + .8, rad + .3, 5.9, .4, plaster(0xf5f2ec));
+    [[-w / 2 + .1, d / 2 + .15], [w / 2 - .1, d / 2 + .15]].forEach(([x, z]) => cyl(g, .12, .12, 3, plaster(0xf5f2ec), x, 0, z, 16));
+    roofExtras(g, w, d, 6.3, r, accent);
+    return { g, w: w + .8, d: d + .8, top: 6.3 };
   },
-  function cantilever({ wall, accent, door }, r) {   // a small glass ground floor, with the upper floor reaching out over the garden
-    const g = new THREE.Group(), w = 8.2 + r() * .8, d = 7.4 + r() * .8, side = r() < .5 ? -1 : 1;
-    rslab(g, rrect(w * .62, d * .82, .8, -side * w * .17, -.3), 0, 3, bandMat());
-    rslab(g, rrect(w * .62 + .1, d * .82 + .1, .85, -side * w * .17, -.3), 0, .35, plaster(accent));
-    rplate(g, w, d, 1.6, 3, .45, plaster(wall));
-    rslab(g, rrect(w - .2, d - .2, 1.5), 3.45, .55, plaster(wall)); rslab(g, rrect(w - .5, d - .5, 1.3), 4, 1.7, bandMat()); rplate(g, w, d, 1.6, 5.7, .5, plaster(wall));
+  function cantilever({ wall, accent, door }, r) {   // a small ground floor, with the upper floor reaching out over the garden
+    const g = new THREE.Group(), w = 8.4 + r() * .8, d = 7.6 + r() * .6, side = r() < .5 ? -1 : 1, gw = w * .62, gx = -side * w * .19;
+    rslab(g, rrect(gw, d * .82, .7, gx, -.3), 0, 3, plaster(accent));
+    frontDoor(g, gx - side * gw * .22, d * .41 - .3 + .01, { color: door });
+    win(g, gx + side * gw * .2, .25, d * .41 - .3 + .01, 2.1, 2.5, 0, { panes: 2, sill: false });   // sliding glass doors to the garden
+    win(g, gx, .9, -d * .41 - .3, 1.4, 1.5, Math.PI); win(g, gx - side * (gw / 2 + .005), .9, -.3, 1.3, 1.5, -side * Math.PI / 2);
+    rplate(g, w, d, 1.4, 3, .4, plaster(wall));
+    rslab(g, rrect(w - .2, d - .2, 1.3), 3.4, 2.4, plaster(wall));
+    win(g, 0, 3.9, (d - .2) / 2, w * .72, 1.35, 0, { panes: 4, glow: true, r: .2 });   // one long ribbon window
+    sideWins(g, w - .2, d - .2, 1.3, 3.95, 1.3, ['back', 'left', 'right'], { r: .2 });
+    rplate(g, w, d, 1.5, 5.8, .45, plaster(0xf5f2ec));
     cyl(g, .16, .16, 3, GLOW, side * (w / 2 - .7), 0, d / 2 - .7, 16);
-    front(g, w, d, door); box(g, 1.6, .06, 2.4, mat(0xefece6), 0, 0, d / 2 + .4, false);
     if (r() < .6) planterBox(g, side * (w / 2 - 1.6), d / 2 - 1.2, 1.6, 1, r);
-    roofExtras(g, w, d, 6.2, r, accent);
-    return { g, w, d, top: 6.2 };
+    roofExtras(g, w, d, 6.25, r, accent);
+    return { g, w, d, top: 6.25 };
   },
-  function pod({ wall, accent, door }, r) {   // round: a drum with a ring of glass and a dome on top
-    const g = new THREE.Group(), rad = 3.6 + r() * .5, h = 3.2 + r() * .6;
-    disc(g, rad, 0, .9, plaster(wall), 0, 0, 48); disc(g, rad - .15, .9, h - 1.6, ROUND_BAND, 0, 0, 48); disc(g, rad, h - .7, .7, plaster(wall), 0, 0, 48);
+  function pod({ wall, accent, door }, r) {   // round: a two-floor drum ringed with tall windows, a dome on top
+    const g = new THREE.Group(), rad = 3.9 + r() * .4, h = 5.6;
+    disc(g, rad, 0, 2.8, plaster(wall), 0, 0, 48); disc(g, rad + .12, 2.8, .25, plaster(0xf5f2ec), 0, 0, 48); disc(g, rad + .16, 2.75, .05, GLOW, 0, 0, 48);
+    disc(g, rad - .1, 3.05, h - 3.05, plaster(wall), 0, 0, 48);
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + Math.PI / n;   // round the drum, missing the door
+      const fx = Math.sin(a), fz = Math.cos(a);
+      if (fz < .8) win(g, fx * rad, .75, fz * rad, 1.05, 1.6, a, { r: .45, sill: false });
+      win(g, fx * (rad - .1), 3.45, fz * (rad - .1), 1.05, 1.55, a, { r: .45, sill: false, glow: true });
+    }
     disc(g, rad + .35, h, .25, plaster(0xf5f2ec), 0, 0, 48); disc(g, rad + .39, h - .05, .06, GLOW, 0, 0, 48);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(rad * .8, 36, 14, 0, TAU, 0, Math.PI / 2), r() < .5 ? GLASS_UP : plaster(wall)); dome.position.y = h + .25; dome.scale.y = .7; dome.castShadow = true; g.add(dome);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(rad * .8, 36, 14, 0, TAU, 0, Math.PI / 2), r() < .5 ? GLASS_UP : plaster(wall)); dome.position.y = h + .25; dome.scale.y = .6; dome.castShadow = true; g.add(dome);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(rad * .8, .07, 6, 48), GLOW); ring.rotation.x = Math.PI / 2; ring.position.y = h + .27; g.add(ring);
-    box(g, 2.4, 2.6, 1, plaster(accent), 0, 0, rad - .4);   // the porch round the door
-    front(g, 2, rad * 2 + .2, door);
-    for (let i = 0; i < 2; i++) planterBox(g, (i ? 1 : -1) * (rad - .2), rad - .4, 1, 1, r);
-    return { g, w: rad * 2, d: rad * 2, top: h + .25 + rad * .56 };
+    box(g, 2.6, 2.9, 1.2, plaster(accent), 0, 0, rad - .5);   // the porch round the door
+    frontDoor(g, 0, rad + .1, { color: door, lamps: false });
+    for (let i = 0; i < 2; i++) planterBox(g, (i ? 1 : -1) * (rad - .3), rad - .2, 1, 1, r);
+    return { g, w: rad * 2, d: rad * 2, top: h + .25 + rad * .48 };
   },
   function terraces({ wall, accent, door }, r) {   // three floors stepping back, with gardens on the terraces
     const g = new THREE.Group(), w = 8.4 + r() * .6, d = 7.8 + r() * .6, rad = .9 + r() * .8;
-    const lv = [[w, d, 0], [w * .8, d * .7, d * .15], [w * .56, d * .45, d * .27]];
+    const lv = [[w, d, 0], [w * .8, d * .7, d * .15], [w * .58, d * .48, d * .26]];
     lv.forEach(([lw, ld, oz], i) => {
-      const y = i * 2.75;
-      rslab(g, rrect(lw - .3, ld - .3, rad, 0, -oz), y, 2.4, i % 2 ? plaster(wall) : bandMat());
-      if (i % 2) box(g, lw * .7, 1.6, .1, LIT, 0, y + .5, -oz + (ld - .3) / 2 - .02, false);
-      rplate(g, lw, ld, rad + .2, y + 2.4, .35, plaster(i === 2 ? 0xf5f2ec : wall), 0, -oz);
-      if (i < 2) { const nf = -lv[i + 1][2] + lv[i + 1][1] / 2, f = -oz + ld / 2; planterBox(g, lw * .25, (nf + f) / 2, Math.min(2.2, lw * .3), Math.max(.5, (f - nf) * .45), r, y + 2.75); }
+      const y = i * 2.85, iw = lw - .3, id = ld - .3, zc = -oz;
+      rslab(g, rrect(iw, id, rad, 0, zc), y, 2.5, plaster(i === 1 ? accent : wall));
+      const sub = new THREE.Group(); sub.position.z = zc; g.add(sub);
+      if (i === 0) { frontDoor(sub, -iw * .28, id / 2, { color: door }); win(sub, iw * .18, .3, id / 2, 2.6, 2.1, 0, { panes: 3, glow: true }); }
+      else win(sub, 0, y + .35, id / 2, iw * .62, 1.7, 0, { panes: i === 1 ? 3 : 2, glow: true, r: .12 });
+      sideWins(sub, iw, id, rad, y + .6, 1.4);
+      rplate(g, lw, ld, rad + .2, y + 2.5, .35, plaster(i === 2 ? 0xf5f2ec : 0xf7f4ee), 0, zc);
+      if (i < 2) { const nf = -lv[i + 1][2] + lv[i + 1][1] / 2, f = zc + ld / 2; planterBox(g, lw * .28, (nf + f) / 2, Math.min(2, lw * .26), Math.max(.5, (f - nf) * .4), r, y + 2.85);
+        const t = new THREE.Group(); t.position.z = f - .1; g.add(t); rail(t, lw * .4, y + 2.85, 0); t.position.x = -lw * .22; }
     });
-    box(g, 1.6, 2.4, .2, plaster(accent), -w * .3, 0, d / 2 - .1);
-    front(g, w, d, door); roofExtras(g, w * .56, d * .45, 8.25, r, accent);
-    return { g, w, d, top: 8.6 };
+    roofExtras(g, w * .58, d * .48, 8.4, r, accent);
+    return { g, w, d, top: 8.9 };
   },
-  function capsule({ wall, accent, door }, r) {   // one long smooth pill, wrapped in two bands of glass
-    const g = new THREE.Group(), w = 8.6 + r() * .6, d = 6.6 + r() * .8, rad = d / 2 - .02;
-    const sh = () => rrect(w, d, rad);
-    rslab(g, sh(), 0, .9, plaster(wall)); rslab(g, rrect(w - .2, d - .2, rad - .1), .9, 1.7, bandMat()); rslab(g, sh(), 2.6, .8, plaster(wall));
-    rslab(g, rrect(w - .2, d - .2, rad - .1), 3.4, 1.6, bandMat()); rplate(g, w + .3, d + .3, rad + .15, 5, .45, plaster(0xf5f2ec));
-    rslab(g, rrect(w + .02, d + .02, rad + .01), 2.55, .06, mat(accent, { roughness: .3 }));
-    box(g, 2.2, .14, 1.4, plaster(0xf5f2ec), 0, 2.5, d / 2 + .7); box(g, 2.24, .05, .05, GLOW, 0, 2.45, d / 2 + 1.4, false);   // a little canopy over the door
-    front(g, w, d, door); planterBox(g, w * .3, d / 2 + .7, 2, .7, r);
-    roofExtras(g, w * .7, d, 5.45, r, accent);
-    return { g, w: w + .3, d: d + .3, top: 5.45 };
+  function capsule({ wall, accent, door }, r) {   // one long smooth pill on two floors, with round-cornered windows
+    const g = new THREE.Group(), w = 8.8 + r() * .6, d = 6.8 + r() * .8, rad = d / 2 - .02;
+    rslab(g, rrect(w, d, rad), 0, 2.6, plaster(wall)); rslab(g, rrect(w + .02, d + .02, rad + .01), 2.55, .1, mat(accent, { roughness: .3 }));
+    rslab(g, rrect(w, d, rad), 2.65, 2.4, plaster(wall)); rplate(g, w + .3, d + .3, rad + .15, 5.05, .45, plaster(0xf5f2ec));
+    const fl = w / 2 - rad * .55;
+    [-1, 1].forEach(s => { win(g, s * fl * .62, .7, d / 2, 1.5, 1.55, 0, { r: .5 }); win(g, s * fl * .62, .7, -d / 2, 1.5, 1.55, Math.PI, { r: .5 }); });
+    [-1, 0, 1].forEach(i => { win(g, i * fl * .62, 3.15, d / 2, 1.5, 1.5, 0, { r: .5, glow: true }); win(g, i * fl * .62, 3.15, -d / 2, 1.5, 1.5, Math.PI, { r: .5 }); });
+    [-1, 1].forEach(s => { for (const y of [.9, 3.3]) win(g, s * (w / 2 + .005), y, 0, 1.1, 1.1, s * Math.PI / 2, { r: .5, sill: false }); });   // round windows at the ends
+    frontDoor(g, 0, d / 2, { color: door, steps: false }); planterBox(g, w * .32, d / 2 + .8, 1.8, .6, r);
+    roofExtras(g, w * .7, d, 5.5, r, accent);
+    return { g, w: w + .3, d: d + .3, top: 5.5 };
   },
-  function archHouse({ wall, accent, door }, r) {   // tall, with one great glass arch across the front
-    const g = new THREE.Group(), w = 7.8 + r() * .8, d = 7.6 + r() * .6, h = 5.6 + r() * .5;
+  function archHouse({ wall, accent, door }, r) {   // tall, with one great framed glass arch across the front
+    const g = new THREE.Group(), w = 7.8 + r() * .8, d = 7.6 + r() * .6, h = 5.8 + r() * .4;
     rslab(g, rrect(w, d, 1.4), 0, h, plaster(wall));
-    const a = w * .32, top = h - .9, sh = new THREE.Shape();
+    const a = w * .3, top = h - .9, sh = new THREE.Shape();
     sh.moveTo(-a, 0); sh.lineTo(-a, top - a); sh.absarc(0, top - a, a, Math.PI, 0, true); sh.lineTo(a, 0); sh.lineTo(-a, 0);
-    const glass = new THREE.Mesh(new THREE.ShapeGeometry(sh, 16), LIT); glass.position.z = d / 2 + .02; g.add(glass);
+    const ag = new THREE.ShapeGeometry(sh, 16), uv = ag.attributes.uv, p = ag.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + a) / (2 * a), p.getY(i) / top);
+    const glass = new THREE.Mesh(ag, PANES[0]); glass.position.z = d / 2 + .02; g.add(glass);
     const rim = new THREE.Shape(); rim.moveTo(-a - .3, 0); rim.lineTo(-a - .3, top - a); rim.absarc(0, top - a, a + .3, Math.PI, 0, true); rim.lineTo(a + .3, 0); rim.lineTo(a, 0); rim.lineTo(a, top - a); rim.absarc(0, top - a, a, 0, Math.PI, false); rim.lineTo(-a, 0);
     const rm = new THREE.Mesh(new THREE.ExtrudeGeometry(rim, { depth: .3, bevelEnabled: false, curveSegments: 16 }), plaster(0xf5f2ec)); rm.position.z = d / 2; rm.castShadow = true; g.add(rm);
     const gl = new THREE.Mesh(new THREE.ExtrudeGeometry(rim, { depth: .04, bevelEnabled: false, curveSegments: 16 }), GLOW); gl.position.z = d / 2 + .3; gl.scale.set(1.02, 1.005, 1); g.add(gl);
-    for (let y = 1.2; y < top; y += 1.4) box(g, a * 2 - .1, .06, .06, plaster(0xf5f2ec), 0, y, d / 2 + .05, false);
-    [-1, 1].forEach(s => { box(g, .9, 1.3, .1, GLASS_UP, s * (w / 2 - .9), 3.2, d / 2 + .01, false); box(g, .12, h - .4, .2, mat(accent), s * (w / 2 - .02), 0, d / 2 - .4); });
+    for (let y = 2.9; y < top; y += 1.5) bx(g, a * 2 - .05, .07, .07, FRAME_DARK, 0, y, d / 2 + .05);   // the arch's transoms
+    [-a / 2, a / 2].forEach(x => bx(g, .07, top - 2.9, .07, FRAME_DARK, x, 2.9, d / 2 + .05));
+    frontDoor(g, 0, d / 2 + .04, { color: door, lamps: false });
+    [-1, 1].forEach(s => { win(g, s * (w / 2 - .85), .8, d / 2, .9, 1.6, 0, { r: .4 }); win(g, s * (w / 2 - .85), 3.4, d / 2, .9, 1.6, 0, { r: .4 }); bx(g, .12, h - .4, .2, mat(accent), s * (w / 2 - .02), 0, d / 2 - .4, true); });
+    sideWins(g, w, d, 1.4, .8, 1.6); sideWins(g, w, d, 1.4, 3.4, 1.6, undefined, { glow: true });
     rplate(g, w + .5, d + .5, 1.6, h, .4, plaster(0xf5f2ec));
-    front(g, w, d, door); roofExtras(g, w, d, h + .4, r, accent);
+    roofExtras(g, w, d, h + .4, r, accent);
     return { g, w: w + .5, d: d + .5, top: h + .4 };
   },
 ];
@@ -533,6 +639,9 @@ const CAM_MESHES = [];   // walls the camera shouldn't go through (inside the ho
 let taytumAt = 150;
 let FOAM = null;   // the line of foam where the waves come in on the beach
 const TREES = [], LAMPS = [];
+const MS = { x: 92, z: -24, R: 7.9 };   // the Middle School's rotunda: its middle and radius
+const MS_CAM = [], MS_SPIN = [];   // its camera walls, and the gold ring that turns over its dome
+let MS_ORB = null;   // the ball floating over the courtyard fountain
 const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buildings, for the camera and for where()
 (function buildTown() {
   const G = town.group;
@@ -564,16 +673,7 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
   // the two buildings
   tower(town, 50, -24, 12, 30, 26, '#e7ecef', true); sign(G, 'Building', '#d8e6f2', 50, 29, -9, 1.1);
   tower(town, 65, -24, 12, 30, 32, '#dde6e4', false); sign(G, 'Building', '#d8e6f2', 65, 35, -9, 1.1);
-  // Middle School
-  { // two long rounded floors wrapped in glass, a roof garden, and a curved canopy over the doors
-    const M = new THREE.Group(); M.position.set(92, 0, -27); town.houses.add(M); const r = rng(77);
-    rslab(M, rrect(32, 26, 7), 0, .8, plaster(0xf4ece0)); rslab(M, rrect(31.6, 25.6, 6.8), .8, 3, bandMat()); rplate(M, 32.6, 26.6, 7.3, 3.8, .5, plaster(0xf4ece0));
-    rslab(M, rrect(30, 24, 6.4), 4.3, 3.6, bandMat()); rplate(M, 33.2, 27.2, 7.6, 7.9, .6, WHITE);
-    for (let i = 0; i < 4; i++) planterBox(M, -10 + i * 6.5, -4, 3.5, 2.2, r, 8.5);
-    rslab(M, rrect(12, 3.4, 1.7, 0, 13.6), 3.2, .3, WHITE); rslab(M, rrect(12.07, 3.47, 1.73, 0, 13.6), 3.15, .06, GLOW);
-    [-5.4, 5.4].forEach(x => cyl(M, .16, .16, 3.2, GOLD, x, 0, 14.6, 16));
-    box(M, 6, 2.6, .1, LIT, 0, .1, 13.02, false); }
-  sign(G, 'Middle School', '#ffd36b', 92, 12, -14, 1.6); solid(town, 76, 108, -40, -14, 0, 9.6);
+  buildMiddleSchool();
   buildCafe();
   // a narrow shop next to the café, windows stacked up its front, as on the map
   { const S = new THREE.Group(); S.position.set(127.5, 0, -19); town.houses.add(S);
@@ -664,7 +764,7 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
 
   town.zones.push(
     { x0: -2, x1: 34, z0: -84, z1: -6, name: 'Celedonia Academy' }, { x0: 42, x1: 72, z0: -42, z1: -6, name: 'The top street' },
-    { x0: 76, x1: 108, z0: -42, z1: -6, name: 'The Middle School' }, { x0: 111, x1: 125, z0: -31, z1: -6, name: 'The café' },
+    { x0: 74, x1: 110, z0: -74, z1: -6, name: 'The Middle School' }, { x0: 111, x1: 125, z0: -31, z1: -6, name: 'The café' },
     { x0: 136, x1: 170, z0: -40, z1: -6, name: 'The ice skating rink' }, { x0: 2, x1: 26, z0: 4, z1: 66, name: 'The park' },
     { x0: 134, x1: 178, z0: 112, z1: 150, name: "Lilith and Brayden's mansion" },
     { x0: -30, x1: -10, z0: 4, z1: 30, name: "Mr. Walker's apartments" },
@@ -792,6 +892,153 @@ function plantLamps(b, list) {
   b.group.add(pole, head);
 }
 
+// ---- the Middle School: Celedonia Academy's little sister. The same white, gold light and navy banners, but laid out
+// its own way: a round glass rotunda you walk into (the lobby, under a glass dome with a gold ring floating over it),
+// and two-storey classroom wings that wrap round a courtyard behind it, with bright coloured fins between the windows,
+// a gravity fountain, outdoor steps for lessons in the sun, and a little observatory up on the roof.
+function buildMiddleSchool() {
+  const G = new THREE.Group(); town.houses.add(G);                                     // the wings, in town coordinates
+  const Rg = new THREE.Group(); Rg.position.set(MS.x, 0, MS.z); town.houses.add(Rg);   // the rotunda, round its middle
+  const R = MS.R, H = 9.2, MZ = 4.6;   // the rotunda's wall height, and the gallery level inside
+  const at = (a, r) => [Math.sin(a) * r, Math.cos(a) * r];   // a = 0 looks out the front doors (+z, to the road)
+  const annulus = (g, r0, r1, y, h, m) => { const s = new THREE.Shape(); s.absarc(0, 0, r1, 0, TAU, false); const hole = new THREE.Path(); hole.absarc(0, 0, r0, 0, TAU, true); s.holes.push(hole); return rslab(g, s, y, h, m, 48); };
+  const glass = ACAD_MT.glass, banner = ACAD_MT.banner, wallM = plaster(0xf6f4ef);
+  const TEAL = '#3fb8b0', CORAL = '#f08a76', SUN = '#ffd36b', LILAC = '#a99ae0', FINS = [TEAL, CORAL, SUN, LILAC];
+  const lockerTeal = (() => { const t = ACAD_lockerTex('#2f9e98', '#1f716d').clone(); t.repeat.set(3, 1); t.needsUpdate = true; return mat(0xffffff, { map: t, roughness: .45, metalness: .15 }); })();
+  const lockerCoral = (() => { const t = ACAD_lockerTex('#e9806c', '#b85a4a').clone(); t.repeat.set(3, 1); t.needsUpdate = true; return mat(0xffffff, { map: t, roughness: .45, metalness: .15 }); })();
+
+  // ================================================================ the rotunda
+  { const marble = ACAD_T.marble.clone(); marble.repeat.set(5, 5); marble.needsUpdate = true;
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 64).rotateX(-Math.PI / 2), mat(0xffffff, { map: marble, roughness: .12 })); floor.position.y = .03; floor.receiveShadow = true; Rg.add(floor);
+    [2.9, 6.2].forEach(rr => { const l = new THREE.Mesh(new THREE.RingGeometry(rr, rr + .07, 64).rotateX(-Math.PI / 2), GOLD); l.position.y = .04; Rg.add(l); }); }
+  const N = 20, step = TAU / N;
+  for (let i = 0; i < N; i++) {
+    const a = (i + .5) * step, [x, z] = at(a, R + .05);   // the ribs, between the panels
+    const rib = bx(Rg, .45, H, .6, wallM, x, 0, z, true); rib.rotation.y = a;
+    const [gx, gz] = at(a, R + .37); const gl = bx(Rg, .08, H - .8, .03, GLOW, gx, .4, gz); gl.rotation.y = a;
+    // the panels: glass all round upstairs; downstairs glass at the front, white wall with lockers behind
+    const pa = i * step, [px, pz] = at(pa, R), cw = 2 * R * Math.sin(step / 2) - .4, back = Math.cos(pa) < -.1, door = i === 0 || i === N / 2;
+    if (!door) {
+      if (back) { const p = bx(Rg, cw, MZ, .3, wallM, px, 0, pz, true); p.rotation.y = pa; }
+      else { const p = bx(Rg, cw, MZ - .1, .04, glass, px, .05, pz); p.rotation.y = pa; const t = bx(Rg, cw, .06, .08, GOLD, px, 2.6, pz); t.rotation.y = pa; }
+    }
+    const u = bx(Rg, cw, H - MZ - .7, .04, glass, px, MZ + .6, pz); u.rotation.y = pa;
+    const t2 = bx(Rg, cw, .06, .08, GOLD, px, MZ + 2.6, pz); t2.rotation.y = pa;
+    if (back && !door) {   // lockers and a screen on the inside of the back walls
+      const [lx, lz] = at(pa, R - .4), dir = Math.sin(pa);
+      if (Math.abs(pa - Math.PI * 1.35) < .3) { const s = bx(Rg, cw - .2, 1.7, .06, mat(0xffffff, { map: ACAD_STARS[1], emissive: 0xffffff, emissiveMap: ACAD_STARS[1], emissiveIntensity: .8 }), lx, 1.4, lz); s.rotation.y = pa + Math.PI; }
+      else if (dir > 0) { const l = bx(Rg, cw - .1, 2.3, .45, i % 2 ? lockerTeal : lockerCoral, lx, 0, lz, true); l.rotation.y = pa + Math.PI; }
+    }
+    if (i % 2 === 1 && Math.cos(a) < .5) { const [bxp, bzp] = at(a, R - .38); const b = new THREE.Mesh(geoOf('banner', () => new THREE.PlaneGeometry(1, 3.1)), banner); b.position.set(bxp, MZ + 3.1, bzp); b.rotation.y = a + Math.PI; Rg.add(b); }
+  }
+  // the band between the floors, the gallery inside it with its glass rail, and the roof
+  { const band = new THREE.Mesh(new THREE.CylinderGeometry(R + .35, R + .35, .62, 64, 1, true), wallM); band.position.y = MZ + .31; band.castShadow = true; Rg.add(band);
+    [MZ, MZ + .62].forEach(y => { const l = new THREE.Mesh(new THREE.TorusGeometry(R + .37, .045, 6, 96), GLOW); l.rotation.x = Math.PI / 2; l.position.y = y; Rg.add(l); }); }
+  annulus(Rg, 5.3, R + .3, MZ, .5, wallM);
+  { const r = new THREE.Mesh(new THREE.CylinderGeometry(5.3, 5.3, 1, 64, 1, true), glass); r.position.y = MZ + 1; Rg.add(r);
+    const t = new THREE.Mesh(new THREE.TorusGeometry(5.3, .05, 6, 80), GOLD); t.rotation.x = Math.PI / 2; t.position.y = MZ + 1.5; Rg.add(t);
+    const e = new THREE.Mesh(new THREE.TorusGeometry(5.28, .03, 6, 80), GLOW); e.rotation.x = Math.PI / 2; e.position.y = MZ - .02; Rg.add(e); }
+  annulus(Rg, 6.6, R + .6, H, .55, WHITE);
+  { const l = new THREE.Mesh(new THREE.TorusGeometry(R + .62, .06, 6, 96), GLOW); l.rotation.x = Math.PI / 2; l.position.y = H; Rg.add(l);
+    const dome = new THREE.Group(); dome.position.y = H + .5; dome.scale.y = .42; Rg.add(dome);
+    const glassDome = new THREE.Mesh(new THREE.SphereGeometry(6.7, 48, 16, 0, TAU, 0, Math.PI / 2), ACAD_MT.vault); dome.add(glassDome);
+    for (let k = 0; k < 8; k++) { const arc = new THREE.Mesh(new THREE.TorusGeometry(6.7, .09, 6, 32, Math.PI), WHITE); arc.rotation.y = k / 8 * Math.PI; dome.add(arc); }
+    const cap = new THREE.Mesh(new THREE.TorusGeometry(1.2, .14, 8, 32), GOLD); cap.rotation.x = Math.PI / 2; cap.position.y = H + .5 + 6.7 * .42 - .05; Rg.add(cap); }
+  // inside: a round planter with a tree in the middle, a ring of cushioned bench round it, a gold ring chandelier
+  disc(Rg, 1.6, 0, .6, wallM); disc(Rg, 1.64, .58, .05, GLOW); disc(Rg, 1.45, .6, .02, mat(0x5a4632, { roughness: 1 }));
+  annulus(Rg, 2.1, 2.9, 0, .38, wallM); annulus(Rg, 2.15, 2.85, .38, .1, mat(0x2d4a70, { roughness: .8 }));
+  TREES.push([MS.x, MS.z, .3]);
+  [3.2, 2.2].forEach((rr, k) => { const c = new THREE.Mesh(new THREE.TorusGeometry(rr, .07, 8, 64), k ? GOLD : GLOW); c.rotation.x = Math.PI / 2; c.position.y = H - 1.4 - k * .3; Rg.add(c); });
+  for (let k = 0; k < 4; k++) { const [x, z] = at(k / 4 * TAU + .4, 3.2); bx(Rg, .03, 1.4, .03, GOLD, x, H - 1.4, z); }
+  // the reception desk, curving round the west side at the back
+  { const s = new THREE.Shape(), a0 = Math.PI * .58, a1 = Math.PI * .86;
+    s.absarc(0, 0, 5.3, a0, a1, false); s.absarc(0, 0, 4.6, a1, a0, true);
+    rslab(Rg, s, 0, 1.05, wallM, 16); const top = s.clone(); rslab(Rg, top, 1.05, .06, GOLD, 16);
+    const sign = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#2d4a70'; g.beginPath(); g.roundRect(0, 0, w, h, 14); g.fill(); g.fillStyle = '#ffd36b'; g.font = '600 30px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Welcome!', w / 2, h / 2 + 2); });
+    const [sx, sz] = at(-Math.PI * .78, 4.55); const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .4), mat(0xffffff, { map: sign, roughness: .5 })); sg.position.set(sx, .55, sz); sg.rotation.y = -Math.PI * .78 + Math.PI; Rg.add(sg); }
+  // the front: the doors stand open in a gold frame under a long rounded canopy, the school's name standing on it
+  { const [fx, fz] = [0, R + .2];
+    bx(Rg, .12, 3.4, .3, GOLD, -1.05, 0, fz); bx(Rg, .12, 3.4, .3, GOLD, 1.05, 0, fz); bx(Rg, 2.22, .14, .3, GOLD, 0, 3.4, fz);
+    bx(Rg, .7, 3.3, .04, glass, -1.5, 0, fz + .2); bx(Rg, .7, 3.3, .04, glass, 1.5, 0, fz + .2);
+    rplate(Rg, 11, 4.6, 2, 4.0, .35, WHITE, fx, R + 1.4);
+    [-4.6, 4.6].forEach(x => cyl(Rg, .14, .14, 4, GOLD, x, 0, R + 3.2, 16));
+    const name = canvasTex(1024, 128, (g, w, h) => { g.fillStyle = '#e3bf76'; g.font = '700 74px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CELEDONIA  MIDDLE  SCHOOL', w / 2, h / 2 + 4); });
+    const nm = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 1.3), new THREE.MeshStandardMaterial({ map: name, transparent: true, emissive: 0xffc461, emissiveMap: name, emissiveIntensity: .8 })); nm.position.set(0, 5.05, R + 3.55); Rg.add(nm);
+    box(G, 11, .04, 10, mat(0xd9d3c6, { map: T.paving }), MS.x, 0, -11, false);   // the front plaza
+    [-6.5, 6.5].forEach(dx => planterBox(G, MS.x + dx, -9.5, 2.6, 1.4, rng(5 + dx))); }
+  // the back door, out to the courtyard
+  bx(Rg, .12, 3.2, .3, GOLD, -1.05, 0, -R - .2); bx(Rg, .12, 3.2, .3, GOLD, 1.05, 0, -R - .2); bx(Rg, 2.22, .14, .3, GOLD, 0, 3.2, -R - .2);
+  rplate(Rg, 5, 2.4, 1, 3.4, .25, WHITE, 0, -R - 1.1);
+  // above it all, a gold ring floating and turning, with a little sun inside it
+  { const f = new THREE.Group(); f.position.set(MS.x, H + 6.2, MS.z); town.group.add(f);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, .16, 12, 64), GOLD); f.add(ring);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.8, .07, 8, 48), GLOW); ring2.rotation.x = Math.PI / 2; f.add(ring2);
+    const sunBall = new THREE.Mesh(new THREE.SphereGeometry(.6, 24, 16), mat(0xfff1c8, { emissive: 0xffc461, emissiveIntensity: 1.6 })); f.add(sunBall);
+    f.rotation.x = .35; MS_SPIN.push(f); }
+  // walls you bump into: a ring of posts round the rotunda, with gaps for the two doors
+  for (let k = 0; k < 64; k++) {
+    const a = k / 64 * TAU, [x, z] = at(a, R + .05), off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+    if (off < .17 || off > Math.PI - .15) continue;
+    solid(town, MS.x + x - .42, MS.x + x + .42, MS.z + z - .42, MS.z + z + .42, 0, H + .6);
+  }
+  solid(town, MS.x - 1.6, MS.x + 1.6, MS.z - 1.6, MS.z + 1.6, 0, .6);   // the planter
+  [1.11, 1.22, 1.32].forEach(k => { const [x, z] = at(Math.PI * k, 4.95); solid(town, MS.x + x - .55, MS.x + x + .55, MS.z + z - .55, MS.z + z + .55, 0, 1.1); });   // the desk
+  [-4.6, 4.6].forEach(x => solid(town, MS.x + x - .15, MS.x + x + .15, MS.z + R + 3.05, MS.z + R + 3.35, 0, 4));
+  { const c = new THREE.Mesh(new THREE.CylinderGeometry(R - .3, R - .3, H, 48, 1, true), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); c.position.set(MS.x, H / 2, MS.z); c.layers.set(HIDDEN); town.group.add(c); MS_CAM.push(c); }
+
+  // ================================================================ the wings round the courtyard
+  // Two floors of classrooms. Tall windows in dark frames, gold light along each floor, and a coloured fin
+  // between every pair of windows (teal, coral, sunshine and lilac), which is what makes it the Middle School.
+  const WH = 8.6;
+  function wing(x0, x1, z0, z1, faces) {
+    const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    rslab(G, rrect(w, d, 1.2, cx, cz), 0, 4.1, wallM); rplate(G, w + .3, d + .3, 1.3, 4.1, .35, WHITE, cx, cz);
+    rslab(G, rrect(w, d, 1.2, cx, cz), 4.45, WH - 4.45, wallM); rplate(G, w + .5, d + .5, 1.4, WH, .45, WHITE, cx, cz);
+    let f = 0;
+    for (const [side, skip, only] of faces) {   // side: which wall; skip: a stretch kept clear downstairs (for a door); only: where the wall shows
+      const long = side === 'w' || side === 'e', len = long ? d : w, n = Math.floor((len - 2.4) / 3.2);
+      for (let i = 0; i <= n; i++) {
+        const u = -(n * 3.2) / 2 + i * 3.2, ux = long ? (side === 'w' ? x0 : x1) : cx + u, uz = long ? cz + u : (side === 'n' ? z0 : z1);
+        const ry = side === 'w' ? -Math.PI / 2 : side === 'e' ? Math.PI / 2 : side === 'n' ? Math.PI : 0;
+        const along = long ? uz : ux;
+        if (only && (along < only[0] || along > only[1])) continue;
+        if (!(skip && along > skip[0] && along < skip[1])) win(G, ux, .55, uz, 2, 2.9, ry, { glow: true, transom: .74, panes: 2 });
+        win(G, ux, 4.95, uz, 2, 2.9, ry, { glow: true, transom: .74, panes: 2 });
+        if (i < n && !(only && (along + 3.2 > only[1]))) {   // the fin after this window
+          const fx = long ? ux + (side === 'w' ? -.25 : .25) : ux + 1.6, fz = long ? uz + 1.6 : uz + (side === 'n' ? -.25 : .25);
+          const fin = bx(G, long ? .5 : .26, WH - .2, long ? .26 : .5, plaster(FINS[f++ % 4]), fx, .1, fz, true);
+        }
+      }
+    }
+    solid(town, x0, x1, z0, z1, 0, WH + .45);
+  }
+  wing(76, 84, -66, -23, [['w'], ['e', [-48, -40], [-62.5, -24]], ['s']]);
+  wing(100, 108, -66, -23, [['e'], ['w', [-48, -40], [-62.5, -24]], ['s']]);
+  wing(76, 108, -73, -63, [['n'], ['s', [85, 99], [85, 99]]]);
+  // doors from the wings and the back hall into the courtyard
+  frontDoor(G, 84, -44, { ry: Math.PI / 2, color: TEAL, path: false, steps: false });
+  frontDoor(G, 100, -44, { ry: -Math.PI / 2, color: CORAL, path: false, steps: false });
+  // the courtyard: paths in a cross, the gravity fountain, benches, trees, and steps to sit on for lessons outside
+  { const pv = mat(0xe6e0d4, { map: T.paving, roughness: .6 });
+    box(G, 2.6, .05, 30, pv, MS.x, 0, -47, false); box(G, 15.6, .05, 2.6, pv, MS.x, 0, -44, false);
+    const fz = -44; disc(G, 3.2, 0, .55, wallM, MS.x, fz); disc(G, 3.25, .53, .05, GLOW, MS.x, fz);
+    const water = new THREE.Mesh(new THREE.CircleGeometry(2.9, 48).rotateX(-Math.PI / 2), mat(0x7fd0ea, { roughness: .05, metalness: .4, emissive: 0x2a7090, emissiveIntensity: .4 })); water.position.set(MS.x, .5, fz); G.add(water);
+    solid(town, MS.x - 3.1, MS.x + 3.1, fz - 3.1, fz + 3.1, 0, .55);
+    MS_ORB = new THREE.Mesh(new THREE.SphereGeometry(.7, 32, 20), mat(0xcfeeff, { roughness: .05, metalness: .3, emissive: 0x4fb8e0, emissiveIntensity: .7 })); MS_ORB.position.set(MS.x, 2.2, fz); town.group.add(MS_ORB);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(1.2, .05, 8, 48), GLOW); halo.rotation.x = Math.PI / 2; halo.position.set(MS.x, .9, fz); G.add(halo);
+    [[-5.5, -36], [5.5, -36], [-5.5, -52], [5.5, -52]].forEach(([dx, z]) => { box(G, 2.4, .45, .6, wallM, MS.x + dx, 0, z); box(G, 2.4, .08, .5, mat(SUN, { roughness: .6 }), MS.x + dx, .45, z, false); solid(town, MS.x + dx - 1.2, MS.x + dx + 1.2, z - .3, z + .3, 0, .53); });
+    TREES.push([86.5, -33, .5], [97.5, -33, .4], [86.5, -57, .6], [97.5, -57, .35]);
+    [0, 1, 2].forEach(k => { const z1 = -60 + k * -1, y1 = .4 * (k + 1); box(G, 12, y1, 1, k % 2 ? wallM : plaster(0xeae5dc), MS.x, 0, z1 - .5); bx(G, 12, .04, .04, GLOW, MS.x, y1, z1); solid(town, MS.x - 6, MS.x + 6, z1 - 1, z1, 0, y1); }); }
+  // up on the roofs: solar panels on the side wings, and a little observatory on the back
+  [80, 104].forEach(x => { for (let z = -62; z < -27; z += 3) { const p = bx(G, 5.4, .06, 1.6, mat(0x1c2c4a, { metalness: .5, roughness: .25 }), x, WH + .9, z); p.rotation.x = -.3; bx(G, .1, .5, .1, FRAME_DARK, x, WH + .45, z); } });
+  { const ox = MS.x, oz = -68, y = WH + .45; disc(G, 2.8, y, 1.4, wallM, ox, oz); disc(G, 2.86, y + 1.35, .06, GLOW, ox, oz);
+    const d = new THREE.Mesh(new THREE.SphereGeometry(2.8, 32, 14, 0, TAU, 0, Math.PI / 2), WHITE); d.position.set(ox, y + 1.4, oz); d.castShadow = true; G.add(d);
+    const slit = bx(G, .7, .05, 2.9, FRAME_DARK, ox, y + 1.4, oz + 1.2); slit.rotation.x = -.9; slit.position.set(ox, y + 3.1, oz + 1.1);
+    planterBox(G, 84, -68, 4, 1.4, rng(19), y); planterBox(G, 100, -68, 4, 1.4, rng(23), y); }
+  sign(town.group, 'Middle School', '#ffd36b', MS.x, H + 10.5, MS.z, 1.6);
+  town.zones.push({ x0: MS.x - R, x1: MS.x + R, z0: MS.z - R, z1: MS.z + R, name: 'The Middle School, the rotunda' }, { x0: 84, x1: 100, z0: -63, z1: -32, name: 'The Middle School courtyard' });
+}
+
 // ---- the café: black and white outside, futuristic; sophisticated inside, two chairs and a table by the front window
 function buildCafe() {
   const G = town.group, x0 = 111, x1 = 124, z0 = -30, z1 = -8, H = 4.2, t = .3, cx = (x0 + x1) / 2;
@@ -841,12 +1088,15 @@ function taytumHouse() {
   rslab(g, rrect(9, 8.4, 2.2), 0, 3, navy);
   rslab(g, rrect(9.06, 8.46, 2.23), 1.2, .14, aqua);
   rslab(g, rrect(9.6, 9, 2.5), 3, .35, deep); rslab(g, rrect(9.67, 9.07, 2.54), 2.95, .06, aqua);
-  rslab(g, rrect(7.6, 7, 2), 3.35, 2.4, bandMat(0xbfe8f0));
-  rslab(g, rrect(9.4, 8.8, 2.4), 5.75, .4, deep); rslab(g, rrect(9.47, 8.87, 2.44), 5.7, .06, aqua);
+  rslab(g, rrect(7.6, 7, 2), 3.35, 2.4, plaster('#dfeaf2'));
   const dome = new THREE.Mesh(new THREE.SphereGeometry(2.2, 32, 12, 0, TAU, 0, Math.PI / 2), aqua); dome.scale.y = .55; dome.position.set(-1.4, 6.15, -.8); g.add(dome);
-  box(g, 1.4, 2.4, .14, aqua, 0, 0, 4.24);
-  box(g, 3.2, 2, .1, LIT, 2.6, .5, 4.2, false);
-  box(g, 1.7, .06, 2.6, mat(0xd9d3c6, { map: T.paving }), 0, 0, 5.5, false);
+  // windows in white frames all round, both floors, and the navy door with the aqua light
+  frontDoor(g, -1.2, 4.2, { color: '#4fe0d8', frame: deep, steps: false, path: false });
+  win(g, 2.3, .55, 4.2, 2.4, 1.9, 0, { frame: FRAME_WHITE, panes: 2, sill: false });
+  sideWins(g, 9, 8.4, 2.2, .7, 1.5, ['back', 'left', 'right'], { frame: FRAME_WHITE, sill: false, w: 1.2 });
+  [-2.2, 0, 2.2].forEach(x => win(g, x, 3.75, 3.5, 1.5, 1.65, 0, { frame: FRAME_WHITE, glow: true, r: .3 }));
+  sideWins(g, 7.6, 7, 2, 3.8, 1.5, ['back', 'left', 'right'], { frame: FRAME_WHITE, r: .3 });
+  box(g, 1.7, .06, 2.6, mat(0xd9d3c6, { map: T.paving }), -1.2, 0, 5.5, false);
   return { g, w: 9.6, d: 9, top: 7.4 };
 }
 
@@ -1492,6 +1742,7 @@ let hinted = false;
 function camWalls() {   // the walls near you that the camera shouldn't see through
   if (P.body === homePlot.body && bodyToVilla(P.p, tmp3).distanceTo(new V3(8, P.p.y, 8)) < 16) return villaCam;
   if (P.body === town && P.p.x > -6 && P.p.x < 46 && P.p.z < -4 && P.p.z > -90) return CAM_MESHES;
+  if (P.body === town && Math.hypot(P.p.x - MS.x, P.p.z - MS.z) < MS.R + .4) return MS_CAM;
   if (P.body === town) { const e = estateAt(); if (e) return e.cam; }
   return null;
 }
@@ -1604,6 +1855,10 @@ function step(dt, t) {
   if (!reduceMotion) WIND.value = t;
   if (FOAM && !reduceMotion) { const w = Math.sin(t * 1.1); FOAM.material.opacity = .32 + w * .14; FOAM.scale.set(1 + w * .012, 1, 1 + w * .012); }
   // the Academy's armillary, stars and floating lab things turn, as on its own page
+  if (MS_ORB && Math.hypot(camera.position.x - MS.x, camera.position.z + 40) < 140) {
+    MS_SPIN.forEach(o => { o.rotation.y += dt * .35; o.children[1].rotation.y -= dt * .6; });
+    MS_ORB.position.y = 2.3 + Math.sin(t * 1.3) * .35; MS_ORB.rotation.y += dt * .5;
+  }
   if (ACADEMY && Math.hypot(camera.position.x - 20, camera.position.z + 50) < 120) {
     ACADEMY_SPIN.forEach((o, i) => { o.rotation.y += dt * (.25 + (i % 3) * .1); });
     ACADEMY.armillary.rotation.y += dt * .3; ACADEMY.armillary.children[0].rotation.z += dt * .4;
