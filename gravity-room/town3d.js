@@ -895,8 +895,13 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
   { const p = addPlot(town, 61.5, 53, 0, "Arduan's lot, Celedonia"); p.home = true; }
   addPlot(town, 155, 89, Math.PI, 'Celedonia, third street');
   // the park at the west end of the first two blocks, with a pond
-  for (let i = 0; i < 26; i++) TREES.push([4 + r() * 20, 6 + r() * 58, r()]);
-  { const pond = new THREE.Mesh(new THREE.CircleGeometry(5, 40).rotateX(-Math.PI / 2), mat(0x5fa8c8, { roughness: .1, metalness: .3 })); pond.position.set(14, .06, 35); pond.scale.set(1.4, 1, 1); G.add(pond); }
+  // second street (z 30 to 40) runs through the park, so the trees grow either side of it, and not in the pond
+  const POND = { x: 14, z: 17 };
+  for (let i = 0; i < 26; i++) {
+    const x = 4 + r() * 20; let z = 6 + r() * 44; if (z > 28) z += 14; const s = r();
+    if (Math.hypot((x - POND.x) / 1.4, z - POND.z) > 6.2) TREES.push([x, z, s]);
+  }
+  { const pond = new THREE.Mesh(new THREE.CircleGeometry(5, 40).rotateX(-Math.PI / 2), mat(0x5fa8c8, { roughness: .1, metalness: .3 })); pond.position.set(POND.x, .06, POND.z); pond.scale.set(1.4, 1, 1); G.add(pond); }
   // lawn trees along the bottom and in the gaps
   for (let i = 0; i < 18; i++) TREES.push([8 + r() * 120, 128 + r() * 18, r()]);
   // the tennis courts: two courts, nets and a low fence
@@ -917,6 +922,8 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
   // streetlamps along every road
   [[-1, 178, -6], [-1, 178, 4], [-1, 178, 30], [-1, 178, 40], [-1, 178, 66], [-1, 178, 76], [-1, 178, 102], [-1, 178, 112]].forEach(([x0, x1, z]) => { for (let x = x0 + 8; x < x1; x += 22) LAMPS.push([x, z]); });
   buildPortals();
+  // no tree ever stands in a road
+  for (let i = TREES.length - 1; i >= 0; i--) { const [x, z] = TREES[i]; if (ROADS.some(([x0, x1, z0, z1]) => x > x0 - 1 && x < x1 + 1 && z > z0 - 1 && z < z1 + 1)) TREES.splice(i, 1); }
   plantTrees(town, TREES); plantLamps(town, LAMPS);
   mergeStatic(town.houses);
 
