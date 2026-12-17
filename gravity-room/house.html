@@ -10,12 +10,12 @@
       const q = new URLSearchParams(location.search), game = q.get('play') || location.hash.slice(1), to = new URLSearchParams();
       if (game && ['skyline', 'tube', 'orbit', 'skyfall', 'cube'].includes(game)) { to.set('play', ''); to.set('game', game); }
       
-      location.replace('town.html' + (to.toString() ? '?' + to.toString().replace('play=&', 'play&') : ''));
+      location.replace('index.html' + (to.toString() ? '?' + to.toString().replace('play=&', 'play&') : ''));
     })();
   </script>
-  <noscript><meta http-equiv="refresh" content="0; url=town.html"></noscript>
+  <noscript><meta http-equiv="refresh" content="0; url=index.html"></noscript>
 </head>
 <body>
-  <p><a href="town.html">The Family House is in Celedonia, the town. Go there →</a></p>
+  <p><a href="index.html">The Family House is in Celedonia, the town. Go there →</a></p>
 </body>
 </html>

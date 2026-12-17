@@ -2065,5 +2065,11 @@ function begin() {
 $('go').addEventListener('click', begin);
 frame();
 $('loading').hidden = true; $('go').hidden = false;
+// the title screen: once the world is built, "Step into the city" (or any key) takes you to the character picker
+{ const title = $('title');
+  const open = () => { if (title.hidden) return; title.hidden = true; removeEventListener('keydown', key); $('go').focus?.(); };
+  const key = e => { if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); open(); } };
+  $('titleStatus').hidden = true; $('titleGo').hidden = false; $('titleGo').addEventListener('click', open); addEventListener('keydown', key);
+  if (params.has('play')) title.hidden = true; }
 if (params.has('play')) begin();
 window.GravityTown = { PORTALS, playGame, get inGame() { return inGame; }, renderer, P, bodies, plots, furniture, floatTo, moveHouseTo, enterRoom, leaveRoom, setFace, villaToBody, roomFaceOf, get homePlot() { return homePlot; }, get inRoom() { return inRoom; }, get travel() { return travel; } };

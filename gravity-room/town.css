@@ -36,3 +36,19 @@ body.touch #map{width:131px;height:131px}
 body.in-room .tools,body.in-room #map{display:none}
 @media (max-width:700px){ .decor .panel-note{display:none} .panel{top:56px} }
 @media (prefers-reduced-motion:reduce){ .fade{transition:none} }
+
+/* the Gravity Thief title screen, in front of everything while the world is built */
+.title-screen{position:fixed;inset:0;z-index:60;background:#1b1d18}
+.title-screen[hidden]{display:none}
+.title-screen img{width:100%;height:100%;object-fit:cover;object-position:50% 50%;display:block}
+.title-status,.title-go{position:absolute;right:max(16px,2.4vw);bottom:max(16px,2.6vw);margin:0;white-space:nowrap}
+.title-status{padding:.5em 1.1em;border-radius:999px;background:rgba(20,26,23,.72);color:#f4f6ef;font:600 max(12px,1.3vw) "Nunito Sans",sans-serif;backdrop-filter:blur(6px)}
+.title-go{padding:.6em 1.3em;border-radius:999px;border:1px solid rgba(255,226,163,.7);background:rgba(244,246,239,.95);color:#1d2a24;font:600 max(15px,1.7vw) Fredoka,sans-serif;cursor:pointer;box-shadow:0 10px 30px -10px rgba(0,0,0,.6);animation:titleGlow 2.4s ease-in-out infinite}
+.title-go:hover{background:#fff}
+.title-go:focus-visible{outline:3px solid #ffe2a3;outline-offset:3px}
+@keyframes titleGlow{50%{box-shadow:0 0 0 8px rgba(255,226,163,.25),0 10px 30px -10px rgba(0,0,0,.6)}}
+.title-go .short{display:none}
+.title-classic{position:absolute;left:max(16px,2.4vw);bottom:max(16px,2.6vw);padding:.45em 1em;border-radius:999px;background:rgba(20,26,23,.6);color:#f4f6ef;font:600 13px "Nunito Sans",sans-serif;text-decoration:none;backdrop-filter:blur(6px)}
+.title-classic:hover{background:rgba(20,26,23,.8)}
+@media (max-width:620px){.title-go .long{display:none}.title-go .short{display:inline}.title-screen img{object-position:38% 50%}}
+@media (prefers-reduced-motion:reduce){.title-go{animation:none}}

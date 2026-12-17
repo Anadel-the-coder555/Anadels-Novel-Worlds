@@ -77,10 +77,10 @@ const ROOMS = {
   // The Spire City below, open sky, and a second city hanging upside down above. `unit` is the
   // height of one stage in the picture, so the place is drawn at the same scale as the street.
   sky:    { name: 'The Sky City', img: 'sky-city.jpg', unit: 724, sky: true,
-            doors: [{ x: .5, to: 'street', label: 'Back down the hill to the villa street' }, { x: .82, game: 'skyline', label: 'Skyline Sprint' }] },
+            doors: [{ x: .5, to: 'street', label: 'Back down the hill to the villa street' }] },
   school: { name: 'The Academy Hall', img: 'academy-hall.jpg',
             doors: [{ x: .13, to: 'street', label: 'Out to the street' }, { x: .52, to: 'atrium', label: 'Through to the atrium' }] },
-  atrium: { name: 'The Academy Atrium', img: 'academy-atrium.jpg', doors: [{ x: .9, to: 'school', label: 'Back to the main hall' }, { x: .42, game: 'tube', label: 'The Gravity Tube' }] },
+  atrium: { name: 'The Academy Atrium', img: 'academy-atrium.jpg', doors: [{ x: .9, to: 'school', label: 'Back to the main hall' }] },
 };
 let roomK = 'arduan', doorNear = null, pendingTo = null, fade = 0, fadeDir = 0;
 const doorLabel = d => d.label || 'Through the door to ' + ROOMS[d.to].name;
@@ -90,8 +90,6 @@ const boys = {};
 let objects = [], sparkles = [];
 const keyState = { arrows: { up: 0, down: 0, left: 0, right: 0 }, wasd: { up: 0, down: 0, left: 0, right: 0 } };
 let ctrl = { arrows: 'arduan', wasd: 'lucio' };
-// while a 3D race is open the city holds still underneath it
-let racing = false;
 
 // ---- sound ----
 let ac = null, muted = false;
@@ -227,7 +225,6 @@ addEventListener('keydown', e => {
     if (ready && !e.repeat) { e.preventDefault(); audio(); begin(); }
     return;
   }
-  if (racing) return;
   const m = MAP[e.key];
   if (m) { e.preventDefault(); audio(); if (!keyState[m[0]][m[1]]) fresh[m[0]] = true; keyState[m[0]][m[1]] = 1; return; }
   if (e.key === 'f' || e.key === 'F') { if (!e.repeat) flip(); }
@@ -250,12 +247,12 @@ $('doorBtn').addEventListener('click', () => { audio(); goThrough(); });
 // on phones the door button sits right on the stage, beside the arrow pad, whenever you're at a door
 $('tdoor').addEventListener('click', () => { audio(); goThrough(); });
 function swap() {
-  if (!room || racing) return;
+  if (!room) return;
   const i = (CAST.indexOf(ctrl.arrows) + 1) % CAST.length;
   selectCharacter(CAST[i]);
 }
 function selectCharacter(character) {
-  if (!room || racing) return;
+  if (!room) return;
   const i = CAST.indexOf(character);
   ctrl = { arrows: CAST[i], wasd: CAST[(i + 1) % CAST.length] };
   clearKeys();
@@ -270,8 +267,7 @@ function setRoom(k) {
 }
 const inSky = () => !!ROOMS[roomK].sky;
 function goThrough() {
-  if (!doorNear || fadeDir || racing) return;
-  if (doorNear.game) { startRace(doorNear.game); return; }
+  if (!doorNear || fadeDir) return;
   pendingTo = doorNear.to; fadeDir = 1; tone([330, 440, 660], .3, 'sine', .04, .07);
 }
 function arrive() {
@@ -286,7 +282,7 @@ function arrive() {
   banner(inSky() ? 'The Sky City · jump, then press ↑ to float up to the city above' : ROOMS[roomK].name);
 }
 function flip() {
-  if (!room || racing) return;
+  if (!room) return;
   RG = [-RG[1], RG[0]];                           // a quarter turn
   const s = surfFor(RG);
   $('gravArrow').textContent = ARROW[s];
@@ -303,7 +299,7 @@ function flip() {
   say(pick(Object.values(boys)), QUIPS.flip);
 }
 function toggleZero() {
-  if (!room || racing) return;
+  if (!room) return;
   zeroG = !zeroG;
   $('zeroBtn').setAttribute('aria-pressed', zeroG);
   if (zeroG) {
@@ -374,7 +370,6 @@ function burst(x, y, col) { for (let i = 0; i < 18; i++) { const a = Math.random
 
 // ---- main update ----
 function update(dt) {
-  if (racing) return;
   if (fadeDir) {
     fade = clamp(fade + fadeDir * dt / .35, 0, 1);
     if (fadeDir === 1 && fade === 1) { arrive(); fadeDir = -1; }
@@ -386,7 +381,7 @@ function update(dt) {
       ROOMS[roomK].doors.forEach(d => { if (Math.abs(a.p[0] - d.x * worldW) < 110) doorNear = d; });
     const show = !!doorNear && !fadeDir;
     if ($('tdoor').hidden === show) $('tdoor').hidden = !show;
-    if (show) { const txt = doorNear.game ? '⚡ Race' : '▲ Go through'; if ($('tdoor').textContent !== txt) $('tdoor').textContent = txt; }
+    if (show) { const txt = '▲ Go through'; if ($('tdoor').textContent !== txt) $('tdoor').textContent = txt; }
   }
   t += dt; shake = Math.max(0, shake - dt); tilt *= Math.pow(.02, dt);
   ['arrows', 'wasd'].forEach(src => {
@@ -490,7 +485,6 @@ function render() {
   }
   ctx.translate(0, -camY);                      // tall places scroll up and down
   ctx.drawImage(room, -camX, 0, worldW, worldH);
-  drawPortals();
   if (zeroG) { ctx.fillStyle = `rgba(170,200,255,${.08 + .04 * Math.sin(t * 2)})`; ctx.fillRect(0, camY, VW, VH); }
 
   objects.forEach(drawObject);
@@ -499,11 +493,11 @@ function render() {
   ctx.globalAlpha = 1;
   ctx.restore();
   drawLabels();
-  if (doorNear && !fadeDir) doorSign(doorNear.x * worldW, doorLabel(doorNear), doorNear.game);
+  if (doorNear && !fadeDir) doorSign(doorNear.x * worldW, doorLabel(doorNear));
   if (fade > 0) { ctx.fillStyle = `rgba(240,244,236,${fade})`; ctx.fillRect(0, 0, VW, VH); }
 }
-function doorSign(wx, to, game) {
-  const p = toScreen(wx, FY - H - 40), label = (game ? '⚡ ' : '▲ ') + to, hint = game ? (isTouch() ? 'tap Race' : 'press E to race') : (isTouch() ? 'tap Go through' : 'press E');
+function doorSign(wx, to) {
+  const p = toScreen(wx, FY - H - 40), label = '▲ ' + to, hint = isTouch() ? 'tap Go through' : 'press E';
   ctx.font = '600 18px "Fredoka", sans-serif';
   const w = ctx.measureText(label).width + 30, bx = clamp(p[0] - w / 2, 10, VW - w - 10), by = clamp(p[1] - 40, 50, VH - 70);
   ctx.fillStyle = 'rgba(30,50,40,.2)'; rr(bx + 2, by + 3, w, 48, 14); ctx.fill();
@@ -513,42 +507,6 @@ function doorSign(wx, to, game) {
 }
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
 
-// ---- race portals: walk up to one and press E to jump into a 3D race ----
-const PORTAL = { skyline: { a: '#7ff6ff', b: '#ffd36b', tag: 'SKYLINE SPRINT' }, tube: { a: '#ff5fd2', b: '#9b6bff', tag: 'GRAVITY TUBE' } };
-function drawPortals() {
-  ROOMS[roomK].doors.filter(d => d.game).forEach(d => {
-    const P = PORTAL[d.game], x = d.x * worldW - camX, y = FY - 150;
-    if (x < -200 || x > VW + 200) return;
-    const near = doorNear === d, pulse = 1 + Math.sin(t * 4) * .04 + (near ? .08 : 0);
-    ctx.save(); ctx.translate(x, y); ctx.scale(pulse, pulse);
-    const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 190);
-    g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(.35, P.a + '88'); g.addColorStop(1, P.b + '00');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 150, 190, 0, 0, 7); ctx.fill();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 3; i++) {
-      ctx.strokeStyle = i % 2 ? P.b : P.a; ctx.lineWidth = 6 - i * 1.5;
-      ctx.beginPath(); ctx.ellipse(0, 0, 92 - i * 16, 140 - i * 22, 0, t * (2 + i) + i, t * (2 + i) + i + 4.6); ctx.stroke();
-    }
-    for (let i = 0; i < 26; i++) {
-      const a = t * 1.6 + i * .7, r = 40 + ((i * 37 + t * 60) % 90);
-      ctx.fillStyle = i % 2 ? P.a : '#ffffff';
-      ctx.fillRect(Math.cos(a) * r * .75 - 2, Math.sin(a) * r * 1.1 - 2, 4, 4);
-    }
-    ctx.restore();
-    ctx.save(); ctx.font = '700 20px "Fredoka", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
-    ctx.shadowColor = P.a; ctx.shadowBlur = 16; ctx.fillText(P.tag, x, y - 210); ctx.restore();
-  });
-}
-function startRace(game) {
-  if (!window.GravityRace) { banner('The race is still warming up…'); return; }
-  racing = true; clearKeys(); doorNear = null; $('tdoor').hidden = true;
-  whoosh(true); tone([330, 494, 659, 988], .4, 'triangle', .05, .07);
-  window.GravityRace.start({
-    game, runner: ctrl.arrows, muted,
-    onExit: () => { racing = false; clearKeys(); canvas.focus?.({ preventScroll: true }); banner(ROOMS[roomK].name); },
-  });
-}
-
 // ---- input helpers ----
 function clearKeys() {
   Object.values(keyState).forEach(s => Object.keys(s).forEach(k => s[k] = 0));
@@ -557,7 +515,7 @@ function clearKeys() {
 
 // ---- loop ----
 let last = 0;
-function frame(now) { if (racing) { last = now; requestAnimationFrame(frame); return; } const dt = Math.min(.04, (now - last) / 1000 || 0); last = now; update(dt); render(); requestAnimationFrame(frame); }
+function frame(now) { const dt = Math.min(.04, (now - last) / 1000 || 0); last = now; update(dt); render(); requestAnimationFrame(frame); }
 function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not load ' + src)); i.src = src; }); }
 
 (async () => {
