@@ -61,3 +61,8 @@ body.in-room .tools,body.in-room #map{display:none}
 .panel-body .move-who{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .panel-body .move-who button{width:auto;min-height:34px;margin:0;padding:6px 11px;font-size:13px}
 .panel-body .move-who button[aria-pressed="true"]{border-color:#ffd36b;background:rgba(255,211,107,.18)}
+/* driving: the speedometer, bottom right */
+.speedo{position:fixed;right:22px;bottom:22px;z-index:5;font-size:16px}
+.speedo[hidden]{display:none}
+.speedo b{min-width:2.2em;text-align:right}
+body.touch .speedo{bottom:auto;top:58px}

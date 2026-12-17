@@ -35,6 +35,7 @@ import './race3d.js';   // the two races (window.GravityRace), through portals i
 import './arcade3d.js';   // the Gravity Arcade's three games (window.GravityArcade), through portals in the park
 import { buildAcademy, COL as ACADEMY_COL, CAM as ACADEMY_CAM, SPIN as ACADEMY_SPIN, MT as ACAD_MT, T as ACAD_T, STARS as ACAD_STARS, lockerTex as ACAD_lockerTex } from './academy.js';
 import { buildMansion as kitMansion, buildApartments as kitApartments, MAN, APT } from './estates.js';
+import { buildCar, setLights } from './cars3d.js';
 
 const TAU = Math.PI * 2, V3 = THREE.Vector3, V2 = THREE.Vector2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2199,6 +2200,197 @@ function collide(b, p) {
   }
 }
 
+// ---------------------------------------------------------------- the cars you can drive (their models: cars3d.js)
+// Parked round the town. Walk up to one and press E: whoever you're playing climbs in and takes the wheel, and you
+// can see them through the glass. W and S go and brake (and reverse), A and D steer, Shift boosts. Space is the
+// handbrake, except in the Halo, which floats: Space lifts it into the sky and C brings it down, out over the sea
+// too. E again to climb out; each car stays where you leave it.
+const CAR_SPOTS = [
+  { id: 'aurora', kind: 'aurora', x: 80, z: 48.4, h: Math.PI / 2 },   // on Arduan's drive, by the garage
+  { id: 'vega', kind: 'vega', x: 60, z: 68.2, h: -Math.PI / 2 },   // third road, by his gates
+  { id: 'terra', kind: 'terra', x: 36, z: 68.2, h: -Math.PI / 2 },
+  { id: 'halo', kind: 'halo', x: 66, z: 73.8, h: Math.PI / 2 },
+  { id: 'aurora2', kind: 'aurora', color: 0x7a2e3a, x: 132, z: 2.2, h: -Math.PI / 2 },   // outside the café
+  { id: 'halo2', kind: 'halo', color: 0xf2f1ec, x: -9, z: -40, h: 0 },   // the west avenue, up to the city
+];
+const cars = [];
+let driving = null, nearCar = null, driveCam = null, bumpT = 0;
+const angDiff = d => Math.atan2(Math.sin(d), Math.cos(d));
+const SEA_Y = -10.6;   // as low as the Halo goes: just over the waves
+function carFloor(c, x = c.p.x, z = c.p.z, y = c.p.y) { const g = groundAt(c.body, x, z, y + .1); return Number.isFinite(g) ? g : c.K.hover ? SEA_Y : -Infinity; }
+function parkBox(c) {   // a parked car is solid: you walk round it (or jump up on its roof)
+  const s = Math.abs(Math.sin(c.h)), co = Math.abs(Math.cos(c.h)), hx = co * c.K.W / 2 + s * c.K.L / 2, hz = s * c.K.W / 2 + co * c.K.L / 2;
+  c.box = solid(c.body, c.p.x - hx, c.p.x + hx, c.p.z - hz, c.p.z + hz, c.p.y, c.p.y + c.height, 'car');
+}
+function unparkBox(c) { const i = c.body.boxes.indexOf(c.box); if (i >= 0) c.body.boxes.splice(i, 1); c.box = null; }
+function placeCar(c, t = 0) {
+  c.g.position.copy(c.p); c.g.rotation.y = c.h;
+  if (c.K.hover) {   // it floats a little over whatever's under it, bobbing, its pool of light on the ground below
+    c.g.position.y += .22 + (reduceMotion ? 0 : Math.sin(t * 2.1 + c.h) * .05);
+    const fl = carFloor(c), lift = c.p.y - fl;
+    c.lights.pool.position.y = -lift - .22 + .03; c.lights.pool.visible = lift < 14 && fl > SEA_Y;
+  }
+  c.tilt.rotation.set(c.pitch, 0, c.roll);
+}
+CAR_SPOTS.forEach(s => {
+  const c = buildCar(s.kind, s.color), sv = save.cars?.[s.id];
+  Object.assign(c, { id: s.id, body: town, p: new V3(s.x, 0, s.z), h: s.h, v: 0, alt: 0, steer: 0, roll: 0, pitch: 0, vy: 0, safe: [], safeT: 0 });
+  if (sv && Number.isFinite(sv.x) && Number.isFinite(sv.y)) { c.p.set(sv.x, sv.y, sv.z); c.h = sv.h; }
+  const g = groundAt(town, c.p.x, c.p.z, c.p.y + .3); if (Number.isFinite(g)) c.p.y = g;
+  c.g.traverse(o => { if (o.isMesh) o.userData.car = c; });
+  town.group.add(c.g); setLights(c, false); placeCar(c); parkBox(c); cars.push(c);
+});
+function carNear() {   // the car you're standing by, if any: close to its side, nose or tail
+  if (P.fly || travel || inRoom) return null;
+  let best = null, bd = Infinity;
+  for (const c of cars) {
+    if (c.body !== P.body || Math.abs(P.p.y - c.p.y) > 2.2) continue;
+    const dx = P.p.x - c.p.x, dz = P.p.z - c.p.z, lx = dx * Math.cos(c.h) - dz * Math.sin(c.h), lz = dx * Math.sin(c.h) + dz * Math.cos(c.h);
+    const ox = Math.max(0, Math.abs(lx) - c.K.W / 2), oz = Math.max(0, Math.abs(lz) - c.K.L / 2), d = Math.hypot(ox, oz);
+    if (d < 1.6 && d < bd) { bd = d; best = c; }
+  }
+  return best;
+}
+function sitPose(R) {   // sitting at the wheel: thighs forward, shins down, hands out to the wheel
+  if (R.kind === 'cat') return;
+  R.legL.rotation.x = R.legR.rotation.x = 1.5; R.knL.rotation.x = R.knR.rotation.x = -1.45;
+  R.armL.rotation.set(.95, 0, -.12); R.armR.rotation.set(.95, 0, .12); R.elL.rotation.x = R.elR.rotation.x = .55;
+  R.torso.rotation.set(.08, 0, 0); R.hips.position.y = 0;
+}
+function seatDriver() {
+  const c = driving, ch = chars[who], R = ch.rig.root;
+  ch.scale ??= R.scale.y; const s = ch.scale * .82;   // a touch smaller at the wheel, so everyone fits under the glass
+  c.tilt.add(R); R.visible = true; ch.tag.visible = false; R.rotation.set(0, 0, 0); R.scale.setScalar(s);
+  R.position.set(c.seat.x, c.seat.y - (ch.rig.kind === 'cat' ? .3 : 1.0 * s), c.seat.z);
+  sitPose(ch.rig);
+}
+function enterCar(c) {
+  driving = c; nearCar = null; unparkBox(c);
+  Object.assign(c, { v: 0, vy: 0, steer: 0, alt: c.p.y });
+  driveCam = { dist: P.dist, pitch: P.pitch };
+  P.dist = Math.max(P.dist, c.K.hover ? 9 : 8); P.pitch = .24; P.yaw = c.h;
+  P.fly = false; $('btnFly').setAttribute('aria-pressed', false); document.body.classList.remove('flying');
+  closePanels(); seatDriver(); setLights(c, true); c.lit = 'on';
+  document.body.classList.add('driving'); $('speedo').hidden = false;
+  const keysHelp = isTouch ? 'The stick drives, ▲ ' + (c.K.hover ? 'lifts, ▼ sinks' : 'is the handbrake') + ', E gets out'
+    : 'W and S go and brake, A and D steer, Shift boosts, ' + (c.K.hover ? 'Space lifts you up, C brings you down' : 'Space is the handbrake') + ', E gets out';
+  toast(`${LOOKS[who].name} is driving ${c.K.name}. ${keysHelp}`, 6);
+}
+function exitCar(force = false) {
+  const c = driving; if (!c) return;
+  const fl = carFloor(c);
+  if (!force && Math.abs(c.v) > 5) { toast('Slow down first (S brakes), then climb out'); return; }
+  if (!force && c.K.hover && fl <= SEA_Y) { toast(`Bring ${c.K.name} in over land first, then climb out`); return; }
+  if (c.K.hover && fl <= SEA_Y) { const s = CAR_SPOTS.find(s => s.id === c.id); c.p.set(s.x, 0, s.z); c.h = s.h; }   // floated away over the sea: it flies itself home
+  else if (c.K.hover || !Number.isFinite(fl)) c.p.y = Number.isFinite(fl) ? fl : 0;   // the Halo comes down to land
+  driving = null; c.v = 0; c.steer = 0; c.roll = c.pitch = 0;
+  setLights(c, false); c.lit = 'off'; placeCar(c);
+  // step out on the driver's side, or the other side, or behind or in front, wherever there's room
+  const f = new V3(-Math.sin(c.h), 0, -Math.cos(c.h)), left = new V3(-Math.cos(c.h), 0, Math.sin(c.h)), W = c.K.W / 2 + .7, L = c.K.L / 2 + .9;
+  const tries = [left.clone().multiplyScalar(W), left.clone().multiplyScalar(-W), f.clone().multiplyScalar(-L), f.clone().multiplyScalar(L)];
+  let out = null;
+  for (const o of tries) {
+    const q = c.p.clone().add(o), g = groundAt(c.body, q.x, q.z, c.p.y + .3); if (!Number.isFinite(g) || Math.abs(g - c.p.y) > 1.2) continue;
+    q.y = g; const moved = q.clone(); collide(c.body, moved); if (moved.distanceTo(q) < .05) { out = q; break; }
+  }
+  parkBox(c);
+  if (!out) { out = c.p.clone(); out.y = c.box.y1; }   // nowhere to step: climb out onto the roof
+  P.body = c.body; P.p.copy(out); P.v.set(0, 0, 0); P.face = c.h; P.grounded = false;
+  if (driveCam) { P.dist = driveCam.dist; P.pitch = driveCam.pitch; }
+  { const ch = chars[who]; if (ch.scale) ch.rig.root.scale.setScalar(ch.scale); }
+  seatNPCs();   // the driver goes back to being you, on foot
+  document.body.classList.remove('driving'); $('speedo').hidden = true;
+  (save.cars ||= {})[c.id] = { x: +c.p.x.toFixed(2), y: +c.p.y.toFixed(2), z: +c.p.z.toFixed(2), h: +c.h.toFixed(3) }; persist();
+  if (!force) toast(`${LOOKS[who].name} climbed out of ${c.K.name}`, 2.2);
+}
+function collideCar(c) {   // three circles down the car's length against every wall; returns how hard it hit
+  const K = c.K, R = K.W / 2 * .92, fx = -Math.sin(c.h), fz = -Math.cos(c.h), reach = K.L / 2 - R;
+  let hit = 0;
+  for (const k of [-1, 0, 1]) {
+    for (const s of c.body.boxes) {
+      if (s.y1 <= c.p.y + .45 || s.y0 >= c.p.y + c.height) continue;   // kerbs it drives up onto; bridges it goes under
+      const px = c.p.x + fx * reach * k, pz = c.p.z + fz * reach * k;
+      const cx = clamp(px, s.x0, s.x1), cz = clamp(pz, s.z0, s.z1), dx = px - cx, dz = pz - cz, d2 = dx * dx + dz * dz;
+      if (d2 >= R * R) continue;
+      let nx, nz, depth;
+      if (d2 > 1e-6) { const d = Math.sqrt(d2); nx = dx / d; nz = dz / d; depth = R - d; }
+      else { const o = [[px - s.x0, -1, 0], [s.x1 - px, 1, 0], [pz - s.z0, 0, -1], [s.z1 - pz, 0, 1]].sort((a, b) => a[0] - b[0])[0]; nx = o[1]; nz = o[2]; depth = o[0] + R; }
+      c.p.x += nx * depth; c.p.z += nz * depth;
+      hit = Math.max(hit, -(nx * fx + nz * fz) * Math.sign(c.v || 1));   // 1: head on, 0: a scrape along the side
+    }
+  }
+  return hit;
+}
+function driveStep(dt, t, ix, iz) {
+  const c = driving, K = c.K, v0 = c.v;
+  const boost = keys.has('shift') || hold.has('boost'), spaceDown = keys.has(' ') || hold.has('jump');
+  const top = boost ? K.boost : K.max;
+  let braking = false, handbrake = false;
+  // the pedals
+  if (iz > .05) {
+    if (c.v < -.3) { c.v = Math.min(0, c.v + 26 * iz * dt); braking = true; }
+    else c.v += K.accel * (boost ? 1.6 : 1) * iz * dt * Math.max(0, 1 - (c.v / top) ** 2);
+  } else if (iz < -.05) {
+    if (c.v > .3) { c.v = Math.max(0, c.v + 30 * iz * dt); braking = true; }
+    else c.v = Math.max(-10, c.v + 9 * iz * dt);
+  }
+  if (c.v > top) c.v += (top - c.v) * damp(dt, 1.2);   // let go of the boost: it eases back down
+  c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), (Math.abs(iz) > .05 ? .8 : 2.6 + .0035 * c.v * c.v) * dt);   // rolling and the air
+  if (!K.hover && spaceDown) { handbrake = true; braking = true; c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 16 * dt); }
+  // the steering: quicker at low speed, gentler at high speed; it turns the way you're rolling
+  c.steer += (-ix - c.steer) * damp(dt, 7);
+  const sp = Math.abs(c.v), grip = clamp(sp / 4, 0, 1) / (1 + sp / 45) * (handbrake ? 1.7 : 1);
+  c.h += c.steer * K.turn * grip * Math.sign(c.v) * dt;
+  // the Halo: Space lifts, C sinks; it never goes below what's under it (or the waves)
+  if (K.hover) {
+    const up = spaceDown, dn = keys.has('c') || keys.has('x') || hold.has('down');
+    c.alt = clamp(c.alt + ((up ? 9 : 0) - (dn ? 9 : 0)) * dt, SEA_Y, 90);
+  }
+  // move, in small steps, bumping off walls
+  const n = Math.max(1, Math.ceil(Math.abs(c.v) * dt / .3)), h = dt / n, fx = -Math.sin(c.h), fz = -Math.cos(c.h);
+  let hit = 0;
+  for (let i = 0; i < n; i++) {
+    c.p.x += fx * c.v * h; c.p.z += fz * c.v * h;
+    hit = Math.max(hit, collideCar(c));
+    const fl = carFloor(c);
+    if (K.hover) { c.alt = Math.max(c.alt, fl); c.p.y += (c.alt - c.p.y) * damp(h, 5); if (c.p.y < fl) c.p.y = fl; }
+    else if (Number.isFinite(fl) && fl >= c.p.y - .02) { c.p.y = fl; c.vy = 0; }   // on the ground (and up kerbs)
+    else { c.vy -= 24 * h; c.p.y += c.vy * h; if (Number.isFinite(fl) && c.p.y <= fl) { c.p.y = fl; c.vy = 0; } }
+  }
+  if (hit > .35 && sp > 4) {   // a real knock: it bounces back a little
+    c.v = -c.v * .25 * hit + c.v * (1 - hit) * .5;
+    if (bumpT <= 0 && sp > 12) { toast('Bump! ' + K.name[4].toUpperCase() + K.name.slice(5) + ' is fine: it’s built for this', 1.8); bumpT = 3; }
+  }
+  bumpT -= dt;
+  // remember where it last stood on solid ground, in case it goes over the cliff
+  c.safeT -= dt; if (c.safeT <= 0 && c.vy === 0 && Number.isFinite(carFloor(c))) { c.safeT = .5; c.safe.push({ x: c.p.x, y: c.p.y, z: c.p.z, h: c.h }); if (c.safe.length > 6) c.safe.shift(); }
+  if (c.p.y < SEA_Y - .5) {
+    const s = c.safe[0] || { ...CAR_SPOTS.find(s => s.id === c.id), y: 0 };
+    c.p.set(s.x, s.y, s.z); c.h = s.h; c.v = 0; c.vy = 0; c.safe.length = 0;
+    toast(`Splash! A tow drone fishes ${K.name} out of the sea and sets it back on the road`, 3.5);
+  }
+  // the car leans out on corners, dips its nose under braking; the Halo banks into its turns like a plane
+  const acc = (c.v - v0) / Math.max(dt, 1e-3), turnRate = c.steer * grip * c.v;
+  c.roll += ((K.hover ? clamp(turnRate * .02, -.32, .32) : clamp(-turnRate * .006, -.05, .05)) - c.roll) * damp(dt, 6);
+  c.pitch += ((K.hover ? clamp(-c.v * .004, -.12, .12) - (c.alt - c.p.y) * .01 : clamp(acc * .004, -.05, .04)) - c.pitch) * damp(dt, 6);
+  c.wheels.forEach(w => { w.spin.rotation.x -= c.v * dt / K.wheelR; if (w.front) w.g.rotation.y = c.steer * .42; });
+  placeCar(c, t);
+  const lit = braking ? 'brake' : 'on';
+  if (lit !== c.lit) { setLights(c, true, braking); c.lit = lit; }
+  // you are where the car is; the camera swings round behind it as it goes, unless you're looking about
+  P.p.copy(c.p); P.v.set(0, 0, 0); P.face = c.h; P.speed = 0; P.grounded = true;
+  if (look.size === 0 && sp > 1.5) P.yaw += angDiff(c.h - P.yaw) * damp(dt, c.v < 0 ? .6 : 2.4);
+  $('speedo').firstChild.textContent = Math.round(sp * 3.6);
+}
+function animateCars(t) {   // the parked Halos bob on their lift rings
+  cars.forEach(c => { if (c !== driving && c.K.hover) placeCar(c, t); });
+  if (!driving && playing && !travel && !inRoom) {
+    const n = carNear();
+    if (n && n !== nearCar) toast(`${isTouch ? 'Tap E' : 'Press E'} to drive ${n.K.name}`, 3);
+    nearCar = n;
+  }
+}
+
 // ---------------------------------------------------------------- input
 const keys = new Set(), hold = new Set();
 const stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 };
@@ -2367,19 +2559,20 @@ function fillMove() {
 
 // ---------------------------------------------------------------- actions
 function jump() {
-  if (travel || sleeping) return;
+  if (travel || sleeping || driving) return;
   if (P.fly) return;
   if (P.grounded) { P.v.y = P.low ? 6.5 : 8.4; P.grounded = false; }
 }
-function toggleFly() { if (inRoom) return; P.fly = !P.fly; $('btnFly').setAttribute('aria-pressed', P.fly); document.body.classList.toggle('flying', P.fly); toast(P.fly ? 'Flying: Space up, Shift down' : 'Walking again'); }
+function toggleFly() { if (inRoom || driving) return; P.fly = !P.fly; $('btnFly').setAttribute('aria-pressed', P.fly); document.body.classList.toggle('flying', P.fly); toast(P.fly ? 'Flying: Space up, Shift down' : 'Walking again'); }
 function toggleLow() { P.low = !P.low; $('btnLow').setAttribute('aria-pressed', P.low); toast(P.low ? 'Low gravity' : 'Normal gravity'); }
 function switchWho() {
   const order = ['arduan', 'lilith', 'brayden', 'lucio', 'day', 'cat']; who = order[(order.indexOf(who) + 1) % order.length];
-  setWho(who); toast('Now walking as ' + LOOKS[who].name);
+  setWho(who); toast(driving ? LOOKS[who].name + ' takes the wheel' : 'Now walking as ' + LOOKS[who].name);
 }
-function setWho(k) { who = k; seatNPCs(); $('btnWho').textContent = 'Playing: ' + LOOKS[k].name; }
+function setWho(k) { Object.values(chars).forEach(c => { if (c.scale) c.rig.root.scale.setScalar(c.scale); }); who = k; seatNPCs(); if (driving) seatDriver(); $('btnWho').textContent = 'Playing: ' + LOOKS[k].name; }
 function act() {
   if (travel) return;
+  if (driving) return exitCar();
   if (inRoom) {
     const f = roomFaceOf(), lp = toLocal(roomFaces[f], toWorld(P.body, P.p));
     const bed = furniture.find(i => i.t === 'bed' && i.f === f && Math.hypot(i.x - lp.x, i.z - lp.z) < 2.6);
@@ -2393,6 +2586,7 @@ function act() {
     const p = P.body.plots.find(p => !p.taken && fits(moverSel, p) && (p.size === 'huge' ? Math.abs(P.p.x - p.x) < p.hw && Math.abs(P.p.z - p.z) < p.hd : Math.hypot(P.p.x - p.x, P.p.z - p.z) < (p.size === 'small' ? 5.7 : 12.5)));
     if (p && flyMover(moverSel, p)) return;
   }
+  { const c = carNear(); if (c) return enterCar(c); }
   const d = doorOf();
   if (P.body === d.body && Math.hypot(P.p.x - d.x, P.p.z - d.z) < 4) return toast("Walk right in: the front doors are open. His room is up the stairs, on the right", 4);
   if (P.body === town && Math.hypot(P.p.x - 119, P.p.z + 9) < 3) return toast('Walk right in: the café door is open');
@@ -2411,6 +2605,7 @@ function act() {
 // ---------------------------------------------------------------- floating from place to place
 function floatTo(dest) {
   if (travel || inRoom) return;
+  if (driving) exitCar(true);   // you park the car and float off on your own
   const S0 = toWorld(P.body, P.p), E = toWorld(dest.body, new V3(dest.x, (dest.y || 0) + .3, dest.z));
   const mid = S0.clone().add(E).multiplyScalar(.5);
   const ctrl = dest.body === P.body ? mid.clone().add(new V3(0, 1, 0).applyQuaternion(dispQ).multiplyScalar(20 + S0.distanceTo(E) * .25)) : mid.clone().lerp(RING_C, .5);
@@ -2547,6 +2742,7 @@ function drawMap() {
   const sx = W / (MAP.x1 - MAP.x0), sz = H / (MAP.z1 - MAP.z0), at = (x, z) => [(x - MAP.x0) * sx, (z - MAP.z0) * sz];
   mg.fillStyle = '#f4efe6'; MOVERS.forEach(m => { if (m.plot && m.plot.body === town && m !== ARDUAN) { const [mx, mz] = at(m.plot.x, m.plot.z); mg.fillRect(mx - 3, mz - 3, 6, 6); } });
   if (homePlot.body === town) { const [hx, hz] = at(homePlot.x, homePlot.z); mg.fillStyle = '#7fd3ff'; mg.fillRect(hx - 3.5, hz - 3.5, 7, 7); mg.fillStyle = '#fff'; mg.font = '700 11px Fredoka, sans-serif'; mg.fillText('★', hx - 4, hz - 5); }
+  cars.forEach(c => { if (c.body !== town || c === driving) return; const [cx, cz] = at(c.p.x, c.p.z); mg.fillStyle = '#ffe08a'; mg.beginPath(); mg.arc(cx, cz, 2.6, 0, TAU); mg.fill(); });
   const [px, pz] = at(P.p.x, P.p.z); mg.save(); mg.translate(px, pz); mg.rotate(-P.face);
   mg.fillStyle = '#ffd36b'; mg.strokeStyle = '#22201a'; mg.lineWidth = 1.5; mg.beginPath(); mg.moveTo(0, -7); mg.lineTo(5, 5); mg.lineTo(-5, 5); mg.closePath(); mg.fill(); mg.stroke(); mg.restore();
 }
@@ -2587,6 +2783,10 @@ function step(dt, t) {
     playerFrame.position.copy(pos); dispQ.slerpQuaternions(travel.q0, travel.q1, k); playerFrame.quaternion.copy(dispQ);
     P.speed = 0;
     if (travel.t >= 1) landTravel();
+  } else if (driving) {
+    driveStep(dt, t, ix, iz);
+    bodyQ(P.body, qB); dispQ.slerp(qB, damp(dt, 3));
+    bodyP(P.body, playerFrame.position); playerFrame.quaternion.copy(qB);
   } else {
     const b = P.body, p = P.p;
     const ri = P.grounded && toOrig(BIG.rink, p, tmpO), onIce = !!ri && ((ri.x - 152) / 1.35) ** 2 + (ri.z + 24) ** 2 < 10.3 ** 2;   // the rink, wherever it is: you glide
@@ -2651,12 +2851,15 @@ function step(dt, t) {
   camLocal.copy(camera.position).sub(playerFrame.position).applyQuaternion(playerFrame.quaternion.clone().invert());
   const mode = travel ? 'air' : sleeping ? 'idle' : !P.grounded && !P.fly ? 'air' : P.speed > .5 ? 'run' : 'idle';
   Object.entries(sprites).forEach(([k, s]) => k === who
-    ? s.update({ pos: lp, face: P.face, camera: { position: camLocal }, speed: P.speed, dt, grounded: P.grounded || P.fly, hide: !playing || close })
+    ? s.update({ pos: lp, face: P.face, camera: { position: camLocal }, speed: P.speed, dt, grounded: P.grounded || P.fly, hide: !playing || close || !!driving })
     : s.update({ pos: lp, face: P.face, camera: { position: camLocal }, hide: true }));
-  const me = chars[who].rig; me.root.visible = !sprites[who] && !close;
-  me.root.position.copy(lp); me.root.rotation.y = P.face;
-  P.phase += dt * P.speed * 2.2;
-  pose(me, mode, P.phase, P.speed * 2.6, dt, t);
+  const me = chars[who].rig;
+  if (!driving) {
+    me.root.visible = !sprites[who] && !close;
+    me.root.position.copy(lp); me.root.rotation.y = P.face;
+    P.phase += dt * P.speed * 2.2;
+    pose(me, mode, P.phase, P.speed * 2.6, dt, t);
+  }
   Object.values(chars).forEach(c => { if (c.k === who) return; c.t += dt; c.rig.root.rotation.y = c.home.yaw + Math.sin(c.t * .4) * .5; pose(c.rig, 'idle', 0, 0, dt, t + c.t); });
   Object.entries(npcSprites).forEach(([k, s]) => {
     const c = chars[k];
@@ -2684,7 +2887,7 @@ function step(dt, t) {
   animatePortals(t); checkPortals(dt);
   if (FOAM && !reduceMotion) { const w = Math.sin(t * 1.1); FOAM.material.opacity = .3 + w * .16; }
   // the Academy's armillary, stars and floating lab things turn, as on its own page
-  animateCity(dt, t);
+  animateCity(dt, t); animateCars(t);
   if (MS_ORB && MS_ORB.getWorldPosition(tmpO).distanceTo(camera.position) < 140) {
     MS_SPIN.forEach(o => { o.rotation.y += dt * .35; o.children[1].rotation.y -= dt * .6; });
     MS_ORB.position.y = 2.3 + Math.sin(t * 1.3) * .35; MS_ORB.rotation.y += dt * .5;
@@ -2694,7 +2897,7 @@ function step(dt, t) {
     ACADEMY.armillary.rotation.y += dt * .3; ACADEMY.armillary.children[0].rotation.z += dt * .4;
     ACADEMY.labFloat.forEach(f => { f.o.position.y = f.y + .25 + Math.sin(t * f.k + f.ph) * .3; if (f.spin) { f.o.rotation.x += dt * f.spin * .4; f.o.rotation.y += dt * f.spin; } else f.o.rotation.z = Math.sin(t * f.k * .7 + f.ph) * .25; });
   }
-  const w = where(); if (w !== lastWhere) { lastWhere = w; $('where').textContent = w; }
+  const w = (driving ? 'Driving ' + driving.K.name.slice(4) + ' · ' : '') + where(); if (w !== lastWhere) { lastWhere = w; $('where').textContent = w; }
   drawMap();
 }
 function frame() {
@@ -2790,7 +2993,8 @@ function begin() {
   playing = true; document.body.classList.add('playing'); $('intro').hidden = true; canvas.focus?.();
   const game = PORTALS.find(Pt => Pt.game === params.get('game'));
   if (params.has('room')) enterRoom();
-  else if (game) playGame(game);   // ?game=skyline, tube, orbit, skyfall or cube opens that game straight away
+  else if (game) playGame(game);
+  else if (params.get('drive')) { const c = cars.find(c => c.id === params.get('drive')); if (c) { P.body = c.body; P.p.copy(c.p); enterCar(c); } }   // ?game=skyline, tube, orbit, skyfall or cube opens that game straight away
   else toast("You're outside Arduan's house. Walk in the front door (his room is upstairs), T floats you anywhere, B moves his house", 5.5);
 }
 $('go').addEventListener('click', begin);
@@ -2806,4 +3010,4 @@ $('loading').hidden = true; $('go').hidden = false;
   LOAD.set(1, 'Ready'); $('titleLoad').hidden = true; $('titleGo').hidden = false; $('titleGo').addEventListener('click', open); addEventListener('keydown', key);
   if (params.has('play')) title.hidden = true; }
 if (params.has('play')) begin();
-window.GravityTown = { PORTALS, playGame, MOVERS, flyMover, get flight() { return flight; }, get inGame() { return inGame; }, renderer, P, bodies, plots, furniture, floatTo, moveHouseTo, enterRoom, leaveRoom, setFace, villaToBody, roomFaceOf, get homePlot() { return homePlot; }, get inRoom() { return inRoom; }, get travel() { return travel; } };
+window.GravityTown = { cars, enterCar, exitCar, get driving() { return driving; }, PORTALS, playGame, MOVERS, flyMover, get flight() { return flight; }, get inGame() { return inGame; }, renderer, P, bodies, plots, furniture, floatTo, moveHouseTo, enterRoom, leaveRoom, setFace, villaToBody, roomFaceOf, get homePlot() { return homePlot; }, get inRoom() { return inRoom; }, get travel() { return travel; } };
