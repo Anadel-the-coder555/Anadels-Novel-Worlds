@@ -297,22 +297,59 @@ function roofExtras(g, w, d, y, r, accent) {   // what's up on the roof: solar p
 }
 
 // ---- windows and doors: every house has real ones, on every side
-// A window pane: the sky reflected at the top, a warm room behind, a sheer curtain drawn to one side (or blinds).
+// A window pane you can see into, like the big glass on Arduan's house: clear glass with the sky caught in it, and
+// behind it a real-looking room with depth (walls, floor, ceiling light, a sofa and a picture) that shifts as you walk
+// past. The room is drawn by the glass itself, so thousands of windows cost no more than flat ones.
 function winTex(seed) {
-  const r = rng(seed), W = 128, H = 160;
-  const tex = canvasTex(W, H, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#d6ecf6'); gr.addColorStop(.38, '#9cc2d6'); gr.addColorStop(.6, '#6f8ea0'); gr.addColorStop(1, '#4e6676'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    const room = g.createRadialGradient(w * (.3 + r() * .4), h * .7, 4, w * .5, h * .7, w * .8); room.addColorStop(0, 'rgba(255,214,150,.75)'); room.addColorStop(1, 'rgba(255,200,130,.12)'); g.fillStyle = room; g.fillRect(0, h * .35, w, h * .65);
-    const kind = r();
-    if (kind < .45) { const left = r() < .5, cw = w * (.22 + r() * .14); for (let x = 0; x < cw; x += 6) { g.fillStyle = `rgba(250,246,236,${.55 + (x / 6 % 2) * .15})`; g.fillRect(left ? x : w - cw + x, 0, 6, h); } }
-    else if (kind < .7) { for (let y = 0; y < h * (.25 + r() * .3); y += 7) { g.fillStyle = 'rgba(244,240,230,.85)'; g.fillRect(0, y, w, 5); } }
-    else { g.fillStyle = 'rgba(40,60,45,.55)'; g.beginPath(); g.ellipse(w * .78, h * .86, 16, 20, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(60,45,35,.5)'; g.fillRect(w * .73, h * .9, 14, h * .1); }
-    g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.moveTo(w * .15, 0); g.lineTo(w * .38, 0); g.lineTo(w * .05, h * .55); g.lineTo(0, h * .55); g.lineTo(0, h * .22); g.fill();
-  });
-  const glow = canvasTex(W, H, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#000'); gr.addColorStop(.45, '#000'); gr.addColorStop(1, '#bba080'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
-  return mat(0xffffff, { map: tex, emissive: 0xffd9a0, emissiveMap: glow, emissiveIntensity: .7, roughness: .06, metalness: .25 });
+  const r = rng(seed * 97 + 5), C = (h, s, l) => new THREE.Color().setHSL(h, s, l);
+  const u = {
+    rWall: { value: C(.06 + r() * .14, .2 + r() * .2, .6 + r() * .14) }, rFloor: { value: C(.07 + r() * .04, .4, .3 + r() * .18) },
+    rSofa: { value: C(r(), .25 + r() * .25, .45 + r() * .2) }, rArt: { value: C(r(), .45, .55) },
+    rCurtain: { value: r() < .55 ? 1 : 0 }, rDepth: { value: .75 + r() * .35 }, rLampX: { value: .3 + r() * .4 },
+  };
+  const m = new THREE.MeshStandardMaterial({ color: 0x05080a, roughness: .2, metalness: 0, envMapIntensity: 0, emissive: 0xffffff });   // the glass draws its own sky
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoomV; varying vec2 vRoomUv;')
+      .replace('#include <fog_vertex>', `#include <fog_vertex>
+        { vec4 wp = modelMatrix * vec4(transformed, 1.); vec3 wn = normalize(mat3(modelMatrix) * objectNormal);
+          vec3 tx = normalize(cross(vec3(0., 1., 0.), wn)); vec3 v = wp.xyz - cameraPosition;
+          vRoomV = vec3(dot(v, tx), v.y, dot(v, wn)); vRoomUv = uv; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vRoomV; varying vec2 vRoomUv; uniform vec3 rWall, rFloor, rSofa, rArt; uniform float rCurtain, rDepth, rLampX;
+      vec3 roomAt(vec2 uv, vec3 dir) {
+        vec3 d = normalize(dir); d = vec3(d.x / 2.2, d.y / 2.4, min(d.z, -.05) / 2.6);
+        vec3 o = vec3(uv, 0.);
+        float tx = (d.x > 0. ? 1. - o.x : -o.x) / (abs(d.x) < 1e-4 ? 1e-4 : d.x);
+        float ty = (d.y > 0. ? 1. - o.y : -o.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y);
+        float tz = -rDepth / d.z;
+        float t = min(tx, min(ty, tz)); vec3 p = o + d * t; float k = -p.z / rDepth;
+        vec3 c;
+        if (t == tz) {   // the back wall: a sofa, a picture over it, a standing lamp
+          c = rWall;
+          if (p.x > .32 && p.x < .68 && p.y > .5 && p.y < .76) c = (p.x < .335 || p.x > .665 || p.y < .515 || p.y > .745) ? vec3(.85, .7, .4) : rArt * (.75 + .25 * sin(p.x * 30.) * sin(p.y * 22.));
+          if (p.x > .14 && p.x < .86 && p.y < .3) c = p.y > .24 || p.x < .19 || p.x > .81 ? rSofa * .8 : rSofa;
+          float lx = rLampX < .5 ? .07 : .93; if (abs(p.x - lx) < .008 && p.y < .62) c = vec3(.2);
+          c += vec3(1., .85, .6) * .55 * exp(-pow(length((p.xy - vec2(lx, .66)) * vec2(1., 1.4)) * 9., 2.));
+        } else if (t == ty) {
+          if (d.y < 0.) { c = rFloor * (.92 + .08 * sin(p.x * 70.)); c = mix(c, rWall * .55, .15); }   // the floor, wooden boards
+          else { c = rWall * 1.05; c += vec3(1., .88, .65) * .9 * exp(-pow(length(vec2(p.x - rLampX, (p.z + rDepth * .5) * 1.6)) * 6., 2.)); }   // the ceiling and its light
+        } else c = rWall * .82;   // the side walls
+        c *= 1. - .35 * k;   // deeper in is a little darker
+        c *= .75 + .25 * smoothstep(0., .12, min(min(p.y, 1. - p.y), min(p.x, 1. - p.x)) + .02);   // soft corners
+        return c;
+      }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec3 dir = normalize(vRoomV); vec3 room = roomAt(vRoomUv, dir);
+        if (rCurtain > .5) { float cw = .13, e = min(vRoomUv.x, 1. - vRoomUv.x); if (e < cw) room = mix(room, vec3(.97, .95, .9) * (.85 + .1 * sin(vRoomUv.x * 160.)), .7 * smoothstep(cw, cw - .03, e)); }
+        float fres = pow(1. - abs(dir.z), 3.);
+        vec3 sky = mix(vec3(.38, .52, .62), vec3(.66, .8, .9), clamp(-dir.y * 2. + .5, 0., 1.));
+        float streak = smoothstep(.05, 0., abs(vRoomUv.x + vRoomUv.y * .6 - .55)) * .18 + smoothstep(.025, 0., abs(vRoomUv.x + vRoomUv.y * .6 - .72)) * .1;
+        totalEmissiveRadiance = mix(room * .62, sky, .08 + .5 * fres) + streak * .7; }`);
+  };
+  m.customProgramCacheKey = () => 'roomGlass';
+  return m;
 }
-const PANES = [1, 2, 3, 4].map(winTex);
+const PANES = [1, 2, 3, 4, 5, 6].map(winTex);
 const FRAME_DARK = mat(0x2c3138, { roughness: .32, metalness: .55 }), FRAME_WHITE = mat(0xf7f5f0, { roughness: .3 });
 const GARAGE = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#e9e6df'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) { g.fillStyle = '#c9c4ba'; g.fillRect(0, y, w, 3); g.fillStyle = '#fbfaf6'; g.fillRect(0, y + 3, w, 2); } g.fillStyle = 'rgba(150,190,210,.9)'; for (let x = 8; x < w; x += 30) g.fillRect(x, 6, 22, 20); }, true);
 const doorMat = c => mat(c, { roughness: .32, metalness: .25 });
@@ -330,7 +367,7 @@ function win(g, x, y, z, w, h, ry = 0, o = {}) {
   const k = new THREE.Group(); k.position.set(x, y, z); k.rotation.y = ry; g.add(k);
   const fr = o.frame || FRAME_DARK, rad = o.r ?? .06, f = o.fw ?? .09, key = `${w.toFixed(2)},${h.toFixed(2)},${rad.toFixed(2)}`;
   const outer = new THREE.Mesh(geoOf('wf' + key, () => new THREE.ExtrudeGeometry(rr(w, h, rad), { depth: .1, bevelEnabled: false, curveSegments: 4 })), fr); outer.receiveShadow = true; k.add(outer);
-  const pane = new THREE.Mesh(geoOf('wp' + key + f, () => { const s = rr(w - f * 2, h - f * 2, Math.max(.01, rad - f * .6)), ge = new THREE.ShapeGeometry(s, 4); ge.translate(0, f, 0); const uv = ge.attributes.uv, p = ge.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + w / 2) / w, p.getY(i) / h); return ge; }), o.pane || PANES[o.seed ?? ((x * 7 + y * 3 + z * 5) & 3)]);
+  const pane = new THREE.Mesh(geoOf('wp' + key + f, () => { const s = rr(w - f * 2, h - f * 2, Math.max(.01, rad - f * .6)), ge = new THREE.ShapeGeometry(s, 4); ge.translate(0, f, 0); const uv = ge.attributes.uv, p = ge.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + w / 2) / w, p.getY(i) / h); return ge; }), o.pane || PANES[o.seed ?? (Math.abs(Math.round(x * 7 + y * 3 + z * 5)) % PANES.length)]);
   pane.position.z = .105; k.add(pane);
   const n = o.panes || (w > 1.9 ? 2 : 1);
   for (let i = 1; i < n; i++) bx(k, .06, h - f * 2, .05, fr, -w / 2 + w * i / n, f, .12);
@@ -342,13 +379,17 @@ function win(g, x, y, z, w, h, ry = 0, o = {}) {
 // Windows along the flat part of each side of a rounded box w by d (corner radius rad), from y, h tall.
 // sides: which of 'back', 'left', 'right', 'front' get them; spacing about every 2.6 m.
 function sideWins(g, w, d, rad, y, h, sides = ['back', 'left', 'right'], o = {}) {
-  const ww = o.w || 1.3, gap = o.gap || 2.6;
-  const run = (len, place) => { const n = Math.max(1, Math.floor((len - .6) / gap)); for (let i = 0; i < n; i++) place((i - (n - 1) / 2) * Math.min(gap, (len - ww) / Math.max(1, n - 1 || 1))); };
+  const gap = o.gap || 2.6;
+  const run = (len, place) => {   // a window never wider than the flat part of the wall
+    const ww = Math.min(o.w || 1.3, len - .4); if (ww < .7) return;
+    const n = Math.max(1, Math.floor((len - .6) / gap)), oo = o.panes ? { ...o, panes: Math.max(1, Math.round(ww / 1.15)) } : o;
+    for (let i = 0; i < n; i++) place((i - (n - 1) / 2) * Math.min(gap, (len - ww) / Math.max(1, n - 1 || 1)), ww, oo);
+  };
   for (const s of sides) {
-    if (s === 'back') run(w - rad * 2, u => win(g, u, y, -d / 2 - .005, ww, h, Math.PI, o));
-    if (s === 'front') run(w - rad * 2, u => win(g, u, y, d / 2 + .005, ww, h, 0, o));
-    if (s === 'right') run(d - rad * 2, u => win(g, w / 2 + .005, y, -u, ww, h, Math.PI / 2, o));
-    if (s === 'left') run(d - rad * 2, u => win(g, -w / 2 - .005, y, u, ww, h, -Math.PI / 2, o));
+    if (s === 'back') run(w - rad * 2, (u, ww, oo) => win(g, u, y, -d / 2 - .005, ww, h, Math.PI, oo));
+    if (s === 'front') run(w - rad * 2, (u, ww, oo) => win(g, u, y, d / 2 + .005, ww, h, 0, oo));
+    if (s === 'right') run(d - rad * 2, (u, ww, oo) => win(g, w / 2 + .005, y, -u, ww, h, Math.PI / 2, oo));
+    if (s === 'left') run(d - rad * 2, (u, ww, oo) => win(g, -w / 2 - .005, y, u, ww, h, -Math.PI / 2, oo));
   }
 }
 // The front door: a door leaf with a long gold handle and a strip of glass beside it in a dark frame, a canopy with
@@ -380,6 +421,12 @@ function rail(g, w, y, z) {
   const n = Math.max(1, Math.round(w / 1.4)); for (let i = 0; i <= n; i++) bx(g, .05, 1, .06, FRAME_WHITE, -w / 2 + w * i / n, y, z);
 }
 
+// A house window: tall glass in a slim white frame, split about every 1.3 m, like the glass walls on Arduan's house.
+function big(g, x, y, z, w, h, ry = 0, o = {}) { return win(g, x, y, z, w, h, ry, { frame: FRAME_WHITE, fw: .07, sill: false, panes: Math.max(1, Math.round(w / 1.3)), ...o }); }
+function bigSides(g, w, d, rad, y, h, sides, o = {}) { sideWins(g, w, d, rad, y, h, sides, { w: 2.3, gap: 3, frame: FRAME_WHITE, fw: .07, sill: false, panes: 2, ...o }); }
+// a lighter shade of a house's colour, for its upper floor
+const lighter = c => '#' + new THREE.Color(c).lerp(new THREE.Color(0xfbf9f4), .3).getHexString();
+
 // the six kinds of house. Each takes { wall, accent, door } and a random source, builds round (0, 0) with its door
 // on +z, and gives back { g, w, d, top }
 const HOUSE_KINDS = [
@@ -388,12 +435,12 @@ const HOUSE_KINDS = [
     rslab(g, rrect(w, d, rad * .6), 0, 3, plaster(wall));
     garage(g, -w * .26, d / 2, w * .34);
     frontDoor(g, w * .1, d / 2, { color: door });
-    win(g, w * .33, .7, d / 2, 1.3, 1.7, 0, { glow: true });
-    sideWins(g, w, d, rad * .6, .8, 1.5);
+    big(g, w * .33, .3, d / 2, 1.9, 2.45, 0, { glow: true });
+    bigSides(g, w, d, rad * .6, .3, 2.45);
     rplate(g, w + .4, d + .4, rad, 3, .3, plaster(wall));
-    const uw = w - 1.4, ud = d - 1.4; rslab(g, rrect(uw, ud, rad * .7), 3.3, 2.6, plaster(0xf7f4ee));
-    [-1, 0, 1].forEach(i => win(g, i * uw * .3, 3.75, ud / 2, 1.6, 1.85, 0, { glow: true, transom: .7 }));
-    sideWins(g, uw, ud, rad * .7, 3.85, 1.5);
+    const uw = w - 1.4, ud = d - 1.4; rslab(g, rrect(uw, ud, rad * .7), 3.3, 2.6, plaster(lighter(wall)));
+    big(g, 0, 3.4, ud / 2, uw - rad * 1.4 - .3, 2.35, 0, { glow: true });   // the upstairs front is one glass wall
+    bigSides(g, uw, ud, rad * .7, 3.4, 2.35);
     rail(g, w - .4, 3.3, d / 2 + .05);
     rplate(g, w + .8, d + .8, rad + .3, 5.9, .4, plaster(0xf5f2ec));
     [[-w / 2 + .1, d / 2 + .15], [w / 2 - .1, d / 2 + .15]].forEach(([x, z]) => cyl(g, .12, .12, 3, plaster(0xf5f2ec), x, 0, z, 16));
@@ -404,12 +451,12 @@ const HOUSE_KINDS = [
     const g = new THREE.Group(), w = 8.4 + r() * .8, d = 7.6 + r() * .6, side = r() < .5 ? -1 : 1, gw = w * .62, gx = -side * w * .19;
     rslab(g, rrect(gw, d * .82, .7, gx, -.3), 0, 3, plaster(accent));
     frontDoor(g, gx - side * gw * .22, d * .41 - .3 + .01, { color: door });
-    win(g, gx + side * gw * .2, .25, d * .41 - .3 + .01, 2.1, 2.5, 0, { panes: 2, sill: false });   // sliding glass doors to the garden
-    win(g, gx, .9, -d * .41 - .3, 1.4, 1.5, Math.PI); win(g, gx - side * (gw / 2 + .005), .9, -.3, 1.3, 1.5, -side * Math.PI / 2);
+    big(g, gx + side * gw * .2, .1, d * .41 - .3 + .01, 2.4, 2.7, 0);   // sliding glass doors to the garden
+    big(g, gx, .3, -d * .41 - .3, gw - 1.8, 2.4, Math.PI); big(g, gx - side * (gw / 2 + .005), .3, -.3, 2.4, 2.4, -side * Math.PI / 2);
     rplate(g, w, d, 1.4, 3, .4, plaster(wall));
     rslab(g, rrect(w - .2, d - .2, 1.3), 3.4, 2.4, plaster(wall));
-    win(g, 0, 3.9, (d - .2) / 2, w * .72, 1.35, 0, { panes: 4, glow: true, r: .2 });   // one long ribbon window
-    sideWins(g, w - .2, d - .2, 1.3, 3.95, 1.3, ['back', 'left', 'right'], { r: .2 });
+    big(g, 0, 3.5, (d - .2) / 2, w - 3, 2.1, 0, { glow: true, r: .2 });   // one long wall of glass
+    bigSides(g, w - .2, d - .2, 1.3, 3.5, 2.1, ['back', 'left', 'right'], { r: .2 });
     rplate(g, w, d, 1.5, 5.8, .45, plaster(0xf5f2ec));
     cyl(g, .16, .16, 3, GLOW, side * (w / 2 - .7), 0, d / 2 - .7, 16);
     if (r() < .6) planterBox(g, side * (w / 2 - 1.6), d / 2 - 1.2, 1.6, 1, r);
@@ -424,8 +471,8 @@ const HOUSE_KINDS = [
     for (let i = 0; i < n; i++) {
       const a = i / n * TAU + Math.PI / n;   // round the drum, missing the door
       const fx = Math.sin(a), fz = Math.cos(a);
-      if (fz < .8) win(g, fx * rad, .75, fz * rad, 1.05, 1.6, a, { r: .45, sill: false });
-      win(g, fx * (rad - .1), 3.45, fz * (rad - .1), 1.05, 1.55, a, { r: .45, sill: false, glow: true });
+      if (fz < .8) big(g, fx * rad, .3, fz * rad, 1.6, 2.3, a, { r: .3, panes: 1 });
+      big(g, fx * (rad - .1), 3.2, fz * (rad - .1), 1.6, 2.2, a, { r: .3, panes: 1, glow: true });
     }
     disc(g, rad + .35, h, .25, plaster(0xf5f2ec), 0, 0, 48); disc(g, rad + .39, h - .05, .06, GLOW, 0, 0, 48);
     const dome = new THREE.Mesh(new THREE.SphereGeometry(rad * .8, 36, 14, 0, TAU, 0, Math.PI / 2), r() < .5 ? GLASS_UP : plaster(wall)); dome.position.y = h + .25; dome.scale.y = .6; dome.castShadow = true; g.add(dome);
@@ -440,11 +487,11 @@ const HOUSE_KINDS = [
     const lv = [[w, d, 0], [w * .8, d * .7, d * .15], [w * .58, d * .48, d * .26]];
     lv.forEach(([lw, ld, oz], i) => {
       const y = i * 2.85, iw = lw - .3, id = ld - .3, zc = -oz;
-      rslab(g, rrect(iw, id, rad, 0, zc), y, 2.5, plaster(i === 1 ? accent : wall));
+      rslab(g, rrect(iw, id, rad, 0, zc), y, 2.5, plaster(i === 1 ? lighter(wall) : wall));
       const sub = new THREE.Group(); sub.position.z = zc; g.add(sub);
-      if (i === 0) { frontDoor(sub, -iw * .28, id / 2, { color: door }); win(sub, iw * .18, .3, id / 2, 2.6, 2.1, 0, { panes: 3, glow: true }); }
-      else win(sub, 0, y + .35, id / 2, iw * .62, 1.7, 0, { panes: i === 1 ? 3 : 2, glow: true, r: .12 });
-      sideWins(sub, iw, id, rad, y + .6, 1.4);
+      if (i === 0) { frontDoor(sub, -iw * .28, id / 2, { color: door }); big(sub, iw * .18, .1, id / 2, 3, 2.3, 0, { glow: true }); }
+      else big(sub, 0, y + .1, id / 2, Math.max(1.2, iw - rad * 2 - .3), 2.25, 0, { glow: true, r: .12 });
+      bigSides(sub, iw, id, rad, y + .1, 2.25);
       rplate(g, lw, ld, rad + .2, y + 2.5, .35, plaster(i === 2 ? 0xf5f2ec : 0xf7f4ee), 0, zc);
       if (i < 2) { const nf = -lv[i + 1][2] + lv[i + 1][1] / 2, f = zc + ld / 2; planterBox(g, lw * .28, (nf + f) / 2, Math.min(2, lw * .26), Math.max(.5, (f - nf) * .4), r, y + 2.85);
         const t = new THREE.Group(); t.position.z = f - .1; g.add(t); rail(t, lw * .4, y + 2.85, 0); t.position.x = -lw * .22; }
@@ -457,9 +504,9 @@ const HOUSE_KINDS = [
     rslab(g, rrect(w, d, rad), 0, 2.6, plaster(wall)); rslab(g, rrect(w + .02, d + .02, rad + .01), 2.55, .1, mat(accent, { roughness: .3 }));
     rslab(g, rrect(w, d, rad), 2.65, 2.4, plaster(wall)); rplate(g, w + .3, d + .3, rad + .15, 5.05, .45, plaster(0xf5f2ec));
     const fl = w / 2 - rad * .55;
-    [-1, 1].forEach(s => { win(g, s * fl * .62, .7, d / 2, 1.5, 1.55, 0, { r: .5 }); win(g, s * fl * .62, .7, -d / 2, 1.5, 1.55, Math.PI, { r: .5 }); });
-    [-1, 0, 1].forEach(i => { win(g, i * fl * .62, 3.15, d / 2, 1.5, 1.5, 0, { r: .5, glow: true }); win(g, i * fl * .62, 3.15, -d / 2, 1.5, 1.5, Math.PI, { r: .5 }); });
-    [-1, 1].forEach(s => { for (const y of [.9, 3.3]) win(g, s * (w / 2 + .005), y, 0, 1.1, 1.1, s * Math.PI / 2, { r: .5, sill: false }); });   // round windows at the ends
+    [-1, 1].forEach(s => { big(g, s * fl * .62, .25, d / 2, 2.2, 2.2, 0, { r: .45 }); big(g, s * fl * .62, .25, -d / 2, 2.2, 2.2, Math.PI, { r: .45 }); });
+    [-1, 0, 1].forEach(i => { big(g, i * fl * .62, 2.85, d / 2, 2.2, 2.0, 0, { r: .45, glow: true }); big(g, i * fl * .62, 2.85, -d / 2, 2.2, 2.0, Math.PI, { r: .45 }); });
+    [-1, 1].forEach(s => { for (const y of [.5, 3]) big(g, s * (w / 2 + .005), y, 0, 1.6, 1.6, s * Math.PI / 2, { r: .78, panes: 1 }); });   // round windows at the ends
     frontDoor(g, 0, d / 2, { color: door, steps: false }); planterBox(g, w * .32, d / 2 + .8, 1.8, .6, r);
     roofExtras(g, w * .7, d, 5.5, r, accent);
     return { g, w: w + .3, d: d + .3, top: 5.5 };
@@ -477,8 +524,8 @@ const HOUSE_KINDS = [
     for (let y = 2.9; y < top; y += 1.5) bx(g, a * 2 - .05, .07, .07, FRAME_DARK, 0, y, d / 2 + .05);   // the arch's transoms
     [-a / 2, a / 2].forEach(x => bx(g, .07, top - 2.9, .07, FRAME_DARK, x, 2.9, d / 2 + .05));
     frontDoor(g, 0, d / 2 + .04, { color: door, lamps: false });
-    [-1, 1].forEach(s => { win(g, s * (w / 2 - .85), .8, d / 2, .9, 1.6, 0, { r: .4 }); win(g, s * (w / 2 - .85), 3.4, d / 2, .9, 1.6, 0, { r: .4 }); bx(g, .12, h - .4, .2, mat(accent), s * (w / 2 - .02), 0, d / 2 - .4, true); });
-    sideWins(g, w, d, 1.4, .8, 1.6); sideWins(g, w, d, 1.4, 3.4, 1.6, undefined, { glow: true });
+    [-1, 1].forEach(s => { big(g, s * (w / 2 - .85), .3, d / 2, 1.1, 2.4, 0, { r: .4 }); big(g, s * (w / 2 - .85), 3.1, d / 2, 1.1, 2.4, 0, { r: .4 }); bx(g, .12, h - .4, .2, mat(accent), s * (w / 2 - .02), 0, d / 2 - .4, true); });
+    bigSides(g, w, d, 1.4, .3, 2.4); bigSides(g, w, d, 1.4, 3.1, 2.4, undefined, { glow: true });
     rplate(g, w + .5, d + .5, 1.6, h, .4, plaster(0xf5f2ec));
     roofExtras(g, w, d, h + .4, r, accent);
     return { g, w: w + .5, d: d + .5, top: h + .4 };
@@ -855,9 +902,11 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
 
 
   // ---- the houses, row by row. Lots are 11 m wide; rows face their road.
-  const WALLS = ['#f7f4ee', '#f7f4ee', '#f7f4ee', '#efe6da', '#dfe8ee', '#f3e1d6', '#e5efe2', '#f6f1dc', '#d9e2e8'];
+  // every house its own colour, soft but clearly different, and never the same as the house next door
+  const WALLS = ['#8fae7c', '#6f9cc2', '#d0805e', '#e3bf5f', '#dc8f91', '#9d88c7', '#c9a473', '#6fbba4', '#6f8194', '#f1e6cf', '#b8714f', '#7fa592', '#e3a066', '#869fd6'];
   const ROOFS = ['#8f9e8b', '#c9a66b', '#3d4652', '#7fa7bf', '#b98a7a', '#4a5560', '#a3b8a0'];
   const DOORS = ['#2a2d33', '#8f9e8b', '#c9a66b', '#3d4652', '#f4f2ec'];
+  let lastWall = -1; const nextWall = () => { let k = r() * WALLS.length | 0; if (k === lastWall) k = (k + 1) % WALLS.length; lastWall = k; return WALLS[k]; };
   const named = {
     'b2n:150': { who: 'Taytum', color: '#4fe0d8', make: () => taytumHouse() },
     'b1s:72': { who: 'Daire', color: '#ffb48a', house: { wall: '#cfdcc6', roof: '#3f4a3c', door: '#2f3b2d', kind: 3 } },
@@ -884,7 +933,7 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
       if (frees.has(x)) { addPlot(town, x, row.z, row.rot, 'Celedonia, ' + streetName(row.z)); return; }
       let made;
       if (n && n.make) { made = n.make(); taytumAt = x; }
-      else made = makeHouse(n && n.house ? { ...n.house, seed: x * 7 + row.z * 13 } : { wall: WALLS[r() * WALLS.length | 0], roof: ROOFS[r() * ROOFS.length | 0], door: DOORS[r() * DOORS.length | 0], seed: r() * 1e9 | 0 });
+      else made = makeHouse(n && n.house ? { ...n.house, seed: x * 7 + row.z * 13 } : { wall: nextWall(), roof: ROOFS[r() * ROOFS.length | 0], door: DOORS[r() * DOORS.length | 0], seed: r() * 1e9 | 0 });
       placeHouse(town, made.g, x, row.z, row.rot, made.w, made.d, made.top);
       if (n) { sign(G, n.who + "'s house", n.color, x, made.top + 2.2, row.z); town.zones.push({ x0: x - 6, x1: x + 6, z0: row.z - 7, z1: row.z + 7, name: n.who + "'s house" }); }
       // a tree between this lot and the next, at the kerb
@@ -1379,7 +1428,7 @@ const CITY_DEFS = [
   { id: 'diagRopp', name: "Right Diagonal's Opposite", phi: -3 * Math.PI / 4, note: 'gravity pulls up and left' },
 ];
 const UPSIDE_COLORS = { walls: ['#f08a76', '#8fdcc2', '#fff0d6', '#f6b98e', '#bfe9dc'], roofs: ['#c77d4f', '#2f8f8a', '#9e5a3c'], tower: ['#fde3c8', '#c8f0e2', '#f7c3b0'] };
-const NORMAL_COLORS = { walls: ['#f7f4ee', '#f7f4ee', '#dfe8ee', '#efe6da', '#e5efe2', '#f3e1d6'], roofs: ['#8f9e8b', '#c9a66b', '#3d4652', '#7fa7bf'], tower: ['#e7ecef', '#f1efe9', '#dde6e4'] };
+const NORMAL_COLORS = { walls: ['#8fae7c', '#6f9cc2', '#d0805e', '#e3bf5f', '#dc8f91', '#9d88c7', '#6fbba4', '#f1e6cf'], roofs: ['#8f9e8b', '#c9a66b', '#3d4652', '#7fa7bf'], tower: ['#e7ecef', '#f1efe9', '#dde6e4'] };
 CITY_DEFS.forEach((d, i) => {
   const up = new V3(-Math.sin(d.phi), Math.cos(d.phi), 0);
   const pos = RING_C.clone().addScaledVector(up, -RING_R);
