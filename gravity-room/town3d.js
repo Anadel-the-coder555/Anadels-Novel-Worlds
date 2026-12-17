@@ -3,7 +3,8 @@
 // café (black and white outside, two chairs and a table by the front window inside) and the ice skating rink. Below it, street
 // after street of houses: Arduan's and Taytum's (the starred ones), the tennis courts, and Lilith and Brayden's
 // three-story mansion at the bottom right. Off the west end, a long boardwalk over the sea to Mr. Walker's
-// blue-and-white apartment building.
+// blue-and-white apartment building. The mansion and the apartments are walk-in, built with the family house's kit
+// (estates.js).
 //
 // The gravity cities (her second page): besides the town (up), whole cities hang upside down, left, right, and on
 // both diagonals with their opposites, all facing the middle of one big ring. The upside-down city has its own light
@@ -27,6 +28,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildWorld as buildVilla, setWorld as setVillaWorld } from './villa.js';
 import { buildAcademy, COL as ACADEMY_COL, CAM as ACADEMY_CAM, SPIN as ACADEMY_SPIN } from './academy.js';
+import { buildMansion as kitMansion, buildApartments as kitApartments, MAN, APT } from './estates.js';
 
 const TAU = Math.PI * 2, V3 = THREE.Vector3, V2 = THREE.Vector2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -147,6 +149,37 @@ const T = {
   checker: canvasTex(128, 128, (g) => { for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#141414' : '#f4f4f2'; g.fillRect(x * 32, y * 32, 32, 32); } }, true),
   wood: canvasTex(128, 128, (g) => { for (let i = 0; i < 8; i++) { const c = 170 + (i * 53 % 30); g.fillStyle = `rgb(${c},${c * .72 | 0},${c * .5 | 0})`; g.fillRect(0, i * 16, 128, 16); g.fillStyle = 'rgba(70,40,20,.3)'; g.fillRect(0, i * 16, 128, 1); } }, true),
 };
+const TREE_T = {
+  // bark: ridges and furrows running up the trunk, greyer on the ridges
+  bark: canvasTex(128, 256, (g, w, h) => {
+    paintPixels(g, w, h, (u, v) => {
+      const warp = tileFbm(u * 2, v * 3, 2, 3, 81) * .9, f = Math.abs(Math.sin((u * 10 + warp * 1.4) * Math.PI));
+      const n = tileFbm(u * 8, v * 16, 8, 16, 83, 3), j = (hash2(u * 1024, v * 2048, 7) - .5) * 20;
+      const k = .6 + smooth(.1, .8, f) * .42 + (n - .5) * .3, grey = smooth(.55, 1, f) * 18;
+      return [92 * k + grey + j, 78 * k + grey + j, 64 * k + grey + j * .8];
+    });
+  }, true),
+  // one spray of leaves: a hundred and more leaves, each pointing out from the middle, every one its own green
+  spray: canvasTex(256, 256, (g, w, h) => {
+    const r = rng(57); g.clearRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(78,60,42,1)'; g.lineCap = 'round'; g.lineWidth = 2.2;
+    for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + r() * .5; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * 90, 128 + Math.sin(a) * 90); g.stroke(); }
+    const leaf = (x, y, s, a, c) => {
+      g.save(); g.translate(x, y); g.rotate(a);
+      g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * .55, -s * .42, s * 1.15, 0); g.quadraticCurveTo(s * .55, s * .42, 0, 0); g.fill();
+      g.fillStyle = 'rgba(255,255,235,.14)'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * .55, -s * .42, s * 1.15, 0); g.closePath(); g.fill();   // the side catching the light
+      g.strokeStyle = 'rgba(20,40,15,.35)'; g.lineWidth = .8; g.beginPath(); g.moveTo(0, 0); g.lineTo(s * 1.05, 0); g.stroke();   // the midrib
+      g.restore();
+    };
+    for (let i = 0; i < 170; i++) {
+      const rad = Math.sqrt(r()) * 104, a = r() * TAU, x = 128 + Math.cos(a) * rad, y = 128 + Math.sin(a) * rad;
+      const s = 13 + r() * 10, dir = a + (r() - .5) * 1.4, c = r();
+      const col = c > .8 ? `rgb(${120 + r() * 35 | 0},${158 + r() * 30 | 0},${62 + r() * 20 | 0})` : c > .35 ? `rgb(${66 + r() * 28 | 0},${108 + r() * 30 | 0},${42 + r() * 16 | 0})` : `rgb(${38 + r() * 16 | 0},${70 + r() * 20 | 0},${30 + r() * 12 | 0})`;
+      leaf(x - Math.cos(dir) * s * .5, y - Math.sin(dir) * s * .5, s, dir, col);
+    }
+  }),
+};
+const WIND = { value: 0 };   // time, for the breeze
 function roadTex(vertical) {
   return canvasTex(128, 128, (g) => {
     g.fillStyle = '#41444a'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#c9c4b8';
@@ -500,6 +533,7 @@ const CAM_MESHES = [];   // walls the camera shouldn't go through (inside the ho
 let taytumAt = 150;
 let FOAM = null;   // the line of foam where the waves come in on the beach
 const TREES = [], LAMPS = [];
+const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buildings, for the camera and for where()
 (function buildTown() {
   const G = town.group;
   // the land: a plateau over the sea
@@ -641,36 +675,115 @@ const TREES = [], LAMPS = [];
 })();
 function streetName(z) { return z < 30 ? 'first street' : z < 66 ? 'second street' : z < 102 ? 'third street' : 'fourth street'; }
 
-// Trees: broadleaf crowns of a few lumpy, leafy clumps, lighter where the sun reaches, and tall dark cypresses
-// like the ones in the family house's garden. The crown is made once and shared by every tree.
-function crownGeo() {
-  if (crownGeo.g) return crownGeo.g;
-  const r = rng(5), parts = [];
-  [[0, 3.4, 0, 1.55], [.9, 3.1, .3, 1.1], [-.8, 3.2, -.4, 1.15], [.2, 4.3, -.2, 1.05], [-.3, 2.8, .8, .95], [.5, 3.9, -.9, .9]].forEach(([x, y, z, s]) => { const g = new THREE.IcosahedronGeometry(s, 2); g.translate(x, y, z); parts.push(g); });
-  const geo = mergeGeometries(parts); parts.forEach(g => g.dispose());
-  const p = geo.attributes.position, col = new Float32Array(p.count * 3), key = new Map();
-  for (let i = 0; i < p.count; i++) {   // knobbly: push each point in or out (the same for points that share a place)
-    const k = p.getX(i).toFixed(2) + ',' + p.getY(i).toFixed(2) + ',' + p.getZ(i).toFixed(2);
-    if (!key.has(k)) key.set(k, .82 + r() * .3);
-    const f = key.get(k), y = p.getY(i); p.setXYZ(i, p.getX(i) * f, 3.4 + (y - 3.4) * f, p.getZ(i) * f);
-    const lit = .55 + smooth(2, 5, p.getY(i)) * .6; col[i * 3] = lit; col[i * 3 + 1] = lit; col[i * 3 + 2] = lit * .9;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals(); return crownGeo.g = geo;
+// Trees, the way real ones look from the street: a trunk of furrowed bark that forks into limbs, and a crown of
+// hundreds of sprays of leaves (cut-outs, so the sky shows through the gaps between them), thick and dark deep
+// inside, bright where the sun reaches the top. Tall dark cypresses too, like the ones in the family house's garden.
+// Each shape is made a few times over and shared; every tree is turned, sized and tinted on its own, and the crowns
+// sway a little in the breeze.
+function swaying(m) {   // the crowns lean and flutter a little, each tree in its own time; the trunks stay put
+  m.onBeforeCompile = s => {
+    s.uniforms.uWind = WIND;
+    s.vertexShader = 'uniform float uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        float ph = instanceMatrix[3].x * .23 + instanceMatrix[3].z * .17;
+      #else
+        float ph = 0.;
+      #endif
+      float sway = smoothstep(1.8, 7.5, position.y);
+      transformed.x += (sin(uWind * 1.1 + ph) * .1 + sin(uWind * 3.3 + ph * 2. + position.y * 1.7) * .025) * sway;
+      transformed.z += (cos(uWind * .9 + ph * 1.3) * .07 + cos(uWind * 2.9 + ph + position.x * 1.9) * .02) * sway;`);
+  };
+  m.customProgramCacheKey = () => 'sway';
+  return m;
 }
-function cypressGeo() { if (cypressGeo.g) return cypressGeo.g; const g = new THREE.ConeGeometry(.75, 6.5, 10, 4); g.translate(0, 4, 0); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), b = 1 + Math.sin(y * 2.3) * .08; p.setX(i, p.getX(i) * b); p.setZ(i, p.getZ(i) * b); } g.computeVertexNormals(); return cypressGeo.g = g; }
-function plantTrees(b, list) {
-  const broad = list.filter(t => t[2] < .78), tall = list.filter(t => t[2] >= .78);
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.14, .26, 3, 7).translate(0, 1.5, 0), mat(0x5e4532, { map: T.rock, roughness: 1 }), list.length);
-  const leaves = new THREE.InstancedMesh(crownGeo(), mat(0xffffff, { map: T.leaf, vertexColors: true, roughness: .9 }), broad.length);
-  const cyp = new THREE.InstancedMesh(cypressGeo(), mat(0xffffff, { map: T.leaf, roughness: .95 }), Math.max(1, tall.length)); cyp.count = tall.length;
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), up = new V3(0, 1, 0);
-  list.forEach(([x, z, k], i) => { const s = .8 + k * .6; q.setFromAxisAngle(up, k * 40); m.compose(new V3(x, 0, z), q, new V3(s, s, s)); trunk.setMatrixAt(i, m); });
-  broad.forEach(([x, z, k], i) => {
-    const s = .8 + k * .6; q.setFromAxisAngle(up, k * 40); m.compose(new V3(x, 0, z), q, new V3(s * (.9 + (k * 7 % 1) * .25), s, s * (.9 + (k * 13 % 1) * .25))); leaves.setMatrixAt(i, m);
-    leaves.setColorAt(i, c.setHSL(.22 + k * .08, .38 + k * .15, .55 + k * .12));
+// a crown: the clumps it's made of ([x, y, z, size]); gives back { core, cards }. The core is a dark, knobbly mass
+// deep inside, so you can't see straight through; the cards are the sprays of leaves all over its surface.
+function crownParts(clumps, seed, card = 1.35, density = 30) {
+  const r = rng(seed), cores = [], P = [], N = [], UV = [], C = [], I = [];
+  const mid = new V3(); clumps.forEach(([x, y, z]) => mid.add(new V3(x, y, z))); mid.multiplyScalar(1 / clumps.length);
+  const top = Math.max(...clumps.map(c => c[1] + c[3])), bot = Math.min(...clumps.map(c => c[1] - c[3]));
+  clumps.forEach(([cx, cy, cz, s]) => {
+    const g = new THREE.IcosahedronGeometry(s * .66, 1); g.translate(cx, cy, cz); cores.push(g);
+    const n = Math.round(s * s * density);
+    for (let i = 0; i < n; i++) {
+      const d = new V3(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1); if (d.lengthSq() > 1 || d.lengthSq() < .01) { i--; continue; } d.normalize();
+      if (d.y < -.5 && r() < .6) continue;   // fewer underneath
+      const p = new V3(cx, cy, cz).addScaledVector(d, s * (.62 + r() * .42));
+      const nrm = d.clone().add(new V3(r() - .5, r() - .5, r() - .5).multiplyScalar(1.3)).normalize();
+      const t = new V3().crossVectors(nrm, Math.abs(nrm.y) > .9 ? new V3(1, 0, 0) : new V3(0, 1, 0)).normalize(), b = new V3().crossVectors(nrm, t);
+      const a = r() * TAU, ca = Math.cos(a), sa = Math.sin(a), hs = card * (.75 + r() * .45) * (.6 + s * .3) / 2;
+      const tt = t.clone().multiplyScalar(ca).addScaledVector(b, sa).multiplyScalar(hs), bb = t.clone().multiplyScalar(-sa).addScaledVector(b, ca).multiplyScalar(hs);
+      const out = p.clone().sub(mid).normalize().lerp(new V3(0, 1, 0), .25).normalize();   // light it as part of a round crown, not as a flat card
+      const lit = .5 + smooth(bot, top, p.y) * .5 + (r() - .5) * .14, k = P.length / 3;
+      [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]].forEach(([u, v, s0, t0]) => {
+        P.push(p.x + tt.x * u + bb.x * v, p.y + tt.y * u + bb.y * v, p.z + tt.z * u + bb.z * v); N.push(out.x, out.y, out.z); UV.push(s0, t0); C.push(lit, lit, lit * .94);
+      });
+      I.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    }
   });
-  tall.forEach(([x, z, k], i) => { m.compose(new V3(x, 0, z), q.identity(), new V3(1, .8 + (k - .78) * 2.5, 1)); cyp.setMatrixAt(i, m); });
-  trunk.castShadow = leaves.castShadow = cyp.castShadow = true; leaves.receiveShadow = cyp.receiveShadow = true; b.group.add(trunk, leaves, cyp);
+  const core = mergeGeometries(cores); cores.forEach(g => g.dispose());
+  const p = core.attributes.position, col = new Float32Array(p.count * 3), key = new Map();
+  for (let i = 0; i < p.count; i++) {   // knobbly, and dark: it's the shade deep inside the tree
+    const id = p.getX(i).toFixed(2) + ',' + p.getY(i).toFixed(2) + ',' + p.getZ(i).toFixed(2); if (!key.has(id)) key.set(id, .85 + r() * .25);
+    const f = key.get(id); p.setXYZ(i, mid.x + (p.getX(i) - mid.x) * f, mid.y + (p.getY(i) - mid.y) * f, mid.z + (p.getZ(i) - mid.z) * f);
+    const lit = .55 + smooth(bot, top, p.getY(i)) * .35; col.set([lit, lit * 1.05, lit * .9], i * 3);
+  }
+  core.setAttribute('color', new THREE.BufferAttribute(col, 3)); core.computeVertexNormals();
+  const cards = new THREE.BufferGeometry();
+  cards.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); cards.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  cards.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); cards.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); cards.setIndex(I);
+  return { core, cards };
+}
+// a trunk of bark, flaring at the root and forking into limbs that reach up into the crown
+function trunkGeo(seed, h = 3, limbs = 4) {
+  const r = rng(seed), parts = [];
+  const t = new THREE.CylinderGeometry(.11, .2, h, 9, 5).translate(0, h / 2, 0);
+  const p = t.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + Math.sin(y * 1.3 + seed) * .06); }   // not quite straight
+  parts.push(t, new THREE.CylinderGeometry(.19, .3, .4, 9).translate(0, .2, 0));
+  for (let i = 0; i < limbs; i++) {
+    const L = 1.3 + r() * 1.1, g = new THREE.CylinderGeometry(.035, .085, L, 6).translate(0, L / 2, 0);
+    g.rotateZ(.45 + r() * .5); g.rotateY(i / limbs * TAU + r() * .8); g.translate(0, h * (.66 + r() * .26), 0); parts.push(g);
+  }
+  const geo = mergeGeometries(parts); parts.forEach(g => g.dispose()); return geo;
+}
+// three broadleaf shapes (round, tall and spreading) and the cypress, each made once
+function treeKinds() {
+  if (treeKinds.k) return treeKinds.k;
+  const broad = [
+    { trunk: trunkGeo(3, 3, 4), ...crownParts([[0, 3.6, 0, 1.6], [.95, 3.2, .35, 1.15], [-.85, 3.3, -.45, 1.2], [.2, 4.6, -.2, 1.1], [-.35, 2.9, .85, 1], [.55, 4.1, -.95, .95]], 5) },
+    { trunk: trunkGeo(8, 3.6, 3), ...crownParts([[0, 4.2, 0, 1.3], [.4, 5.3, .2, 1.05], [-.5, 3.6, .3, 1.05], [.3, 3.5, -.6, 1], [-.1, 6.1, -.1, .8]], 9) },
+    { trunk: trunkGeo(13, 2.6, 5), ...crownParts([[0, 3.5, 0, 1.4], [1.5, 3.1, .3, 1.15], [-1.45, 3.2, -.2, 1.2], [.3, 3.4, 1.4, 1.05], [-.2, 3.3, -1.4, 1.05], [.1, 4.3, 0, 1.1]], 21) },
+  ];
+  // the cypress: a slim dark column of short sprays, packed close all the way up
+  const cyp = [], r = rng(33);
+  for (let y = 1.1; y < 7.6; y += .42) { const k = (y - 1.1) / 6.6, rad = .78 * (1 - k * .82) * (1 + Math.sin(y * 2.3) * .06); cyp.push([(r() - .5) * .08, y, (r() - .5) * .08, Math.max(.25, rad)]); }
+  const c = crownParts(cyp, 41, 1.05, 80);
+  treeKinds.k = { broad, cypress: { trunk: new THREE.CylinderGeometry(.1, .18, 1.6, 7).translate(0, .8, 0), ...c } };
+  return treeKinds.k;
+}
+function plantTrees(b, list) {
+  const K = treeKinds(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), up = new V3(0, 1, 0);
+  const barkT = TREE_T.bark; barkT.repeat.set(1, 2);
+  const bark = mat(0xffffff, { map: barkT, roughness: 1 });
+  const coreM = swaying(new THREE.MeshStandardMaterial({ color: 0x3d5e2f, vertexColors: true, roughness: 1 }));
+  const leafM = swaying(new THREE.MeshStandardMaterial({ map: TREE_T.spray, alphaTest: .5, side: THREE.DoubleSide, vertexColors: true, roughness: .8 }));
+  const groups = [[], [], [], []];   // three broadleaf kinds, then the cypresses
+  list.forEach(t => groups[t[2] >= .8 ? 3 : (t[2] * 97 | 0) % 3].push(t));
+  groups.forEach((g, gi) => {
+    if (!g.length) return;
+    const kind = gi < 3 ? K.broad[gi] : K.cypress;
+    const im = (geo, mm) => { const o = new THREE.InstancedMesh(geo, mm, g.length); o.castShadow = true; o.receiveShadow = true; b.group.add(o); return o; };
+    const trunk = im(kind.trunk, bark), core = im(kind.core, coreM), cards = im(kind.cards, leafM);
+    g.forEach(([x, z, k], i) => {
+      const s = gi < 3 ? .8 + k * .55 : .85 + (k - .8) * 2, sx = s * (.9 + (k * 7 % 1) * .22), sz = s * (.9 + (k * 13 % 1) * .22);
+      q.setFromAxisAngle(up, k * 40); m.compose(new V3(x, 0, z), q, new V3(sx, s, sz));
+      trunk.setMatrixAt(i, m); core.setMatrixAt(i, m); cards.setMatrixAt(i, m);
+      // every tree its own green: some fresh and yellowish, some deep and blue, a few dusty
+      const a = k * 31 % 1, bb = k * 53 % 1;
+      if (gi < 3) c.setRGB(.86 + a * .22, .92 + bb * .12, .7 + (1 - a) * .3); else c.setRGB(.62 + a * .1, .74 + bb * .1, .62 + a * .12);
+      cards.setColorAt(i, c); core.setColorAt(i, c);
+    });
+  });
 }
 function plantLamps(b, list) {
   const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07, .1, 4.2, 6).translate(0, 2.1, 0), DARK, list.length);
@@ -749,30 +862,28 @@ function slabOf(shape, h, m, y) {
   const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: true, bevelThickness: Math.min(.3, h * .3), bevelSize: .3, bevelSegments: 3, curveSegments: 40 });
   geo.rotateX(-Math.PI / 2); const mesh = new THREE.Mesh(geo, m); mesh.position.y = y; mesh.castShadow = mesh.receiveShadow = true; return mesh;
 }
+// Built with the family house's own kit (see estates.js), so you can walk in: its walls, stairs and rails go into the
+// town's solids, and the camera stays inside its walls.
+function kitBuilding(build, area) {
+  const root = new THREE.Group(); town.group.add(root); const col = [], cam = [];
+  setVillaWorld({ root, col, cam }); build();
+  col.forEach(c => solid(town, c.x0, c.x1, c.z0, c.z1, c.y0, c.y1));
+  mergeStatic(root); ESTATES.push({ ...area, cam });
+}
 function buildMansion() {
-  const G = new THREE.Group(), cx = 156, cz = 131; G.position.set(cx, 0, cz); town.group.add(G);
-  const blue = mat(0xa9d8f0, { roughness: .12, metalness: .4, emissive: 0x3a6f8c, emissiveIntensity: .3 });
-  const floors = [[16, 13, 0, 0, 4.2, 3], [12.8, 10.4, 1.2, -.8, 3.8, 5], [9, 7.4, -.8, -1.8, 3.6, 8]];
-  let y = 0;
-  floors.forEach(([rx, rz, ox, oz, h, seed], i) => {
-    const wall = slabOf(blob(rx * .9, rz * .9, seed), h, blue, y); wall.position.x = ox; wall.position.z = oz; G.add(wall);
-    const plate = slabOf(blob(rx, rz, seed), .5, WHITE, y + h); plate.position.x = ox; plate.position.z = oz; G.add(plate);
-    const rim = slabOf(blob(rx * 1.01, rz * 1.01, seed), .12, GOLD, y + h + .5); rim.position.x = ox; rim.position.z = oz; G.add(rim);
-    solid(town, cx + ox - rx * .72, cx + ox + rx * .72, cz + oz - rz * .72, cz + oz + rz * .72, 0, y + h + .6);
-    y += h + .6;
-    if (i === 2) {
-      const crown = new THREE.Mesh(new THREE.TorusGeometry(3.4, .22, 12, 48), GOLD); crown.rotation.x = Math.PI / 2; crown.position.set(ox, y + 1.6, oz); G.add(crown);
-      [0, 1, 2, 3].forEach(k => { const a = k / 4 * TAU; const s = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, 1.6, 8), GOLD); s.position.set(ox + Math.cos(a) * 3.4, y + .8, oz + Math.sin(a) * 3.4); G.add(s); });
-    }
+  kitBuilding(kitMansion, { name: "Lilith and Brayden's mansion", x0: MAN.x0 - 3, x1: MAN.x1 + 3, z0: MAN.z0 - 3, z1: MAN.z1 + 3, floors: [[MAN.f3 - .3, 'the pavilion and the roof terrace'], [MAN.f2 - .3, 'upstairs'], [.3, 'on the stairs'], [-1, 'downstairs']] });
+  const G = town.group, cx = (MAN.x0 + MAN.x1) / 2;
+  // the front court: pale paving, a path of marble to the doors between two reflecting pools, lamps and cypresses
+  box(G, 40, .05, 36, mat(0xeef3f4, { map: T.paving }), cx, -.04, 131, false);
+  box(G, 5.4, .03, 8, mat(0xf6f4ef, { roughness: .3 }), 157.3, 0, 116, false);
+  [146.5, 168].forEach(x => {
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(3, 40).rotateX(-Math.PI / 2), mat(0x8fd6ef, { roughness: .05, metalness: .5, emissive: 0x2a7090, emissiveIntensity: .4 }));
+    pool.scale.set(1.9, 1, .75); pool.position.set(x, .06, 116); G.add(pool);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(3, .09, 6, 48), GOLD); rim.rotation.x = Math.PI / 2; rim.scale.set(1.9, .75, 1); rim.position.set(x, .08, 116); G.add(rim);
   });
-  // the gold arch at the front door (north, toward the road), a reflecting pool, and lamps
-  const arch = new THREE.Mesh(new THREE.TorusGeometry(2.4, .3, 12, 40, Math.PI), GOLD); arch.position.set(0, 0, -12.4); G.add(arch);
-  box(G, 3, 3.2, .2, mat(0xffffff, { emissive: 0xffe7b0, emissiveIntensity: .6 }), 0, 0, -11.8, false);
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(4, 40).rotateX(-Math.PI / 2), mat(0x8fd6ef, { roughness: .05, metalness: .5, emissive: 0x2a7090, emissiveIntensity: .4 }));
-  pool.scale.set(1.7, 1, .6); pool.position.set(0, .08, -15.5); G.add(pool);
-  [-7, 7].forEach(x => { cyl(G, .12, .16, 3.4, GOLD, x, 0, -14, 10); const l = new THREE.Mesh(new THREE.SphereGeometry(.35, 14, 10), mat(0xfff4d6, { emissive: 0xffd890, emissiveIntensity: 2 })); l.position.set(x, 3.6, -14); G.add(l); });
-  box(G, 40, .05, 36, mat(0xeef3f4, { map: T.paving }), 0, 0, 0, false);
-  sign(town.group, "Lilith and Brayden's mansion", '#b8e6ff', cx, 19, cz - 6, 1.6);
+  [153.6, 161].forEach(x => { cyl(G, .1, .14, 3.4, GOLD, x, 0, 114, 10); const l = new THREE.Mesh(new THREE.SphereGeometry(.32, 14, 10), mat(0xfff4d6, { emissive: 0xffd890, emissiveIntensity: 2 })); l.position.set(x, 3.6, 114); G.add(l); });
+  TREES.push([141.2, 118.6, .9], [172.8, 118.6, .92], [141.2, 142, .88], [172.8, 142, .95]);
+  sign(town.group, "Lilith and Brayden's mansion", '#b8e6ff', cx, MAN.top + 4, 118, 1.6);
 }
 
 // ---- Mr. Walker's apartment building (blue and white), on the land at the west end of road B, and the boardwalk
@@ -836,23 +947,10 @@ function buildBoardwalk() {
   { const l = new THREE.Mesh(new THREE.SphereGeometry(.3, 14, 10), mat(0xfff4d6, { emissive: 0xffd890, emissiveIntensity: 2 })); l.position.set(JX0 + .5, -7.4, JZ - 1.8); G.add(l); cyl(G, .07, .1, 3, GOLD, JX0 + .5, -10.3, JZ - 1.8, 8); }
   sign(G, 'The beach', '#ffe6b8', BX, -5.5, BZ, 1.2);
 
-  // Mr. Walker's: five floors of blue glass between rounded white plates, balconies curving round the corners
-  const A = new THREE.Group(); A.position.set(-21, 0, 17); town.houses.add(A);
-  const blueGlass = mat(0x3c7fc4, { roughness: .1, metalness: .5, emissive: 0x15385e, emissiveIntensity: .4 });
-  let y = 0;
-  for (let f = 0; f < 5; f++) {
-    rplate(A, 16 + (f % 2) * .8, 21, 4 + (f % 2) * .4, y, .7, WHITE); y += .7;
-    rslab(A, rrect(15.2, 20.2, 3.6), y, 2.8, blueGlass);
-    box(A, .06, 1, 14, mat(0xffffff, { transparent: true, opacity: .5 }), 8.3 + (f % 2) * .4, y, 0, false);
-    y += 2.8;
-  }
-  rplate(A, 17, 22, 4.4, y, .8, WHITE);
-  const crown = new THREE.Mesh(new THREE.TorusGeometry(4, .14, 8, 48), GLOW); crown.rotation.x = Math.PI / 2; crown.position.y = y + 2.2; A.add(crown);
-  cyl(A, .1, .1, 2.2, GOLD, 0, y + .8, 0, 8);
-  box(A, 3, 2.6, .2, mat(0xffffff, { emissive: 0xffeed0, emissiveIntensity: .6 }), 0, .7, 10.2, false);   // the front door, onto road B
-  box(A, 5, .06, 3, mat(0xd9d3c6, { map: T.paving }), 0, 0, 11.6, false);
-  sign(G, "Mr. Walker's apartments", '#9fd0ff', -21, y + 3, 17, 1.5);
-  solid(town, -29, -13, 6.5, 27.5, 0, y + .8);
+  // Mr. Walker's: built with the family house's kit (see estates.js), so you can go in
+  kitBuilding(kitApartments, { name: "Mr. Walker's apartments", x0: APT.x0 - 1, x1: APT.x1 + 1, z0: APT.z0 - 1, z1: APT.z1 + 4, floors: [[APT.fh - .3, 'first floor'], [.3, 'on the stairs'], [-1, 'the lobby']] });
+  box(G, 8, .04, 3, mat(0xd9d3c6, { map: T.paving }), -21, 0, 28.5, false);
+  sign(G, "Mr. Walker's apartments", '#9fd0ff', -21, APT.fh * APT.floors + 4, 17, 1.5);
 }
 
 // ---------------------------------------------------------------- the gravity cities (her second page)
@@ -1128,11 +1226,14 @@ document.querySelectorAll('[data-tap]').forEach(b => b.addEventListener('click',
 // ---------------------------------------------------------------- UI: toast, panels, buttons
 let toastT = 0;
 function toast(msg, s = 3.2) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); toastT = s; }
+function inside(e) { const m = e.name.startsWith('Lilith') ? MAN : APT; return P.p.x > m.x0 && P.p.x < m.x1 && P.p.z > m.z0 && P.p.z < m.z1; }
+function estateAt() { return ESTATES.find(e => P.p.x > e.x0 && P.p.x < e.x1 && P.p.z > e.z0 && P.p.z < e.z1); }
 function where() {
   if (inRoom) return "Arduan's room · standing on " + FACE_NAME[roomFaceOf()];
   if (P.body === homePlot.body && !travel) { const v = bodyToVilla(P.p, tmp3); if (v.x > 0 && v.x < 16 && v.z > 0 && v.z < 15.5) return "Arduan's house · " + (v.y > ROOMA.y0 - .3 ? 'upstairs' : v.y > .3 ? 'on the stairs' : 'downstairs'); }
   if (travel) return 'Floating to ' + travel.dest.label;
   const b = P.body;
+  if (b === town) { const e = estateAt(); if (e && inside(e)) return e.name + ' · ' + e.floors.find(([y]) => P.p.y > y)[1]; }
   if (b === town) { const z = town.zones.find(z => P.p.x >= z.x0 && P.p.x <= z.x1 && P.p.z >= z.z0 && P.p.z <= z.z1 && !(P.p.y > z.y1)); return 'Celedonia' + (z ? ' · ' + z.name : ''); }
   return b.name + (b.note ? ' · ' + b.note : '');
 }
@@ -1226,6 +1327,13 @@ function act() {
   const d = doorOf();
   if (P.body === d.body && Math.hypot(P.p.x - d.x, P.p.z - d.z) < 4) return toast("Walk right in: the front doors are open. His room is up the stairs, on the right", 4);
   if (P.body === town && Math.hypot(P.p.x - 119, P.p.z + 9) < 3) return toast('Walk right in: the café door is open');
+  // the lifts in Mr. Walker's building: up to the first floor, or back down to the lobby
+  if (P.body === town && P.p.x > -20 && P.p.x < -15 && P.p.z > APT.z0 && P.p.z < APT.z0 + 2.6) {
+    const up = P.p.y < 1.5;
+    return fade(up ? 'Ding! First floor' : 'Ding! The lobby', () => { P.p.set(P.p.x, up ? APT.fh : 0, APT.z0 + 1.6); P.v.set(0, 0, 0); toast(up ? "First floor. Mr. Walker's flat, 2A, is the open door" : 'The lobby. The front doors are open'); });
+  }
+  if (P.body === town && Math.hypot(P.p.x + 21, P.p.z - 29) < 4) return toast("Walk right in: the doors are open. Take the stairs, or the lift at the back, up to Mr. Walker's flat");
+  if (P.body === town && Math.hypot(P.p.x - 157.3, P.p.z - 117) < 5) return toast("Walk right in: the front doors are open. Lilith's room is at the top of the stairs on the right, Brayden's on the left");
   if (P.body === town && Math.abs(P.p.x - 20) < 8 && P.p.z > -12 && P.p.z < -2) return toast('Walk right in: the Academy doors are open');
   toast(moving ? 'Stand on a glowing free plot and press E to move his house there' : "Walk in Arduan's front door and up the stairs to his room");
 }
@@ -1384,6 +1492,7 @@ let hinted = false;
 function camWalls() {   // the walls near you that the camera shouldn't see through
   if (P.body === homePlot.body && bodyToVilla(P.p, tmp3).distanceTo(new V3(8, P.p.y, 8)) < 16) return villaCam;
   if (P.body === town && P.p.x > -6 && P.p.x < 46 && P.p.z < -4 && P.p.z > -90) return CAM_MESHES;
+  if (P.body === town) { const e = estateAt(); if (e) return e.cam; }
   return null;
 }
 function step(dt, t) {
@@ -1492,6 +1601,7 @@ function step(dt, t) {
   if (moving) plotMarkMat.opacity = .55 + Math.sin(t * 4) * .3;
 
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
+  if (!reduceMotion) WIND.value = t;
   if (FOAM && !reduceMotion) { const w = Math.sin(t * 1.1); FOAM.material.opacity = .32 + w * .14; FOAM.scale.set(1 + w * .012, 1, 1 + w * .012); }
   // the Academy's armillary, stars and floating lab things turn, as on its own page
   if (ACADEMY && Math.hypot(camera.position.x - 20, camera.position.z + 50) < 120) {
