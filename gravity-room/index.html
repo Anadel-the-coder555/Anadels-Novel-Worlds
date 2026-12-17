@@ -71,7 +71,10 @@
   <!-- the Gravity Thief title screen: shown while the world is built, then waits for a click -->
   <section class="title-screen" id="title" aria-label="Gravity Thief">
     <img src="title.jpg" alt="Gravity Thief: some rules are meant to be broken. A boy in sunglasses and an olive jacket walks a mirrored skybridge, with a glass city hanging upside down above him">
-    <p class="title-status" id="titleStatus" role="status">Turning the city upside down…</p>
+    <div class="title-load" id="titleLoad">
+      <p class="title-status" id="titleStatus" role="status">Turning the city upside down…</p>
+      <div class="title-bar" role="progressbar" aria-label="Loading Gravity Thief" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="titleBarWrap"><i id="titleBar"></i></div>
+    </div>
     <button class="title-go" id="titleGo" type="button" hidden><span class="long">Step into the city</span><span class="short">Play</span> ▶</button>
     <a class="title-classic" href="classic.html">Play the 2D classic</a>
   </section>
@@ -107,6 +110,26 @@
     </div>
   </section>
 
+  <script>
+    // The loading bar. Up to 45% it follows the game's files as they download (three.js, the biggest, counts
+    // for most of that); after that town3d.js moves it on as it builds each part of the world (GTLoad.set).
+    (() => {
+      const bar = document.getElementById('titleBar'), wrap = document.getElementById('titleBarWrap'), label = document.getElementById('titleStatus');
+      let shown = 0, target = 0, built = false, files = 0, creepTo = 0;
+      const t0 = performance.now(), WEIGHT = n => /three\.module/.test(n) ? 8 : /town3d/.test(n) ? 2 : 1, TOTAL = 30;
+      const draw = () => { bar.style.width = (shown * 100).toFixed(1) + '%'; wrap.setAttribute('aria-valuenow', Math.round(shown * 100)); };
+      const seen = new Set();
+      const count = list => list.forEach(e => { if (/\.js(\?|$)/.test(e.name) && !seen.has(e.name)) { seen.add(e.name); files += WEIGHT(e.name); } });
+      try { new PerformanceObserver(l => count(l.getEntries())).observe({ type: 'resource', buffered: true }); } catch (e) {}
+      (function tick() {
+        if (!built) { count(performance.getEntriesByType('resource')); target = Math.max(target, Math.min(.45, files / TOTAL * .45), Math.min(.3, (performance.now() - t0) / 40000)); }
+        if (built && creepTo > target) target = Math.min(creepTo, target + (creepTo - target) * .006);
+        shown += (target - shown) * .18; if (target - shown < .002) shown = target; draw();
+        if (shown < 1) requestAnimationFrame(tick);
+      })();
+      window.GTLoad = { creep(p) { creepTo = p; }, set(p, text) { built = true; target = Math.max(target, p); shown = Math.max(shown, target - .08); draw(); if (text) label.textContent = text; } };
+    })();
+  </script>
   <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
   <script type="module" src="town3d.js"></script>
 </body>

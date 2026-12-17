@@ -41,8 +41,13 @@ body.in-room .tools,body.in-room #map{display:none}
 .title-screen{position:fixed;inset:0;z-index:60;background:#1b1d18}
 .title-screen[hidden]{display:none}
 .title-screen img{width:100%;height:100%;object-fit:cover;object-position:50% 50%;display:block}
-.title-status,.title-go{position:absolute;right:max(16px,2.4vw);bottom:max(16px,2.6vw);margin:0;white-space:nowrap}
-.title-status{padding:.5em 1.1em;border-radius:999px;background:rgba(20,26,23,.72);color:#f4f6ef;font:600 max(12px,1.3vw) "Nunito Sans",sans-serif;backdrop-filter:blur(6px)}
+.title-go{position:absolute;right:max(16px,2.4vw);bottom:max(16px,2.6vw);margin:0;white-space:nowrap}
+.title-load{position:absolute;right:max(16px,2.4vw);bottom:max(16px,2.6vw);width:min(380px,calc(100vw - 32px));padding:.75em 1em .85em;border-radius:18px;background:rgba(20,26,23,.72);backdrop-filter:blur(6px);box-sizing:border-box}
+.title-load[hidden]{display:none}
+.title-load .title-status{margin:0 0 .55em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+.title-bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#c9e8d0,#ffe2a3 60%,#fff4d6);box-shadow:0 0 12px rgba(255,226,163,.7)}
+.title-status{color:#f4f6ef;font:600 max(13px,1.1vw) "Nunito Sans",sans-serif}
 .title-go{padding:.6em 1.3em;border-radius:999px;border:1px solid rgba(255,226,163,.7);background:rgba(244,246,239,.95);color:#1d2a24;font:600 max(15px,1.7vw) Fredoka,sans-serif;cursor:pointer;box-shadow:0 10px 30px -10px rgba(0,0,0,.6);animation:titleGlow 2.4s ease-in-out infinite}
 .title-go:hover{background:#fff}
 .title-go:focus-visible{outline:3px solid #ffe2a3;outline-offset:3px}
