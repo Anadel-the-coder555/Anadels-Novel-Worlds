@@ -21,6 +21,7 @@ export const ARDUAN_SHEETS = {
 // Her aqua suit sheets (lilith-front-walk.png, lilith-back-walk.png, lilith-walk.png) are kept for another day.
 export const LILITH_SHEETS = {
   height: 1.7,
+  glow: .2,   // her pale jacket and trousers wash out at the usual .55 glow; this keeps her photo's own colours
   front: { src: 'lilith-yellow-front-walk.png', frames: 8, fw: 130, fh: 420, ax: 65, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .18 },
   back: { src: 'lilith-yellow-back-walk.png', frames: 8, fw: 142, fh: 420, ax: 71, walk: [1, 2, 3, 4, 5, 6, 7], idle: 0, stride: .18 },
   side: { src: 'lilith-yellow-side-walk.png', frames: 8, fw: 184, fh: 420, ax: 92, walk: [2, 4, 3, 5, 1], idle: 0, stride: .136 },   // facing right; one step per loop
@@ -54,13 +55,13 @@ export class SpriteBody {
   constructor(scene, sheets, height = sheets.height || 1.86, base = '') {
     this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g);
     this.parts = {}; this.dist = 0; this.height = height;
-    Object.entries(sheets).filter(([, S]) => S.src).forEach(([view, S]) => {
+    Object.entries(sheets).filter(([, S]) => S?.src).forEach(([view, S]) => {
       const part = { S, ready: false };
       part.tex = new THREE.TextureLoader().load(base + S.src, () => { part.ready = true; });
       part.tex.colorSpace = THREE.SRGBColorSpace; part.tex.anisotropy = 4;
       part.w = height * S.fw / S.fh;
       const geo = new THREE.PlaneGeometry(part.w, height); geo.translate(0, height / 2, 0);
-      part.m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: part.tex, emissive: 0xffffff, emissiveMap: part.tex, emissiveIntensity: .55, alphaTest: .45, side: THREE.DoubleSide, roughness: 1 }));
+      part.m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: part.tex, emissive: 0xffffff, emissiveMap: part.tex, emissiveIntensity: sheets.glow ?? .55, alphaTest: .45, side: THREE.DoubleSide, roughness: 1 }));
       part.m.castShadow = true; part.m.visible = false; this.g.add(part.m);
       this.parts[view] = part;
     });
