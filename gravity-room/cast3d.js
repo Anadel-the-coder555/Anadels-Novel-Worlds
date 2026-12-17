@@ -1,4 +1,4 @@
-// Gravity Thief · the cast in 3D, shared by the races (race3d.js) and the family house (house3d.js).
+// Gravity Thief · the cast in 3D, shared by the races (race3d.js), the Gravity Arcade (arcade3d.js) and the town (town3d.js).
 import * as THREE from 'three';
 
 const TAU = Math.PI * 2;

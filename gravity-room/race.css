@@ -1,4 +1,4 @@
-/* Gravity Thief · the 3D races: a full-screen overlay. Shared by the 2D city (index.html) and the 3D house (house.html). */
+/* Gravity Thief · the 3D races: a full-screen overlay. Shared by the 2D city (index.html) and Celedonia in 3D (town.html). */
 .race{--display:"Fredoka","Trebuchet MS",sans-serif;--ui:"Nunito Sans","Segoe UI",sans-serif}
 html.racing,html.racing body{overflow:hidden}
 .race{position:fixed;inset:0;z-index:1000;background:#05040c;color:#fff;font-family:var(--display);user-select:none;-webkit-user-select:none;touch-action:none}

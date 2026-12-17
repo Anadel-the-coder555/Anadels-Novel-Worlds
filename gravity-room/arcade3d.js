@@ -1,5 +1,5 @@
-// Gravity Thief · the Gravity Arcade. Three gravity-defying 3D games, reached through the glowing portals in the
-// family house's garden (house3d.js):
+// Gravity Thief · the Gravity Arcade. Three gravity-defying 3D games, reached through the glowing portals of the
+// Gravity Arcade plaza in Celedonia's park (town3d.js):
 //   Orbit Hop    – run round tiny planets and leap from one to the next. Every planet has its own gravity, so you
 //                  fall "up" onto the next one, dodge moons and spikes, and grab star shards on the way to the beacon.
 //   Skyfall      – fall UP from the garden to the upside-down Sky City. Thread the rings for combos, dodge the junk
@@ -1019,14 +1019,14 @@ const app = {
     this.card(`<p class="ac-kicker">${I.icon} GRAVITY ARCADE · playing as ${LOOKS[this.who()].name}</p><h2>${I.title}</h2><p class="ac-line">${I.line}</p>
       <ul class="ac-keys">${I.keys.map(([a, b2, d]) => `<li><span>${a.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}${b2 ? b2.split(' ').map(x => `<kbd>${x}</kbd>`).join('') : ''}</span>${d}</li>`).join('')}</ul>
       <p class="ac-tip">${I.tip}</p>${bestTxt ? `<p class="ac-best">${bestTxt}</p>` : ''}
-      <div class="ac-btns"><button class="ac-go" type="button" data-do="go">Play · <kbd>SPACE</kbd></button><button class="ac-out" type="button" data-do="exit">Back to the house · <kbd>ESC</kbd></button></div>`);
+      <div class="ac-btns"><button class="ac-go" type="button" data-do="go">Play · <kbd>SPACE</kbd></button><button class="ac-out" type="button" data-do="exit">Back to Celedonia · <kbd>ESC</kbd></button></div>`);
   },
   go() { if (this.phase !== 'intro') return; this.q('.arcade-card').hidden = true; this.count(); },
   count() { this.phase = 'count'; this.countT = 3.2; this.lastBeep = 4; this.q('.arcade-card').hidden = true; },
   pause() {
     if (this.phase !== 'play' && this.phase !== 'count') return;
     this.prevPhase = this.phase; this.phase = 'paused'; this.sound.stopMusic();
-    this.card(`<h2>PAUSED</h2><div class="ac-btns"><button class="ac-go" type="button" data-do="resume">Resume · <kbd>ESC</kbd></button><button class="ac-re" type="button" data-do="restart">Restart · <kbd>R</kbd></button><button class="ac-out" type="button" data-do="exit">Back to the house</button></div>`);
+    this.card(`<h2>PAUSED</h2><div class="ac-btns"><button class="ac-go" type="button" data-do="resume">Resume · <kbd>ESC</kbd></button><button class="ac-re" type="button" data-do="restart">Restart · <kbd>R</kbd></button><button class="ac-out" type="button" data-do="exit">Back to Celedonia</button></div>`);
   },
   resume() { if (this.phase !== 'paused') return; this.phase = this.prevPhase; this.q('.arcade-card').hidden = true; if (this.phase === 'play') this.sound.startMusic(this.game.key); this.last = performance.now(); },
   finish(delay = 1.5) { this.finishIn = delay; },
@@ -1035,7 +1035,7 @@ const app = {
     const r = this.game.results();
     this.card(`<p class="ac-kicker">${INFO[this.game.key].icon} ${this.game.title}</p><h2 class="${r.win ? 'ac-win' : ''}">${r.head}</h2><p class="ac-line">${r.sub}</p>
       <dl class="ac-stats">${r.stats.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>
-      <div class="ac-btns"><button class="ac-go" type="button" data-do="restart">Play again · <kbd>R</kbd></button><button class="ac-out" type="button" data-do="exit">Back to the house · <kbd>ESC</kbd></button></div>`);
+      <div class="ac-btns"><button class="ac-go" type="button" data-do="restart">Play again · <kbd>R</kbd></button><button class="ac-out" type="button" data-do="exit">Back to Celedonia · <kbd>ESC</kbd></button></div>`);
   },
   exit() {
     this.phase = 'off'; this.sound.stopMusic(); cancelAnimationFrame(this.raf);
@@ -1079,7 +1079,7 @@ const app = {
   },
 };
 
-// the house opens a game with GravityArcade.start({ game: 'orbit' | 'skyfall' | 'cube', who, onExit })
+// the town opens a game with GravityArcade.start({ game: 'orbit' | 'skyfall' | 'cube', who, onExit })
 export const Arcade = {
   start: opts => app.start(opts),
   get active() { return app.active; },

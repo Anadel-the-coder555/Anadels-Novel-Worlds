@@ -1,6 +1,5 @@
 // Gravity Thief · Celedonia Academy, as a kit of parts: textures, materials, building blocks, and buildAcademy(),
-// which builds the Academy into any group. Shared by the Academy page (school3d.js) and the town (town3d.js).
-// Moved here from school3d.js unchanged, apart from building into ROOT instead of the page's scene.
+// which builds the Academy into any group. Used by the town (town3d.js), where the Academy stands on the top street.
 // buildAcademy(root, { town: true }) leaves out the mesa, the lake, the far spire city and the front plaza, so the
 // building can stand on the town's top street.
 import * as THREE from 'three';
