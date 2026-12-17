@@ -827,6 +827,7 @@ await (async function buildTown() {
   const road = (x0, x1, z0, z1, vertical) => {
     const t = (vertical ? Vt : H).clone(); t.needsUpdate = true; t.repeat.set(vertical ? 1 : (x1 - x0) / 10, vertical ? (z1 - z0) / 10 : 1);
     box(G, x1 - x0, .05, z1 - z0, new THREE.MeshStandardMaterial({ map: t, roughness: .9 }), (x0 + x1) / 2, 0, (z0 + z1) / 2, false);
+    walk(town, x0, x1, z0, z1, .05);   // stand on the road's top, not 5 cm down in it (it hid the shoes)
     ROADS.push([x0, x1, z0, z1]);
   };
   road(-30, 178, -6, 4); road(-30, 178, 30, 40); road(-10, 178, 66, 76); road(-10, 178, 102, 112); road(-10, 0, 4, 102, true);
@@ -909,8 +910,13 @@ await (async function buildTown() {
   { const p = addPlot(town, 61.5, 53, 0, "Arduan's lot, Celedonia"); p.home = true; }
   addPlot(town, 155, 89, Math.PI, 'Celedonia, third street');
   // the park at the west end of the first two blocks, with a pond
-  for (let i = 0; i < 26; i++) TREES.push([4 + r() * 20, 6 + r() * 58, r()]);
-  { const pond = new THREE.Mesh(new THREE.CircleGeometry(5, 40).rotateX(-Math.PI / 2), mat(0x5fa8c8, { roughness: .1, metalness: .3 })); pond.position.set(14, .06, 35); pond.scale.set(1.4, 1, 1); G.add(pond); }
+  // second street (z 30 to 40) runs through the park, so the trees grow either side of it, and not in the pond
+  const POND = { x: 14, z: 17 };
+  for (let i = 0; i < 26; i++) {
+    const x = 4 + r() * 20; let z = 6 + r() * 44; if (z > 28) z += 14; const s = r();
+    if (Math.hypot((x - POND.x) / 1.4, z - POND.z) > 6.2) TREES.push([x, z, s]);
+  }
+  { const pond = new THREE.Mesh(new THREE.CircleGeometry(5, 40).rotateX(-Math.PI / 2), mat(0x5fa8c8, { roughness: .1, metalness: .3 })); pond.position.set(POND.x, .06, POND.z); pond.scale.set(1.4, 1, 1); G.add(pond); }
   // lawn trees along the bottom and in the gaps
   for (let i = 0; i < 18; i++) TREES.push([8 + r() * 120, 128 + r() * 18, r()]);
   // the tennis courts: two courts, nets and a low fence
@@ -933,6 +939,8 @@ await (async function buildTown() {
   [[-1, 178, -6], [-1, 178, 4], [-1, 178, 30], [-1, 178, 40], [-1, 178, 66], [-1, 178, 76], [-1, 178, 102], [-1, 178, 112]].forEach(([x0, x1, z]) => { for (let x = x0 + 8; x < x1; x += 22) LAMPS.push([x, z]); });
   await stage(.86, 'Lighting the game portals and planting the trees…');
   buildPortals();
+  // no tree ever stands in a road
+  for (let i = TREES.length - 1; i >= 0; i--) { const [x, z] = TREES[i]; if (ROADS.some(([x0, x1, z0, z1]) => x > x0 - 1 && x < x1 + 1 && z > z0 - 1 && z < z1 + 1)) TREES.splice(i, 1); }
   plantTrees(town, TREES); plantLamps(town, LAMPS);
   mergeStatic(town.houses);
 
@@ -1195,6 +1203,7 @@ function buildMiddleSchool() {
   // the courtyard: paths in a cross, the gravity fountain, benches, trees, and steps to sit on for lessons outside
   { const pv = mat(0xe6e0d4, { map: T.paving, roughness: .6 });
     box(G, 2.6, .05, 30, pv, MS.x, 0, -47, false); box(G, 15.6, .05, 2.6, pv, MS.x, 0, -44, false);
+    walk(town, MS.x - 1.3, MS.x + 1.3, -62, -32, .05); walk(town, MS.x - 7.8, MS.x + 7.8, -45.3, -42.7, .05);   // on the paving, not in it
     const fz = -44; disc(G, 3.2, 0, .55, wallM, MS.x, fz); disc(G, 3.25, .53, .05, GLOW, MS.x, fz);
     const water = new THREE.Mesh(new THREE.CircleGeometry(2.9, 48).rotateX(-Math.PI / 2), mat(0x7fd0ea, { roughness: .05, metalness: .4, emissive: 0x2a7090, emissiveIntensity: .4 })); water.position.set(MS.x, .5, fz); G.add(water);
     solid(town, MS.x - 3.1, MS.x + 3.1, fz - 3.1, fz + 3.1, 0, .55);
@@ -1560,11 +1569,21 @@ Object.keys(NPC_SPOTS).forEach(k => {
 });
 // Arduan, Lilith and Lucio walk as their photo cut-outs (see sprite3d.js); everyone else is their 3D model
 const sprites = Object.fromEntries(Object.entries(PHOTO_SHEETS).map(([k, sh]) => { const s = new SpriteBody(scene, sh); playerFrame.add(s.g); return [k, s]; }));
+// and when they're not the one you play, they stand at their spots as cut-outs too, turning to face the camera
+const npcSprites = {};
+Object.keys(NPC_SPOTS).forEach(k => {
+  if (!PHOTO_SHEETS[k]) return;
+  const c = chars[k], s = npcSprites[k] = new SpriteBody(scene, PHOTO_SHEETS[k]);
+  c.home.body.group.add(s.g);
+  c.spriteTag = nameTag(LOOKS[k].name, LOOKS[k].tag); c.spriteTag.material.depthTest = true;
+  c.spriteTag.position.y = s.height + .4; s.g.add(c.spriteTag);
+});
 function seatNPCs() {
   Object.values(chars).forEach(c => {
     const R = c.rig.root;
     if (c.k === who) { playerFrame.add(R); R.visible = !sprites[who]; c.tag.visible = false; return; }
-    c.home.body.group.add(R); R.visible = true; c.tag.visible = true; R.position.set(c.home.x, 0, c.home.z); R.rotation.y = c.home.yaw;
+    c.home.body.group.add(R); R.visible = !npcSprites[c.k]; c.tag.visible = true;
+    const gy = groundAt(c.home.body, c.home.x, c.home.z, 0); R.position.set(c.home.x, Number.isFinite(gy) ? gy : 0, c.home.z); R.rotation.y = c.home.yaw;
   });
 }
 
@@ -2021,6 +2040,11 @@ function step(dt, t) {
   P.phase += dt * P.speed * 2.2;
   pose(me, mode, P.phase, P.speed * 2.6, dt, t);
   Object.values(chars).forEach(c => { if (c.k === who) return; c.t += dt; c.rig.root.rotation.y = c.home.yaw + Math.sin(c.t * .4) * .5; pose(c.rig, 'idle', 0, 0, dt, t + c.t); });
+  Object.entries(npcSprites).forEach(([k, s]) => {
+    const c = chars[k];
+    if (k === who) { s.update({ pos: c.rig.root.position, face: 0, camera, hide: true }); return; }
+    s.update({ pos: c.rig.root.position, face: c.rig.root.rotation.y, camera: { position: toLocal(c.home.body, camera.position, tmp3) } });
+  });
 
   // ---- light: sun and sky turn with you; the upside-down city has its own colours
   const want = (travel ? (travel.t > .5 ? travel.dest.body : P.body) : P.body).palette === 'upside' ? 1 : 0;
