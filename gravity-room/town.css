@@ -1,6 +1,6 @@
 /* Celedonia, the town: on top of house.css, the panels (float to, move the house, decorate the room). */
-#map{width:240px;height:142px}
-body.touch #map{width:170px;height:100px}
+#map{width:176px;height:196px}
+body.touch #map{width:118px;height:131px}
 #btnTravel{background:rgba(31,122,120,.75);border-color:rgba(140,230,215,.55)}
 #btnTravel[aria-pressed="true"]{background:#8fe0cf;color:#0f2b2a;border-color:#8fe0cf}
 .tb.float{background:rgba(31,122,120,.65);border-color:rgba(140,230,215,.6)}

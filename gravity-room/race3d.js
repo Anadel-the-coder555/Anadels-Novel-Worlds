@@ -24,7 +24,7 @@ const fmt = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`
 import { LOOKS, CAST, M, capsule, joint, makeRig, pose, canvasTex, nameTag } from './cast3d.js';
 import { SpriteBody, PHOTO_SHEETS } from './sprite3d.js';
 
-// Arduan and Lilith run as their photo cut-outs (their walk sheets) whenever their feet are on the track; in the air,
+// Arduan, Lilith and Lucio run as their photo cut-outs (their walk sheets) whenever their feet are on the track; in the air,
 // flipping or wiping out they're their 3D model, since the sheets only walk. Everyone else is always the 3D model.
 function photoRunner(game, R, mode, speed, roll, dt) {
   game.photos ||= {};

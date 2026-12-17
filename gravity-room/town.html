@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="town.css">
 </head>
 <body>
-  <canvas id="view" aria-label="A 3D model of Celedonia: the schools, the café, rows of houses, Lilith and Brayden's mansion and Mr. Walker's boardwalk, with gravity cities floating all around it at every angle"></canvas>
+  <canvas id="view" aria-label="A 3D model of Celedonia: Celedonia Academy and the Middle School, the café, rows of houses with Arduan's family house among them, Lilith and Brayden's mansion, Mr. Walker's apartments and the boardwalk, with gravity cities floating all around it at every angle"></canvas>
 
   <div class="top">
     <a class="pill back" href="index.html">← Gravity Thief</a>
@@ -25,7 +25,7 @@
     <button class="pill" id="btnLow" type="button" aria-pressed="false">Low gravity <kbd>G</kbd></button>
     <button class="pill" id="btnMap" type="button" aria-pressed="true">Map <kbd>M</kbd></button>
   </div>
-  <canvas id="map" width="240" height="142" aria-hidden="true"></canvas>
+  <canvas id="map" width="176" height="196" aria-hidden="true"></canvas>
   <p class="toast" id="toast" aria-live="polite"></p>
   <div class="fade" id="fade" aria-hidden="true"></div>
 
@@ -71,9 +71,9 @@
     <div class="card">
       <p class="kicker">Gravity Thief · 3D</p>
       <h1 id="introTitle">Celedonia, the Town</h1>
-      <p>The High School and the Middle School up on the top street, the tall buildings between them and the black-and-white café. Street after street of houses below: Arduan's, Taytum's, Daire's, Ihro's and Gunner's, the tennis courts, and Lilith and Brayden's mansion at the far end. Out west, a long boardwalk over the sea leads to Mr. Walker's apartment building.</p>
+      <p>Celedonia Academy (the High School) and the Middle School up on the top street, the tall buildings between them and the black-and-white café. Street after street of houses below: Arduan's family house, Taytum's, Daire's, Ihro's and Gunner's, the tennis courts, and Lilith and Brayden's mansion at the far end. Out west, Mr. Walker's apartment building stands at the end of second street, by the boardwalk along the cliff.</p>
       <p>Look up and all around: gravity cities hang at every angle. Upside down, left, right and on both diagonals, each with its own ground. Float to any of them and the world turns with you.</p>
-      <p class="arcade-note"><b>Arduan's house floats:</b> move it onto any free plot, even a floating one or the ceiling of the upside-down city. Inside, his furniture floats too: put the bed on the wall and sleep on it.</p>
+      <p class="arcade-note"><b>Arduan's house floats:</b> move it onto any free plot, even a floating one or the ceiling of the upside-down city. Walk in the front door and up the stairs to his room, where his furniture floats too: put the bed on the wall and sleep on it. The Academy's doors are open as well.</p>
       <p class="pick-label">Who's walking?</p>
       <div class="picks">
         <button type="button" data-pick="arduan" aria-pressed="true">Arduan</button>
@@ -87,7 +87,7 @@
         <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: walk · hold <kbd>Shift</kbd> to run · <kbd>Space</kbd> jump</li>
         <li>Drag the mouse to look around · scroll to zoom</li>
         <li><kbd>T</kbd> float to another place: a landmark, a floating plot or a gravity city</li>
-        <li><kbd>B</kbd> move Arduan's house · <kbd>E</kbd> go inside it, at the gold door</li>
+        <li><kbd>B</kbd> move Arduan's house · walk in his front door; his room is upstairs, on the right</li>
         <li>In his room: <kbd>G</kbd> makes the wall you're looking at your floor · <kbd>R</kbd> turns what you're holding</li>
         <li><kbd>F</kbd> fly (<kbd>Space</kbd> up, <kbd>Shift</kbd> down) · <kbd>G</kbd> low gravity · <kbd>Tab</kbd> switch · <kbd>M</kbd> map</li>
       </ul>
