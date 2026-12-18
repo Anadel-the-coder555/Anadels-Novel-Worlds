@@ -74,9 +74,9 @@ body.touch .speedo{bottom:auto;top:58px}
 .chat-line{margin:0 0 10px;font:600 18px "Nunito Sans",sans-serif;line-height:1.35}
 .chat-gift{margin:0 0 10px;padding:8px 10px;border-radius:12px;background:#fff1c9;font:600 14px "Nunito Sans",sans-serif}
 .chat .pill{float:right;background:#22201a;color:#fff;border-color:#22201a}
-.chat.council{background:rgba(28,30,38,.95);color:#e6ebf2}
-.chat.council .chat-who{color:#b9c2cf}
-.chat.council .pill{background:#b9c2cf;color:#1c1e26;border-color:#b9c2cf}
+.chat.council{background:rgba(246,251,251,.97);color:#16383c}
+.chat.council .chat-who{color:#169c95}
+.chat.council .pill{background:#2fd0c6;color:#08302d;border-color:#2fd0c6}
 body.touch .chat{bottom:auto;top:64px}
 #btnPockets[aria-pressed="true"]{background:#ffd36b;color:#22201a}
 .pocket{display:flex;flex-direction:column;gap:2px;margin:0 0 6px;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05)}

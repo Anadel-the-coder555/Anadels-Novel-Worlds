@@ -54,7 +54,7 @@ function makeHuman(L) {
     return [hp, kn];
   };
   const [armL, elL] = arm(-1), [armR, elR] = arm(1), [legL, knL] = leg(-1), [legR, knR] = leg(1);
-  return { kind: 'human', root, pivot, hips, torso, armL, armR, elL, elR, legL, legR, knL, knR };
+  return { kind: 'human', root, pivot, hips, torso, neck, armL, armR, elL, elR, legL, legR, knL, knR };
 }
 function makeCat() {
   const root = new THREE.Group(), pivot = joint(root, 0, .42), body = joint(pivot, 0, 0);

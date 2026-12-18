@@ -2833,9 +2833,9 @@ function seatNPCs() {
 // Townsfolk walk up and down the pavements (and the streets of the gravity cities). Walk up to anyone and press E to
 // chat: a line or two about the day, what to do, somewhere to explore, or what they love (chat3d.js). Sometimes they
 // give you something wacky, which goes in your pockets (P).
-// The Council: a strange council is watching Arduan. They meet in a dark chamber floating high over his house, a great
-// lens under it turned on him wherever he goes, and two of them stand in the street in grey robes, notebooks out,
-// turning to watch him pass. They are the bad guys, though they'd never say so.
+// The Council: a strange council is watching Arduan. They meet on the top floor of a grand domed hall floating high over his
+// house, a great lens under it turned on him wherever he goes, and two of them stand in the street in their white and
+// aqua uniforms, turning to watch him pass. They are the bad guys, though they'd never say so.
 const WALK_PATHS = [   // [body, x0, z0, x1, z1]: each walker goes up and down one stretch of pavement
   ['town', 30, 3.4, 104, 3.4], ['town', 136, 3.5, 170, 3.5], ['town', 30, 30.8, 92, 30.8], ['town', 96, 30.8, 160, 30.8],
   ['town', 80, 75.3, 170, 75.3], ['town', 6, 102.8, 70, 102.8], ['town', 74, 102.8, 130, 102.8], ['town', -33, 48, -33, 110],
@@ -2867,78 +2867,227 @@ function stepFolk(dt, t) {
   });
 }
 
-// ---- the Council's watchers: hooded grey robes, faces in shadow, two pale points for eyes
-function councilFigure(scale = 1) {
-  const g = new THREE.Group(), robe = mat(0x3b3e46, { roughness: .9 }), dark = mat(0x0b0b0e, { roughness: 1 }), trim = mat(0xb9c2cf, { metalness: .8, roughness: .3 });
-  const body = new THREE.Mesh(new THREE.ConeGeometry(.46, 1.62, 18, 1, true), robe); body.position.y = .81; body.castShadow = true; g.add(body);
-  const shoulders = new THREE.Mesh(new THREE.SphereGeometry(.3, 16, 10), robe); shoulders.scale.set(1.2, .7, 1); shoulders.position.y = 1.5; g.add(shoulders);
-  const head = new THREE.Group(); head.position.y = 1.62; g.add(head);
-  const hood = new THREE.Mesh(new THREE.SphereGeometry(.24, 18, 14), robe); hood.scale.set(1, 1.18, 1.05); hood.position.y = .2; head.add(hood);
-  const face = new THREE.Mesh(new THREE.SphereGeometry(.17, 14, 10), dark); face.position.set(0, .17, -.1); head.add(face);
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0xd9e6ff });
-  [-1, 1].forEach(sd => { const e = new THREE.Mesh(new THREE.SphereGeometry(.022, 8, 6), eyeM); e.position.set(sd * .055, .2, -.25); head.add(e); });
-  const pin = new THREE.Mesh(new THREE.TorusGeometry(.06, .015, 6, 20), trim); pin.position.set(0, 1.38, -.33); g.add(pin);   // the Council's eye, pinned at the throat
-  const pupil = new THREE.Mesh(new THREE.SphereGeometry(.025, 8, 6), trim); pupil.position.set(0, 1.38, -.34); g.add(pupil);
-  const book = new THREE.Mesh(new THREE.BoxGeometry(.24, .32, .04), mat(0x1c1d22)); book.position.set(.18, 1.05, -.36); book.rotation.x = -.6; g.add(book);
-  g.scale.setScalar(scale); return { g, head };
+// ---- the Council: real people in crisp white uniforms trimmed with aqua (a collar, a sash, a belt, stripes down
+// the trousers), a small gold badge on the chest
+const COUNCIL_FACES = [
+  { skin: 0xe8bf9c, hair: 0x2b1d14 }, { skin: 0xc68c64, hair: 0x1a120c, longHair: true }, { skin: 0xf0c9a8, hair: 0xd9d4cc },
+  { skin: 0x8d5a3b, hair: 0x15100c }, { skin: 0xeac2a0, hair: 0x9a6a42, longHair: true }, { skin: 0xd6a27a, hair: 0x3a2418 },
+  { skin: 0xf2d0b0, hair: 0xe0c27a, longHair: true }, { skin: 0xa86f4c, hair: 0x2a1a12 }, { skin: 0xdcae88, hair: 0x5a3420, longHair: true },
+];
+const UNIFORM = { top: 0xf5f8f8, inner: 0x2fd0c6, pants: 0xf5f8f8, shoes: 0x23b3ab, sole: 0xf5f8f8 };
+const AQUA = mat(0x2fd0c6, { emissive: 0x0f6e69, emissiveIntensity: .35, roughness: .35 });
+function councilPerson(i, seated = false) {
+  const rig = makeHuman({ ...COUNCIL_FACES[i % COUNCIL_FACES.length], ...UNIFORM });
+  const ring = (parent, r, tube, x, y, z, sz = 1) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 6, 24), AQUA); m.rotation.x = Math.PI / 2; m.scale.set(1, sz, 1); m.position.set(x, y, z); parent.add(m); return m; };
+  ring(rig.torso, .1, .03, 0, .65, 0);                         // the collar
+  ring(rig.hips, .2, .03, 0, .12, 0, .8);                       // the belt
+  const sash = new THREE.Mesh(new THREE.BoxGeometry(.06, .5, .02), AQUA); sash.position.set(0, .4, -.152); sash.rotation.z = .55; rig.torso.add(sash);
+  const badge = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .012, 16), GOLD); badge.rotation.x = Math.PI / 2; badge.position.set(-.11, .52, -.15); rig.torso.add(badge);
+  [rig.armL, rig.armR].forEach(sh => { const e = new THREE.Mesh(new THREE.BoxGeometry(.13, .03, .15), AQUA); e.position.y = .05; sh.add(e); });
+  [rig.elL, rig.elR].forEach(el => ring(el, .058, .016, 0, -.22, 0));   // aqua cuffs
+  [[rig.legL, -1], [rig.legR, 1]].forEach(([hp, sd]) => { const s = new THREE.Mesh(new THREE.BoxGeometry(.015, .4, .04), AQUA); s.position.set(sd * .085, -.22, 0); hp.add(s); });
+  [rig.knL, rig.knR].forEach((kn, k) => { const s = new THREE.Mesh(new THREE.BoxGeometry(.015, .36, .04), AQUA); s.position.set((k ? 1 : -1) * .072, -.2, 0); kn.add(s); });
+  rig.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  if (seated) {   // sitting up straight at the table, hands resting on it
+    rig.legL.rotation.x = rig.legR.rotation.x = 1.45; rig.knL.rotation.x = rig.knR.rotation.x = -1.45;
+    rig.armL.rotation.x = rig.armR.rotation.x = -.45; rig.elL.rotation.x = rig.elR.rotation.x = -.9;
+  }
+  return { g: rig.root, head: rig.neck, rig };
 }
 const watchers = [];
-[[44, 77.4, Math.PI], [99, 38.6, Math.PI]].forEach(([x, z, yaw]) => {
-  const c = councilFigure(); c.g.position.set(x, .05, z); c.g.rotation.y = yaw; town.group.add(c.g);
-  const tag = nameTag('A Council watcher', '#b9c2cf'); tag.material.depthTest = true; tag.scale.set(2.8, .7, 1); tag.position.y = 2.35; c.g.add(tag);
-  watchers.push({ ...c, body: town, yaw, kind: 'council', role: 'A Council watcher' });
+[[44, 77.4, Math.PI], [99, 38.6, Math.PI]].forEach(([x, z, yaw], i) => {
+  const c = councilPerson(7 + i); c.g.position.set(x, .05, z); c.g.rotation.y = yaw; town.group.add(c.g);
+  const tag = nameTag('A Council member', '#7fe8e0'); tag.material.depthTest = true; tag.scale.set(2.8, .7, 1); tag.position.y = 2.35; c.g.add(tag);
+  watchers.push({ ...c, body: town, yaw, kind: 'council', role: 'A Council member' });
 });
-// ---- the Council's chamber: a dark disc floating high over Arduan's house, seven of them round a table of light,
-// and under it the great lens, always turned on him
-const council = makeBody('council', "The Council's chamber", new V3(ESTATE.x, 112, ESTATE.z), new THREE.Quaternion(), { kill: -60, note: 'high over Arduan\'s house', palette: 'normal' });
+// ---- the Council's hall, floating high over Arduan's house. A round tower of three tiers, each wider than the one
+// below: white floors edged in gold, curved glass walls, and eighteen white ribs sweeping up round it in a slow twist to
+// a glass dome. The lobby is downstairs, with a golden sculpture turning in the air; the first floor is the archive,
+// with a garden balcony all the way round; the top floor is the meeting hall under the dome, where the Council sits
+// round a table of light under a chandelier of gold rings. In the middle at the back, two gravity lifts: step into the
+// aqua light to float up, the white light to float down. Fountains out front, and under it all the great lens.
+const CH = { FL: [0, 4.5, 9], TOP: 14.5, RW: [11, 12, 13], HOLE: [-3.2, 3.2, -9, -2.6], TABLE: [0, 3.6] };
+function councilLift(p) {   // the speed the lifts carry you at, if you're in one
+  const [x0, x1, z0, z1] = CH.HOLE; if (p.x < x0 || p.x > x1 || p.z < z0 || p.z > z1) return null;
+  if (p.x < 0) { const top = CH.FL[2] + .4; return p.y < top ? 3.4 : (top - p.y) * 4; }
+  return p.y > .02 ? -2.6 : null;
+}
+const council = makeBody('council', "The Council's hall", new V3(ESTATE.x, 112, ESTATE.z), new THREE.Quaternion(), { kill: -60, note: 'high over Arduan\'s house', palette: 'normal' });
 let councilLens = null;
-{ const G = council.group, slate = mat(0x23252c, { roughness: .6, metalness: .3 }), silver = mat(0xb9c2cf, { metalness: .85, roughness: .25 });
-  const R = 15;
-  const deck = new THREE.Mesh(new THREE.CylinderGeometry(R, R - 1.5, 1.6, 48), slate); deck.position.y = -.8; deck.receiveShadow = true; G.add(deck);
-  const under = new THREE.Mesh(new THREE.ConeGeometry(R - 1.5, 9, 48, 1, true), slate); under.rotation.x = Math.PI; under.position.y = -6.1; G.add(under);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(R, .12, 6, 96), mat(0xffffff, { emissive: 0x9fb4d8, emissiveIntensity: 1.2 })); rim.rotation.x = Math.PI / 2; rim.position.y = .02; G.add(rim);
+{ const G = council.group, { FL, TOP, RW, HOLE, TABLE } = CH, slate = mat(0x23252c, { roughness: .6, metalness: .3 }), silver = mat(0xb9c2cf, { metalness: .85, roughness: .25 });
+  const cool = mat(0xffffff, { emissive: 0x7fe8e0, emissiveIntensity: 1.2 }), marble = mat(0xf4f3f0, { roughness: .18, metalness: .08 }), pale = mat(0xeef0f4, { roughness: .3 });
+  const glassM = (tint, op) => new THREE.MeshStandardMaterial({ color: tint, roughness: .04, metalness: .6, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide });
+  const pane = glassM(0xd5f2f2, .24), paneTop = glassM(0xbfeeea, .2), water = mat(0x5fd6d0, { roughness: .05, metalness: .5, emissive: 0x0d4a48, emissiveIntensity: .4 });
+  const R = 24, SEG = 96;
+  const ringSolids = (r, y0, y1, n, gap = null) => { for (let k = 0; k < n; k++) { const a = k / n * TAU, x = Math.sin(a) * r, z = Math.cos(a) * r; if (gap && Math.abs(angDiff(a)) < gap) continue; const h = Math.PI * r / n + .1; solid(council, x - h, x + h, z - h, z + h, y0, y1); } };
+  const torus = (r, tube, m, y, x = 0, z = 0, arc = TAU) => { const t = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, Math.max(24, Math.round(r * 10)), arc), m); t.rotation.x = Math.PI / 2; t.position.set(x, y, z); G.add(t); return t; };
+  const circle = (r) => { const s = new THREE.Shape(); s.absarc(0, 0, r, 0, TAU, false); return s; };
+  const holePath = rrect(HOLE[1] - HOLE[0], HOLE[3] - HOLE[2], 1, (HOLE[0] + HOLE[1]) / 2, (HOLE[2] + HOLE[3]) / 2);
+  // where you can stand on a round floor: strips across it, leaving out the lifts' well
+  const roundWalk = (r, y) => { for (let z = -r; z < r; z += .8) { const zz = Math.max(Math.abs(z), Math.abs(z + .8)), hw = Math.sqrt(Math.max(0, r * r - zz * zz)); if (hw < .5) continue;
+    if (z + .8 > HOLE[2] && z < HOLE[3]) { walk(council, -hw, HOLE[0], z, z + .8, y); walk(council, HOLE[1], hw, z, z + .8, y); } else walk(council, -hw, hw, z, z + .8, y); } };
+  // ---- the platform: pale stone with gold rings set in it, a glowing rim, a glass balustrade round the edge
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(R, R - 2, 1.8, SEG), slate); deck.position.y = -.9; deck.receiveShadow = true; G.add(deck);
+  disc(G, R - .2, -.02, .04, marble, 0, 0, SEG);
+  [R - 3, 16.5].forEach(r => torus(r, .04, GOLD, .03));
+  const under = new THREE.Mesh(new THREE.ConeGeometry(R - 2, 12, SEG, 1, true), slate); under.rotation.x = Math.PI; under.position.y = -7.8; G.add(under);
+  torus(R, .14, cool, .02);
   walk(council, -R + 1, R - 1, -R + 1, R - 1);
-  for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, x = Math.cos(a) * (R - .4), z = Math.sin(a) * (R - .4); cyl(G, .06, .06, 1.1, silver, x, 0, z, 6); solid(council, x - .5, x + .5, z - .5, z + .5, 0, 1.1); }
-  const ringRail = new THREE.Mesh(new THREE.TorusGeometry(R - .4, .05, 6, 96), silver); ringRail.rotation.x = Math.PI / 2; ringRail.position.y = 1.1; G.add(ringRail);
-  // the table: a ring of slate round a pool of cold light, and over it a map of the town floating, Arduan's house lit red
-  disc(G, 3.4, 0, .9, slate, 0, 0, 40); disc(G, 2.6, .9, .02, mat(0xffffff, { emissive: 0x9fb4d8, emissiveIntensity: 1.4 }), 0, 0, 40); solid(council, -3.4, 3.4, -3.4, 3.4, 0, .9);
-  const map = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = 'rgba(20,30,50,.0)'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(160,190,230,.8)'; g.lineWidth = 3;
+  const bal = new THREE.Mesh(new THREE.CylinderGeometry(R - .4, R - .4, 1.1, SEG, 1, true), pane); bal.position.y = .55; G.add(bal); torus(R - .4, .05, GOLD, 1.1);
+  ringSolids(R - .4, 0, 1.1, 64);
+  // out front: a white path to the doors between two long reflecting pools, each with a row of fountains, and slim
+  // pillars of light; round the rest of the plaza, trees in white planters
+  box(G, 4.6, .03, R - RW[0] - 1, pale, 0, 0, RW[0] + (R - RW[0] - 1) / 2, false);
+  const jets = [];
+  [-1, 1].forEach(sd => {
+    const cx = sd * 5.6, cz = 17.5;
+    rplate(G, 4.4, 9, 1.6, 0, .45, WHITE, cx, cz); rslab(G, rrect(3.8, 8.4, 1.3, cx, cz), .45, .02, water); solid(council, cx - 2.2, cx + 2.2, cz - 4.5, cz + 4.5, 0, .45);
+    for (let i = 0; i < 4; i++) { const j = new THREE.Mesh(new THREE.CylinderGeometry(.04, .09, 1, 8).translate(0, .5, 0), new THREE.MeshStandardMaterial({ color: 0xe8fbff, transparent: true, opacity: .55, emissive: 0x7fe8e0, emissiveIntensity: .4 })); j.position.set(cx, .45, cz - 3 + i * 2); G.add(j); jets.push(j); }
+    [13, 17.5, 22].forEach(z => { cyl(G, .08, .08, 3.6, cool, sd * 2.8, 0, z, 10); cyl(G, .14, .14, .05, GOLD, sd * 2.8, 3.6, z, 12); solid(council, sd * 2.8 - .15, sd * 2.8 + .15, z - .15, z + .15, 0, 3.6); });
+  });
+  council.jets = jets;
+  const tree = (x, z, s = 1) => {
+    cyl(G, .9 * s, .75 * s, .8, WHITE, x, 0, z, 24); torus(.9 * s, .03, GOLD, .8, x, z); solid(council, x - .9 * s, x + .9 * s, z - .9 * s, z + .9 * s, 0, .8);
+    cyl(G, .1 * s, .16 * s, 2.4 * s, mat(0x6b5444, { roughness: .9 }), x, .8, z, 8);
+    [[0, 2.9, 1.1], [.4, 2.5, .8], [-.45, 2.4, .75], [0, 3.6, .75]].forEach(([dx, y, r]) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r * s, 1), LEAFY); m.position.set(x + dx * s, .8 + y * s, z + (dx ? .2 : 0) * s); m.castShadow = true; G.add(m); });
+  };
+  for (let k = 0; k < 14; k++) { const a = Math.PI * .22 + k / 13 * Math.PI * 1.56; tree(Math.sin(a) * 20, Math.cos(a) * 20, .95); }
+  // ---- the tower. The floors: the first floor's slab reaches right out as a balcony all the way round (and is the
+  // porch over the doors), the top floor's a little less; the roof is a gold-edged ring under the dome
+  rplate(G, 2 * RW[0] + .6, 2 * RW[0] + .6, RW[0] + .3, 0, .06, marble);
+  [3.5, 7, 10].forEach(r => torus(r, .03, GOLD, .07));   // gold rings set in the lobby floor
+  const slab = (r, y, withHole = true, m = WHITE) => { const s = circle(r); if (withHole) s.holes.push(holePath); rslab(G, s, y - .4, .4, m, 48); torus(r + .02, .05, GLOW, y - .2); };
+  slab(14.6, FL[1]); slab(13.6, FL[2]); slab(13.4, TOP, false);
+  rplate(G, 2 * RW[2], 2 * RW[2], RW[2] - .01, FL[2], .03, marble);
+  roundWalk(14.2, FL[1]); roundWalk(RW[2] - .3, FL[2]);
+  // the walls: curved glass, slim white mullions, a band of gold where each floor meets the next
+  for (let f = 0; f < 3; f++) {
+    const y0 = FL[f], h = (f < 2 ? FL[f + 1] - .4 : TOP - .4) - y0, r = RW[f], gap = f === 0 ? .3 : f === 1 ? .2 : 0;
+    const geo = new THREE.CylinderGeometry(r, r, h, SEG, 1, true, gap, TAU - 2 * gap); geo.rotateY(0); const w = new THREE.Mesh(geo, f === 2 ? paneTop : pane);
+    w.position.y = y0 + h / 2; w.rotation.y = 0; G.add(w);
+    ringSolids(r, y0, y0 + h, 56, gap ? gap + .02 : null);
+    for (let k = 0; k < 32; k++) { const a = k / 32 * TAU; if (gap && Math.abs(angDiff(a)) < gap) continue; cyl(G, .05, .05, h, pale, Math.sin(a) * r, y0, Math.cos(a) * r, 6); }
+  }
+  // the doors: a tall arch of gold round the opening, and the name over it
+  { const a = new THREE.Mesh(new THREE.TorusGeometry(3.1, .09, 8, 48, Math.PI), GOLD); a.position.set(0, .6, RW[0] * Math.cos(.3) + .1); G.add(a);
+    [-1, 1].forEach(sd => box(G, .18, .6, .18, GOLD, sd * 3.1, 0, RW[0] * Math.cos(.3) + .1)); }
+  sign(G, 'The Council', '#d9ad52', 0, 3.75, RW[0] + 1.4, 1.1);
+  // the ribs: white, sweeping up and round from the plaza to the rim of the dome, a slow quarter-turn twist
+  const ribR = y => 11.7 + 2.3 * Math.pow(y / TOP, .75);
+  for (let k = 0; k < 18; k++) {
+    const a0 = k / 18 * TAU, pts = [];
+    for (let i = 0; i <= 24; i++) { const y = i / 24 * TOP, a = a0 + (y / TOP) * .55, r = ribR(y); pts.push(new V3(Math.sin(a) * r, y, Math.cos(a) * r)); }
+    const rib = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, .17, 8), WHITE); rib.castShadow = true; G.add(rib);
+    [.5, 5.5].forEach(y => { const a = a0 + (y / TOP) * .55, r = ribR(y), x = Math.sin(a) * r, z = Math.cos(a) * r; solid(council, x - .25, x + .25, z - .25, z + .25, y - .5, y + 3); });
+  }
+  torus(ribR(TOP), .12, GOLD, TOP);
+  // the balcony's rail, and planters spilling over it
+  { const r = 14.3, rail = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1.05, SEG, 1, true), pane); rail.position.y = FL[1] + .52; G.add(rail); torus(r, .05, GOLD, FL[1] + 1.05);
+    ringSolids(r, FL[1], FL[1] + 1.05, 72);
+    for (let k = 0; k < 24; k++) { const a = (k + .5) / 24 * TAU; if (Math.abs(angDiff(a)) < .25) continue; const x = Math.sin(a) * 13.7, z = Math.cos(a) * 13.7; shrub(G, x, z, .45, FL[1]); } }
+  // the dome: clear glass ribbed with gold, an open ring at the top, a slim spire and a ring of light turning over it
+  { const D = new THREE.Group(); D.position.y = TOP; D.scale.y = .55; G.add(D);
+    D.add(new THREE.Mesh(new THREE.SphereGeometry(RW[2] + .2, 64, 20, 0, TAU, .08, Math.PI / 2 - .08), paneTop));
+    for (let k = 0; k < 18; k++) { const m = new THREE.Mesh(new THREE.TorusGeometry(RW[2] + .22, .06, 6, 40, Math.PI / 2 - .08), GOLD); m.rotation.y = k / 18 * TAU; D.add(m); }
+    [.35, .7].forEach(f => { const t = new THREE.Mesh(new THREE.TorusGeometry((RW[2] + .22) * Math.cos(f * Math.PI / 2), .05, 6, 96), GOLD); t.rotation.x = Math.PI / 2; t.position.y = (RW[2] + .22) * Math.sin(f * Math.PI / 2); D.add(t); }); }
+  const crown = TOP + (RW[2] + .2) * .55;
+  torus((RW[2] + .2) * Math.sin(.08), .14, GOLD, crown - .05);
+  cyl(G, .04, .16, 6, silver, 0, crown - 1, 0, 12);
+  const halo = torus(3.2, .1, cool, crown + 2.6); council.halo = halo;
+  const halo2 = torus(2.2, .06, GOLD, crown + 3.4); council.halo2 = halo2;
+  // ---- the gravity lifts: two shafts of light in a glass well at the back, aqua going up and white coming down,
+  // with rings drifting along them
+  const lifts = [];
+  [[-1.6, 0x7fe8e0, 1], [1.6, 0xfff4dc, -1]].forEach(([x, col, dir]) => {
+    const z = (HOLE[2] + HOLE[3]) / 2, glow = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, TOP - .4, 32, 1, true), glow); shaft.position.set(x, (TOP - .4) / 2, z); G.add(shaft);
+    disc(G, 1.45, .07, .03, mat(0xffffff, { emissive: col, emissiveIntensity: 1.3 }), x, z, 32);
+    const rm = mat(0xffffff, { emissive: col, emissiveIntensity: 1.5 });
+    for (let i = 0; i < 5; i++) { const r = torus(1.35, .035, rm, 0, x, z); lifts.push({ r, dir, k: i / 5 }); }
+    sign(G, dir > 0 ? 'Float up' : 'Float down', dir > 0 ? '#7fe8e0' : '#fff4dc', x, 3.1, HOLE[3] - .2, .5);
+  });
+  council.lifts = lifts;
+  // glass rails round the lifts' well upstairs (the front is open, to step in)
+  [FL[1], FL[2]].forEach(y => {
+    [[HOLE[0] - .12, HOLE[0], HOLE[2], HOLE[3]], [HOLE[1], HOLE[1] + .12, HOLE[2], HOLE[3]], [HOLE[0], HOLE[1], HOLE[2] - .12, HOLE[2]]].forEach(([x0, x1, z0, z1]) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 1, z1 - z0), pane); m.position.set((x0 + x1) / 2, y + .5, (z0 + z1) / 2); G.add(m);
+      box(G, x1 - x0 + .04, .04, z1 - z0 + .04, GOLD, (x0 + x1) / 2, y + 1, (z0 + z1) / 2, false); solid(council, x0, x1, z0, z1, y, y + 1);
+    });
+  });
+  // the map of the town, with Arduan's house lit red: on the archive's screens, and over the meeting table
+  const mapTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = 'rgba(20,30,50,.0)'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(150,235,230,.85)'; g.lineWidth = 3;
     for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(20, 30 + i * 48); g.lineTo(236, 30 + i * 48); g.stroke(); }
     g.beginPath(); g.moveTo(30, 20); g.lineTo(30, 236); g.stroke();
-    g.fillStyle = 'rgba(160,190,230,.5)'; for (let i = 0; i < 40; i++) g.fillRect(40 + (i * 37) % 190, 40 + Math.floor(i / 6) * 30, 14, 10);
+    g.fillStyle = 'rgba(150,235,230,.5)'; for (let i = 0; i < 40; i++) g.fillRect(40 + (i * 37) % 190, 40 + Math.floor(i / 6) * 30, 14, 10);
     g.fillStyle = '#ff4f5e'; g.shadowColor = '#ff4f5e'; g.shadowBlur = 14; g.beginPath(); g.arc(150, 150, 12, 0, TAU); g.fill();
-  }), transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  map.position.y = 1.9; G.add(map); council.map = map;
+  });
+  // a curved slab: part of a ring, from angle a0 to a1 (0 is the front)
+  const arcSlab = (r0, r1, a0, a1, y, h, m, cx = 0, cz = 0) => { const s = new THREE.Shape(); s.absarc(cx, -cz, r1, Math.PI / 2 - a1, Math.PI / 2 - a0, false); s.absarc(cx, -cz, r0, Math.PI / 2 - a0, Math.PI / 2 - a1, true); return rslab(G, s, y, h, m, 32); };
+  const arcSolid = (r0, r1, a0, a1, y0, y1, cx = 0, cz = 0) => { for (let a = a0; a < a1; a += .12) { const r = (r0 + r1) / 2, x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r, e = (r1 - r0) / 2 + .1; solid(council, x - e, x + e, z - e, z + e, y0, y1); } };
+  // ---- downstairs, the lobby: a curved desk of white and gold, a golden sculpture turning over a pedestal, trees
+  arcSlab(5.2, 6, .55, 1.25, 0, 1.05, WHITE); arcSlab(5.1, 6.1, .55, 1.25, 1.05, .05, GOLD); arcSolid(5.2, 6, .55, 1.25, 0, 1.1);
+  { cyl(G, 1, 1.2, .6, WHITE, 0, 0, 3.4, 40); torus(1, .03, GOLD, .6, 0, 3.4); solid(council, -1.1, 1.1, 2.3, 4.5, 0, .6);
+    const sc = new THREE.Group(); sc.position.set(0, 2.4, 3.4); G.add(sc); council.sculpture = sc;
+    [[1.1, 0], [.85, Math.PI / 2], [.6, Math.PI / 4]].forEach(([r, rot]) => { const t = new THREE.Mesh(new THREE.TorusGeometry(r, .05, 8, 64), GOLD); t.rotation.set(rot, rot * .7, 0); sc.add(t); });
+    sc.add(new THREE.Mesh(new THREE.SphereGeometry(.28, 24, 16), AQUA)); }
+  [[-6.5, 2], [-5.5, -5.5], [6.5, -4]].forEach(([x, z]) => tree(x, z, .7));
+  // ---- the first floor, the archive: a curve of screens round the back, white curved sofas, the balcony outside
   for (let k = 0; k < 7; k++) {
-    const a = k / 7 * TAU, c = councilFigure(1.12); c.g.position.set(Math.sin(a) * 4.6, 0, Math.cos(a) * 4.6); c.g.rotation.y = a; G.add(c.g);
+    const a = Math.PI * .62 + k * .26, x = Math.sin(a) * (RW[1] - .6), z = Math.cos(a) * (RW[1] - .6);
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), new THREE.MeshBasicMaterial({ map: mapTex, color: 0xbff5f0 })); s.position.set(x, FL[1] + 1.9, z); s.lookAt(0, FL[1] + 1.9, 0); G.add(s);
+    const f = new THREE.Mesh(new THREE.BoxGeometry(2.34, 1.54, .05), GOLD); f.position.copy(s.position); f.quaternion.copy(s.quaternion); f.translateZ(-.04); G.add(f);
+  }
+  [[-1.2, .9], [.3, 2.4]].forEach(([a0, a1]) => { arcSlab(6.4, 7.4, a0, a1, FL[1], .45, WHITE); arcSlab(7.1, 7.4, a0, a1, FL[1] + .45, .55, WHITE); arcSlab(6.4, 7.1, a0, a1, FL[1] + .45, .1, AQUA); arcSolid(6.4, 7.4, a0, a1, FL[1], FL[1] + .5); });
+  // ---- the top floor: the meeting. A round white table with a ring of aqua light in it, the map of the town turning
+  // slowly over it, seven tall white chairs, the seven of the Council in them, and a chandelier of gold rings
+  const [TX, TZ] = TABLE, TY = FL[2];
+  torus(4.6, .05, AQUA, TY + .04, TX, TZ);
+  cyl(G, .5, .8, .78, WHITE, TX, TY, TZ, 32); disc(G, 2.5, TY + .78, .1, WHITE, TX, TZ, 64); torus(2.5, .05, GOLD, TY + .83, TX, TZ); torus(1.9, .04, AQUA, TY + .89, TX, TZ);
+  solid(council, TX - 2.5, TX + 2.5, TZ - 2.5, TZ + 2.5, TY, TY + .88);
+  const map = new THREE.Mesh(new THREE.PlaneGeometry(3, 3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: mapTex, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  map.position.set(TX, TY + 1.7, TZ); G.add(map); council.map = map;
+  for (let k = 0; k < 7; k++) {
+    const a = k / 7 * TAU, sx = Math.sin(a), sz = Math.cos(a);
+    const chair = new THREE.Group(); chair.position.set(TX + sx * 3.25, TY, TZ + sz * 3.25); chair.rotation.y = a; G.add(chair);
+    box(chair, .62, .48, .6, WHITE, 0, 0, 0); box(chair, .66, 1.9, .1, WHITE, 0, .48, .32); box(chair, .7, .05, .14, GOLD, 0, 2.38, .32, false); box(chair, .5, .9, .02, AQUA, 0, .9, .26, false);
+    solid(council, chair.position.x - .35, chair.position.x + .35, chair.position.z - .35, chair.position.z + .35, TY, TY + 2.4);
+    const c = councilPerson(k, true); c.g.position.set(TX + sx * 3.1, TY - .5, TZ + sz * 3.1); c.g.rotation.y = a; G.add(c.g);
     watchers.push({ ...c, body: council, yaw: a, kind: 'council', role: 'A member of the Council', seated: true });
   }
-  sign(G, 'The Council', '#b9c2cf', 0, 6, -R + 2, 1.4);
+  [[3.4, 13.6], [2.6, 13.1], [1.8, 12.6]].forEach(([r, y]) => { torus(r, .07, GOLD, y, TX, TZ); torus(r - .12, .025, cool, y - .06, TX, TZ);
+    for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + r; cyl(G, .01, .01, TOP + 3 - y, silver, TX + Math.sin(a) * r, y, TZ + Math.cos(a) * r, 4); } });
   // the lens: a great dark eye hanging underneath, with a cold beam reaching down
-  councilLens = new THREE.Group(); councilLens.position.y = -11; G.add(councilLens);
-  const iris = new THREE.Mesh(new THREE.SphereGeometry(2.2, 32, 20), mat(0x101218, { metalness: .9, roughness: .15 })); councilLens.add(iris);
-  const pupil = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), new THREE.MeshBasicMaterial({ color: 0xcfe0ff })); pupil.position.z = 2.15; councilLens.add(pupil);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.35, .14, 8, 48), silver); councilLens.add(ring);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 5, 100, 24, 1, true).translate(0, -50, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fb4d8, transparent: true, opacity: .07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  beam.position.z = 2.2; councilLens.add(beam);
-  council.spawn = { x: 0, z: R - 4, yaw: 0 };
+  councilLens = new THREE.Group(); councilLens.position.y = -14.5; G.add(councilLens);
+  const iris = new THREE.Mesh(new THREE.SphereGeometry(2.4, 32, 20), mat(0x101218, { metalness: .9, roughness: .15 })); councilLens.add(iris);
+  const pupil = new THREE.Mesh(new THREE.CircleGeometry(1.2, 32), new THREE.MeshBasicMaterial({ color: 0xbff5f0 })); pupil.position.z = 2.35; councilLens.add(pupil);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.55, .15, 8, 48), GOLD); councilLens.add(ring);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 5, 100, 24, 1, true).translate(0, -50, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7fe8e0, transparent: true, opacity: .07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  beam.position.z = 2.4; councilLens.add(beam);
+  council.spawn = { x: 0, z: R - 2.5, yaw: 0 };
 }
 const _look = new V3();
+let liftHinted = false;
 function stepCouncil(dt, t) {
-  if (!reduceMotion) council.map.rotation.y += dt * .1;
+  if (!reduceMotion) {
+    council.map.rotation.y += dt * .1; council.halo.rotation.z += dt * .15; council.halo2.rotation.z -= dt * .25;
+    council.sculpture.rotation.y += dt * .35; council.sculpture.children.forEach((c, i) => { if (c.geometry.type === 'TorusGeometry') c.rotation.x += dt * (.2 + i * .15); });
+    council.jets.forEach((j, i) => { j.scale.y = 1.4 + Math.sin(t * 2.2 + i * 1.3) * .5; });
+  }
+  council.lifts.forEach(l => { const u = ((l.dir > 0 ? t * .12 : -t * .12) + l.k) % 1, f = (u + 1) % 1; l.r.position.y = .3 + f * (CH.TOP - 1.2); });
+  if (P.body === council && !liftHinted && Math.hypot(P.p.x, P.p.z - (CH.HOLE[2] + CH.HOLE[3]) / 2) < 6) { liftHinted = true; toast('The gravity lifts: step into the aqua light to float up, the white light to float down. Step out at any floor', 5); }
   // the lens follows Arduan: you, if you're playing him, or else his house
   const target = who === 'arduan' && !inGame ? toWorld(P.body, _look.set(P.p.x, P.p.y + 1, P.p.z)) : toWorld(homePlot.body, _look.set(homePlot.x, 4, homePlot.z));
   if (councilLens) { const m = new THREE.Matrix4().lookAt(councilLens.getWorldPosition(new V3()), target, new V3(0, 1, 0)); const q = new THREE.Quaternion().setFromRotationMatrix(m);
     const pq = council.group.getWorldQuaternion(new THREE.Quaternion()).invert(); q.premultiply(pq); q.multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), Math.PI)); councilLens.quaternion.slerp(q, damp(dt, 2)); }
   watchers.forEach(w => {
+    if (!w.seated) pose(w.rig, 'idle', 0, 0, dt, t + w.yaw);
     if (w.body !== P.body) return;
     const d = Math.hypot(P.p.x - w.g.position.x, P.p.z - w.g.position.z);
     const watching = (who === 'arduan' && d < 40) || d < 3 || (chat && chat.who === w);
     const want = watching ? Math.atan2(P.p.x - w.g.position.x, P.p.z - w.g.position.z) + Math.PI : w.yaw;
     if (w.seated) { w.head.rotation.y += angDiff(want - w.yaw - w.head.rotation.y) * damp(dt, 3); w.head.rotation.y = clamp(w.head.rotation.y, -1.2, 1.2); }
     else { w.g.rotation.y += angDiff(want - w.g.rotation.y) * damp(dt, 2.5); }
-    w.head.rotation.x = Math.sin(t * .7 + w.yaw) * .04;
   });
 }
 
@@ -2948,7 +3097,7 @@ const ITEM_KEY = 'gravity-pockets';
 function chatNear() {
   let best = null, bd = 2.4;
   folk.forEach(w => { if (w.body !== P.body) return; const d = Math.hypot(P.p.x - w.rig.root.position.x, P.p.z - w.rig.root.position.z); if (d < bd) { bd = d; best = w; } });
-  watchers.forEach(w => { if (w.body !== P.body) return; const d = Math.hypot(P.p.x - w.g.position.x, P.p.z - w.g.position.z); if (d < bd) { bd = d; best = w; } });
+  watchers.forEach(w => { if (w.body !== P.body || Math.abs(P.p.y - w.g.position.y) > 2) return; const d = Math.hypot(P.p.x - w.g.position.x, P.p.z - w.g.position.z); if (d < bd) { bd = d; best = w; } });
   return best;
 }
 function startChat(w) {
@@ -3082,7 +3231,7 @@ const STOPS = [{ x: 112, z: -1, name: 'the café' }, { x: 62, z: 35, name: 'seco
 const hov = c => !!c.flying;   // a car flying (the Halo, or any car with its wheels folded)
 const cars = [];
 let driving = null, nearCar = null, driveCam = null, bumpT = 0;
-const angDiff = d => Math.atan2(Math.sin(d), Math.cos(d));
+function angDiff(d) { return Math.atan2(Math.sin(d), Math.cos(d)); }
 const SEA_Y = -10.6;   // as low as the Halo goes: just over the waves
 function carFloor(c, x = c.p.x, z = c.p.z, y = c.p.y) { const g = groundAt(c.body, x, z, y + .1); return Number.isFinite(g) ? g : hov(c) && c.body === town ? SEA_Y : -Infinity; }
 function parkBox(c) {   // a parked car is solid: you walk round it (or jump up on its roof)
@@ -3447,6 +3596,7 @@ function where() {
   { const m = MOVERS.find(m => m.id !== 'arduan' && m.size !== 'huge' && m.plot && m.plot.body === b && Math.hypot(P.p.x - m.plot.x, P.p.z - m.plot.z) < 7); if (m) return m.name + ' · ' + m.plot.label; }
   { const e = estateAt(); if (e && inside(e.e, e.o)) return e.e.name + ' · ' + e.e.floors.find(([y]) => P.p.y > y)[1]; }
   { const n = bigAt(); if (n) return (b === town ? 'The town' : b.name) + ' · ' + n; }
+  if (b === council) return "The Council's hall · " + (P.p.y > 8.7 ? 'the meeting, top floor' : councilLift(P.p) !== null && P.p.y > .3 ? 'in a gravity lift' : P.p.y > 4.2 ? 'the archive, first floor' : 'the lobby');
   if (b === town) { const z = town.zones.find(z => P.p.x >= z.x0 && P.p.x <= z.x1 && P.p.z >= z.z0 && P.p.z <= z.z1 && !(P.p.y > z.y1)); return 'The town' + (z ? ' · ' + z.name : ''); }
   return b.name + (b.note ? ' · ' + b.note : '');
 }
@@ -3479,7 +3629,7 @@ const DESTS = () => [
     { label: 'The Skyfall Arcade', sub: 'the arcade machines, in the park', body: town, x: 14, z: 41.5, yaw: Math.PI },
     bigDest('high', 20, .02, -89, 0, 'The Gravity Tube portal', 'at the end of the High School atrium'),
     { label: 'The café', sub: 'the top street', body: town, x: 113, z: -3, yaw: 0 },
-    { label: "The Council's chamber", sub: "high over Arduan's house, where they watch him", body: council, ...spawnOf(council) },
+    { label: "The Council's hall", sub: "high over Arduan's house: they meet on the top floor", body: council, ...spawnOf(council) },
     bigDest('high', 20, 0, -24, 0, 'The High School', 'on the top street'),
     bigDest('middle', 92, 0, -24, 0, 'The Middle School', 'the top street'),
     bigDest('rink', 152, 0, -6, 0, 'The ice skating rink', 'the top street'),
@@ -3804,6 +3954,7 @@ function step(dt, t) {
     P.v.x += (wx - P.v.x) * kxz; P.v.z += (wz - P.v.z) * kxz;
     if (P.fly) { const up = keys.has(' ') || hold.has('jump'), dn = keys.has('shift') || hold.has('down'); P.v.y += ((up ? 12 : dn ? -12 : 0) - P.v.y) * damp(dt, 6); }
     else if (!sleeping) P.v.y -= (P.low ? 7 : 24) * dt;
+    if (b === council && !P.fly) { const lv = councilLift(p); if (lv !== null) P.v.y = lv; }   // the Council's gravity lifts
     // small steps, so nobody walks through the house's thin inside walls
     const n = sleeping ? 0 : Math.ceil(dt * 120), h = dt / Math.max(1, n);
     for (let i = 0; i < n; i++) {
