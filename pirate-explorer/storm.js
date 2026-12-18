@@ -12,6 +12,9 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SEAS = {
   deck: { mask: 'storm-mask-deck.png', hz: .434, eye: 9, rail: 251 },
   upper: { mask: 'storm-mask-upper.png', hz: .251, eye: 11, railFrom: 'railW' },
+  goldtooth: { mask: 'storm-mask-goldtooth.png', hz: .43, eye: 9, rail: 232 },
+  evangeline: { mask: 'storm-mask-evangeline.png', hz: .44, eye: 9, rail: 240 },
+  rival: { mask: 'storm-mask-rival.png', hz: .42, eye: 9, rail: 345 },
   island: { mask: 'storm-mask-island.png', hz: .25, eye: 24, shore: .688, breakAt: 12 },
 };
 

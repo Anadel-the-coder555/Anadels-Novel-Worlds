@@ -2991,6 +2991,47 @@ function groundAt(b, x, z, y) {
   for (const s of b.boxes) if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1 && s.y1 <= y + .55 && s.y1 > g) g = s.y1;
   return g;
 }
+// ---------------------------------------------------------------- gravity handoff: fly (or fall) from one place's
+// gravity into another's. Each walkable place holds you while you're over its ground: inside its footprint, on its
+// floor side. In the air, the place whose ground is nearest under you takes over, and the world turns round softly to
+// its "down". So you can fly up from the town to the Upside-Down City (or a sideways city, a floating plot, Your
+// World) and land on it, on foot or in a flying car, instead of tumbling back.
+const _wq = new THREE.Quaternion(), _lq = new THREE.Quaternion();
+let pullBodies = null;
+function footprint(b) {
+  if (!b.foot) { const f = b.foot = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity }; for (const w of b.walk) { f.x0 = Math.min(f.x0, w.x0); f.x1 = Math.max(f.x1, w.x1); f.z0 = Math.min(f.z0, w.z0); f.z1 = Math.max(f.z1, w.z1); } }
+  return b.foot;
+}
+// how high over a place's ground a world point is, if that place holds it (else Infinity)
+function heldBy(b, w, low = -.5) {   // low: how far under its ground still counts (the place you're in: down to its sea)
+  if (b.room || b.flipOf || !b.walk.length) return Infinity;
+  const l = toLocal(b, w, _hl), f = footprint(b);
+  if (l.x < f.x0 || l.x > f.x1 || l.z < f.z0 || l.z > f.z1 || l.y < low) return Infinity;
+  return l.y;
+}
+const _hl = new V3();
+// which place should hold something at world point w that's now held by `cur`: cur, or a place clearly nearer
+function pullOf(cur, w) {
+  pullBodies ||= bodies.filter(b => !b.room && !b.flipOf && b.walk.length);
+  const mine = heldBy(cur, w, cur.kill);
+  let best = cur, bh = mine - 6;   // a little give, so you don't flicker between two at the halfway point
+  for (const b of pullBodies) { if (b === cur) continue; const h = heldBy(b, w); if (h < bh) { bh = h; best = b; } }
+  return best;
+}
+// move a position, a velocity and a heading from one place's coordinates to another's
+function rehome(from, to, p, v, h) {
+  const w = toWorld(from, p), lp = toLocal(to, w);
+  bodyQ(from, _wq); bodyQ(to, _lq).invert();
+  const dirW = new V3(-Math.sin(h), 0, -Math.cos(h)).applyQuaternion(_wq).applyQuaternion(_lq);
+  const out = { p: lp, h: Math.hypot(dirW.x, dirW.z) > .05 ? Math.atan2(-dirW.x, -dirW.z) : h };
+  if (v) out.v = v.clone().applyQuaternion(_wq).applyQuaternion(_lq);
+  return out;
+}
+function gravityToast(b) {
+  toast(b.palette === 'upside' ? 'The Upside-Down City’s gravity takes hold: the world turns over. Come down and land!'
+    : b === town ? 'The town’s gravity takes hold again' : `${b.name}’s gravity takes hold${b.note ? ': ' + b.note : ''}. Come down and land!`, 3.2);
+}
+
 function collide(b, p) {
   for (const s of b.boxes) {
     if (p.y >= s.y1 - .45 || p.y + 1.7 <= s.y0) continue;   // low enough to step up onto (stairs, kerbs)
@@ -3043,7 +3084,7 @@ const cars = [];
 let driving = null, nearCar = null, driveCam = null, bumpT = 0;
 const angDiff = d => Math.atan2(Math.sin(d), Math.cos(d));
 const SEA_Y = -10.6;   // as low as the Halo goes: just over the waves
-function carFloor(c, x = c.p.x, z = c.p.z, y = c.p.y) { const g = groundAt(c.body, x, z, y + .1); return Number.isFinite(g) ? g : hov(c) ? SEA_Y : -Infinity; }
+function carFloor(c, x = c.p.x, z = c.p.z, y = c.p.y) { const g = groundAt(c.body, x, z, y + .1); return Number.isFinite(g) ? g : hov(c) && c.body === town ? SEA_Y : -Infinity; }
 function parkBox(c) {   // a parked car is solid: you walk round it (or jump up on its roof)
   const s = Math.abs(Math.sin(c.h)), co = Math.abs(Math.cos(c.h)), hx = co * c.K.W / 2 + s * c.K.L / 2, hz = s * c.K.W / 2 + co * c.K.L / 2;
   c.box = solid(c.body, c.p.x - hx, c.p.x + hx, c.p.z - hz, c.p.z + hz, c.p.y, c.p.y + c.height, 'car');
@@ -3061,12 +3102,12 @@ function placeCar(c, t = 0) {
 CAR_SPOTS.forEach(s => {
   const c = buildCar(s.kind, s.color), sv = s.auto == null && save.cars?.[s.id];
   Object.assign(c, { id: s.id, body: town, p: new V3(s.x, 0, s.z), h: s.h, v: 0, alt: 0, steer: 0, roll: 0, pitch: 0, vy: 0, safe: [], safeT: 0, flying: !!c.K.hover });
-  if (sv && Number.isFinite(sv.x) && Number.isFinite(sv.y)) { c.p.set(sv.x, sv.y, sv.z); c.h = sv.h; if (sv.fly != null) c.flying = !!sv.fly; }
+  if (sv && Number.isFinite(sv.x) && Number.isFinite(sv.y)) { c.p.set(sv.x, sv.y, sv.z); c.h = sv.h; if (sv.fly != null) c.flying = !!sv.fly; if (sv.b && byId[sv.b] && !byId[sv.b].room && !byId[sv.b].flipOf) c.body = byId[sv.b]; }
   if (s.auto != null) { c.auto = { u: s.auto, wait: 0, ret: null, stop: null }; autoPlace(c); }
   if (!c.K.hover) setFlight(c, c.flying ? 1 : 0);
-  const g = groundAt(town, c.p.x, c.p.z, c.p.y + .3); if (Number.isFinite(g)) c.p.y = g;
+  const g = groundAt(c.body, c.p.x, c.p.z, c.p.y + .3); if (Number.isFinite(g)) c.p.y = g;
   c.g.traverse(o => { if (o.isMesh) o.userData.car = c; });
-  town.group.add(c.g); setLights(c, false); placeCar(c); parkBox(c); cars.push(c);
+  c.body.group.add(c.g); setLights(c, false); placeCar(c); parkBox(c); cars.push(c);
 });
 function carNear() {   // the car you're standing by, if any: close to its side, nose or tail
   if (P.fly || travel || inRoom) return null;
@@ -3109,14 +3150,14 @@ function exitCar(force = false) {
   const fl = carFloor(c);
   if (!force && Math.abs(c.v) > 5) { toast('Slow down first (S brakes), then climb out'); return; }
   if (!force && hov(c) && fl <= SEA_Y) { toast(`Bring ${c.K.name} in over land first, then climb out`); return; }
-  if (hov(c) && fl <= SEA_Y) { const s = CAR_SPOTS.find(s => s.id === c.id); c.p.set(s.x, 0, s.z); c.h = s.h; }   // floated away over the sea: it flies itself home
+  if (hov(c) && fl <= SEA_Y) { const s = CAR_SPOTS.find(s => s.id === c.id); moveCarTo(c, town); c.p.set(s.x, 0, s.z); c.h = s.h; }   // floated away over the sea: it flies itself home
   else if (hov(c) || !Number.isFinite(fl)) c.p.y = Number.isFinite(fl) ? fl : 0;   // a flying car comes down to land
   driving = null; c.v = 0; c.steer = 0; c.roll = c.pitch = 0;
   setLights(c, false); c.lit = 'off'; placeCar(c);
   parkBox(c); stepOut(c);
   document.body.classList.remove('driving'); $('speedo').hidden = true;
-  if (c.auto) { c.auto.ret = { p0: c.p.clone(), h0: c.h, t: 0 }; unparkBox(c); if (!force) toast(`${LOOKS[who].name} climbed out. ${c.K.name[4].toUpperCase() + c.K.name.slice(5)} flies itself back to its route`, 3); return; }
-  (save.cars ||= {})[c.id] = { x: +c.p.x.toFixed(2), y: +c.p.y.toFixed(2), z: +c.p.z.toFixed(2), h: +c.h.toFixed(3), fly: c.flying ? 1 : 0 }; persist();
+  if (c.auto) { unparkBox(c); if (c.body !== town) { const r = rehome(c.body, town, c.p, null, c.h); moveCarTo(c, town); c.p.copy(r.p); c.h = r.h; placeCar(c); } c.auto.ret = { p0: c.p.clone(), h0: c.h, t: 0 }; if (!force) toast(`${LOOKS[who].name} climbed out. ${c.K.name[4].toUpperCase() + c.K.name.slice(5)} flies itself back to its route`, 3); return; }
+  (save.cars ||= {})[c.id] = { x: +c.p.x.toFixed(2), y: +c.p.y.toFixed(2), z: +c.p.z.toFixed(2), h: +c.h.toFixed(3), fly: c.flying ? 1 : 0, b: c.body.id }; persist();
   if (!force) toast(`${LOOKS[who].name} climbed out of ${c.K.name}`, 2.2);
 }
 // step out of a car: on the driver's side, or the other side, or behind or in front, wherever there's room
@@ -3134,6 +3175,8 @@ function stepOut(c) {
   { const ch = chars[who]; if (ch.scale) ch.rig.root.scale.setScalar(ch.scale); }
   seatNPCs();   // back to being you, on foot
 }
+// a car changes which place's gravity holds it: it goes into that place's coordinates
+function moveCarTo(c, b) { if (c.body === b) return; c.body = b; b.group.add(c.g); }
 // V while driving: the wheels fold flat and the car flies, or fold back down and it's a road car again
 function toggleCarFlight() {
   const c = driving; if (!c) return;
@@ -3246,7 +3289,7 @@ function driveStep(dt, t, ix, iz) {
   if (hov(c)) {
     const up = spaceDown, dn = keys.has('c') || keys.has('x') || hold.has('down');
     c.vy += (((up ? 8 : 0) - (dn ? 8 : 0)) - c.vy) * damp(dt, 3);   // it rises and sinks smoothly, not in jerks
-    c.alt = clamp(c.alt + c.vy * dt, SEA_Y, 90);
+    c.alt = Math.min(c.alt + c.vy * dt, 900); if (c.body === town) c.alt = Math.max(c.alt, SEA_Y);   // up to the cities in the sky
   }
   // move, in small steps, bumping off walls
   const n = Math.max(1, Math.ceil(Math.abs(c.v) * dt / .3)), h = dt / n, fx = -Math.sin(c.h), fz = -Math.cos(c.h);
@@ -3259,6 +3302,15 @@ function driveStep(dt, t, ix, iz) {
     else if (Number.isFinite(fl) && fl >= c.p.y - .02) { c.p.y = fl; c.vy = 0; }   // on the ground (and up kerbs)
     else { c.vy -= 24 * h; c.p.y += c.vy * h; if (Number.isFinite(fl) && c.p.y <= fl) { c.p.y = fl; c.vy = 0; } }
   }
+  // flying: another place's gravity can take the car, and you can land it there (upside down, sideways…)
+  if (hov(c)) {
+    const nb = pullOf(c.body, toWorld(c.body, c.p, tmpW));
+    if (nb !== c.body) {
+      const from = c.body, r = rehome(from, nb, c.p, null, c.h), dYaw = r.h - c.h;
+      moveCarTo(c, nb); c.p.copy(r.p); c.h = r.h; c.alt = c.p.y; c.vy = Math.max(0, c.vy); c.safe.length = 0;
+      P.body = nb; P.yaw += dYaw; gravityToast(nb);
+    }
+  } else if (c.body !== town && c.p.y < c.body.kill) { const s = c.safe[0] || { x: c.body.spawn.x, y: 0, z: c.body.spawn.z, h: c.h }; c.safe.length = 0; c.p.set(s.x, s.y, s.z); c.h = s.h; c.v = 0; c.vy = 0; toast(`A tow drone lifts ${K.name} back onto ${c.body.name}`, 3); }
   if (hit > .35 && sp > 4) {   // a real knock: it bounces back a little
     c.v = -c.v * .25 * hit + c.v * (1 - hit) * .5;
     if (bumpT <= 0 && sp > 12) { toast('Bump! ' + K.name[4].toUpperCase() + K.name.slice(5) + ' is fine: it’s built for this', 1.8); bumpT = 3; }
@@ -3266,7 +3318,7 @@ function driveStep(dt, t, ix, iz) {
   bumpT -= dt;
   // remember where it last stood on solid ground, in case it goes over the cliff
   c.safeT -= dt; if (c.safeT <= 0 && c.vy === 0 && Number.isFinite(carFloor(c))) { c.safeT = .5; c.safe.push({ x: c.p.x, y: c.p.y, z: c.p.z, h: c.h }); if (c.safe.length > 6) c.safe.shift(); }
-  if (c.p.y < SEA_Y - .5) {
+  if (c.body === town && c.p.y < SEA_Y - .5) {
     const s = c.safe[0] || { ...CAR_SPOTS.find(s => s.id === c.id), y: 0 };
     c.p.set(s.x, s.y, s.z); c.h = s.h; c.v = 0; c.vy = 0; c.safe.length = 0;
     toast(`Splash! A tow drone fishes ${K.name} out of the sea and sets it back on the road`, 3.5);
@@ -3712,7 +3764,7 @@ const tmp = new V3(), tmp2 = new V3(), camLocal = new V3();
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
-const qB = new THREE.Quaternion(), camRay = new THREE.Raycaster(); camRay.layers.enable(HIDDEN);
+const qB = new THREE.Quaternion(), tmpW = new V3(), camRay = new THREE.Raycaster(); camRay.layers.enable(HIDDEN);
 let hinted = false;
 function camWalls() {   // the walls near you that the camera shouldn't see through
   if (P.body === homePlot.body && bodyToVilla(P.p, tmp3).distanceTo(new V3(8, P.p.y, 8)) < 16) return villaCam;
@@ -3763,15 +3815,27 @@ function step(dt, t) {
       if (P.v.y <= 0 && (p.y <= gh || (wasGrounded && !P.fly && p.y - gh < .4))) { p.y = gh; P.v.y = 0; P.grounded = true; }   // and down the stairs without hopping
       else P.grounded = p.y - gh < .05;
     }
-    if (p.y < b.kill) {
+    // in the air: another place's gravity can take you, so you land there instead of falling back
+    if (!P.grounded && !b.room && !b.flipOf) {
+      const nb = pullOf(b, toWorld(b, p, tmpW));
+      if (nb !== b) {
+        const r = rehome(b, nb, p, P.v, P.face), dYaw = r.h - P.face;
+        P.body = nb; P.p.copy(r.p); P.v.copy(r.v); P.face = r.h; P.yaw += dYaw;
+        if (!P.fly) P.v.y = Math.max(P.v.y, -20);   // a soft catch
+        gravityToast(nb);
+      }
+    }
+    if (!P.fly && P.v.y < -60) P.v.y = -60;   // the air slows a long fall
+    if (P.fly && P.body !== town && p.y < -700) { p.set(P.body.spawn.x, 0, P.body.spawn.z); P.v.set(0, 0, 0); toast('Lost in the sky? The breeze carries you back onto ' + P.body.name); }
+    if (p.y < b.kill && P.body === b && !(P.fly && b !== town)) {
       if (b === town) { p.set(-46, -10.5, 139); toast('Splash! You fell in the sea. A wave carries you up onto the beach'); }
       else { p.set(b.spawn.x, 0, b.spawn.z); toast('The breeze carries you back onto ' + (b.island ? 'the floating town' : b.name)); }
       P.v.set(0, 0, 0);
     }
     const hs = Math.hypot(P.v.x, P.v.z); P.speed = hs;
     if (hs > .4) { const want = Math.atan2(-P.v.x, -P.v.z); let d = want - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * damp(dt, 12); }
-    bodyQ(b, qB); dispQ.slerp(qB, damp(dt, b.room ? 5 : 3));
-    bodyP(b, playerFrame.position); playerFrame.quaternion.copy(qB);
+    bodyQ(P.body, qB); dispQ.slerp(qB, damp(dt, P.body.room ? 5 : 3));
+    bodyP(P.body, playerFrame.position); playerFrame.quaternion.copy(qB);
   }
   const nowIn = !travel && roomFaceOf() >= 0;
   if (nowIn !== inRoom) {
