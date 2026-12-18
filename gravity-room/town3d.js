@@ -1,7 +1,7 @@
 // Gravity Thief, the town in 3D.
 // Built from Anadel's notebook map. The top street: the High School, two tall buildings, the Middle School, the
-// café (from the notebook sketch: a terrace upstairs behind black fins under a glass awning, a tall white block beside it,
-// a rounded glass corner on the street, and a table by the front window inside) and the ice skating rink. Below it, street
+// café (from the notebook sketch: two floors, a balcony right along the front, a terrace under a sloping glass awning,
+// a room with a long window and a rounded roof, and a table by the front window inside) and the ice skating rink. Below it, street
 // after street of houses: Arduan's and Taytum's (the starred ones), the tennis courts, and Lilith and Brayden's
 // three-story mansion at the bottom right. Off the west end, a long boardwalk over the sea to Mr. Walker's
 // blue-and-white apartment building. The mansion and the apartments are walk-in, built with the family house's kit
@@ -21,8 +21,9 @@
 // The Middle School is the High School's little sister: a glass rotunda lobby you can walk into, and classroom wings
 // with coloured fins round a courtyard behind it.
 // It's the one 3D world: every game is inside it, on the holographic cabinets of the Skyfall Arcade in the park and the
-// Gravity Tube's portal at the end of the High School atrium. People walk the streets and chat (chat3d.js), the Council
-// watches Arduan, every car flies, buses and vans run a loop, and builder mode (N) makes Your World, an upside-down town.
+// Gravity Tube's portal at the end of the High School atrium. People walk the streets and chat, and so do Arduan's family
+// and friends (chat3d.js); the Council watch Arduan from their building in the sky; every car flies; buses and vans run
+// a loop. Creator mode (?mode=creator) is a separate game: Your World, an upside-down town of your own to build.
 //
 // Every walkable place is a "body": a group with its own position and turn, and its own ground, walls and plots in
 // its own coordinates, where down is always -y. You walk in your body's coordinates, so walking on a wall city is
@@ -31,7 +32,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { LOOKS, makeRig, makeHuman, pose, canvasTex, nameTag } from './cast3d.js';
-import { FOLK, ITEMS, folkChat, councilChat } from './chat3d.js';
+import { FOLK, ITEMS, folkChat, councilChat, castChat, CAST_CHAT } from './chat3d.js';
 import { SpriteBody, PHOTO_SHEETS } from './sprite3d.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -1973,95 +1974,129 @@ function buildMiddleSchool() {
   town.zones.push({ x0: MS.x - R, x1: MS.x + R, z0: MS.z - R, z1: MS.z + R, name: 'The Middle School, the rotunda' }, { x0: 84, x1: 100, z0: -63, z1: -32, name: 'The Middle School courtyard' });
 }
 
-// ---- the café, as Anadel drew it: a wide ground floor with the door on the left, a long window and a rounded glass
-// corner on the right; upstairs, on the left, a roof terrace behind a row of fins under a sloping awning, and on the
-// right a taller white block capped with a rounded roof. Black and white, futuristic. Inside: two chairs and a table by
-// the window, the counter and the pastry case at the back, and a stair up the left wall to the terrace.
+// ---- the café, as Anadel drew it: two floors, black and white. Downstairs, the front corners are rounded, with the
+// door on the left and a long window across the right. Upstairs, a balcony runs right along the front behind a row of
+// black posts; on the left it's an open terrace under a sloping glass awning, and on the right a room with a long
+// window across its front and a rounded roof. Inside: the counter and the pastry case at the back, a table and two
+// chairs by the window, and a stair up the right-hand wall, through its hole in the floor, into the room upstairs.
 function buildCafe() {
-  const G = town.group, x0 = 111, x1 = 124, z0 = -30, z1 = -8, H = 4.2, t = .3, cx = (x0 + x1) / 2, zc = (z0 + z1) / 2, R = 2.2;
+  const CAFE = { x0: 111, x1: 124, z0: -30, z1: -8, H: 4.2, TY: 4.5, TX: 117, BH: 3.6, R: 1.6, S: { x0: 122.3, x1: 123.65, zBot: -14.5, zTop: -26 } };
+  const G = town.group, { x0, x1, z0, z1, H, TY, TX, BH, R, S } = CAFE, t = .3, cx = (x0 + x1) / 2, zc = (z0 + z1) / 2;
   const black = mat(0x111214, { roughness: .3, metalness: .4 }), white = mat(0xf7f6f2, { roughness: .35 });
-  const glass = mat(0xcfe8f2, { transparent: true, opacity: .32, roughness: .05, metalness: .3, side: THREE.DoubleSide, depthWrite: false });
-  const TX = x0 + 6.5;   // where the terrace (left) meets the tall block (right)
-  // ---- the ground floor: floor, walls (hollow, so you walk in)
+  const whiteDS = mat(0xf7f6f2, { roughness: .35, side: THREE.DoubleSide }), blackDS = mat(0x111214, { roughness: .3, metalness: .4, side: THREE.DoubleSide });
+  const glass = mat(0xbfe2f0, { transparent: true, opacity: .35, roughness: .05, metalness: .3, side: THREE.DoubleSide, depthWrite: false });
+  const railGlass = mat(0xcfe6ee, { transparent: true, opacity: .4, roughness: .05, side: THREE.DoubleSide, depthWrite: false });
+  const wallX = (a, b, z, y0, h, m = white) => { box(G, b - a, h, t, m, (a + b) / 2, y0, z); solid(town, a, b, z - t / 2, z + t / 2, y0, y0 + h); };
+  const wallZ = (a, b, x, y0, h, m = white) => { box(G, t, h, b - a, m, x, y0, (a + b) / 2); solid(town, x - t / 2, x + t / 2, a, b, y0, y0 + h); };
+  const arc = (ccx, ccz, th, y0, h, m, r = R, sol = true) => {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20, 1, true, th, Math.PI / 2), m); c.position.set(ccx, y0 + h / 2, ccz); c.castShadow = c.receiveShadow = true; G.add(c);
+    if (sol) for (let k = 0; k <= 3; k++) { const a = th + k / 3 * Math.PI / 2, px = ccx + Math.sin(a) * r, pz = ccz + Math.cos(a) * r; solid(town, px - .25, px + .25, pz - .25, pz + .25, y0, y0 + h); }
+  };
+  // a black frame round an opening in the front (x a–b, y c–d), standing just proud of the wall
+  const frame = (a, b, c, d, z) => { box(G, b - a + .24, .12, .08, black, (a + b) / 2, c - .12, z, false); box(G, b - a + .24, .12, .08, black, (a + b) / 2, d, z, false); box(G, .12, d - c, .08, black, a - .06, c, z, false); box(G, .12, d - c, .08, black, b + .06, c, z, false); };
+  const fz = z1 - t / 2, LX = x0 + R, RX = x1 - R;
+
+  // ---- downstairs: the floor, the walls, the rounded front corners
   box(G, x1 - x0, .06, z1 - z0, mat(0xffffff, { map: T.checker }), cx, 0, zc, false); T.checker.repeat.set(3, 5);
-  box(G, x1 - x0, H, t, white, cx, 0, z0 + t / 2); solid(town, x0, x1, z0, z0 + t, 0, H);
-  box(G, t, H, z1 - z0, black, x0 + t / 2, 0, zc); solid(town, x0, x0 + t, z0, z1, 0, H);
-  box(G, t, H, z1 - z0 - R, black, x1 - t / 2, 0, zc - R / 2); solid(town, x1 - t, x1, z0, z1 - R, 0, H);
-  // the front, left to right: a black pillar, the door, a black panel, the long window, and the glass round the corner
-  const DX0 = x0 + .7, DX1 = x0 + 2.9;   // the doorway
-  box(G, DX0 - x0, H, t, black, (x0 + DX0) / 2, 0, z1 - t / 2); solid(town, x0, DX0, z1 - t, z1, 0, H);
-  box(G, DX1 - DX0, H - 2.7, t, black, (DX0 + DX1) / 2, 2.7, z1 - t / 2);
-  box(G, DX1 - DX0, .05, .06, GOLD, (DX0 + DX1) / 2, 2.66, z1 + .02, false);
-  const WX0 = x0 + 4.2;   // the window starts here
-  box(G, WX0 - DX1, H, t, black, (DX1 + WX0) / 2, 0, z1 - t / 2); solid(town, DX1, WX0, z1 - t, z1, 0, H);
-  box(G, x1 - R - WX0, H - .9, .08, glass, (WX0 + x1 - R) / 2, .5, z1 - .1, false);
-  box(G, x1 - R - WX0, .5, t, black, (WX0 + x1 - R) / 2, 0, z1 - t / 2); box(G, x1 - R - WX0, .4, t, black, (WX0 + x1 - R) / 2, H - .4, z1 - t / 2);
-  solid(town, WX0, x1 - R, z1 - t, z1, 0, H);
-  { const corner = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H - .9, 24, 1, true, 0, Math.PI / 2), glass); corner.position.set(x1 - R, .5 + (H - .9) / 2, z1 - R); G.add(corner);
-    [[.5, 0], [.4, H - .4]].forEach(([h, y]) => { const band = new THREE.Mesh(new THREE.CylinderGeometry(R, R, h, 24, 1, true, 0, Math.PI / 2), mat(0x111214, { roughness: .3, metalness: .4, side: THREE.DoubleSide })); band.position.set(x1 - R, y + h / 2, z1 - R); G.add(band); });
-    for (let k = 0; k < 4; k++) { const a = k / 3 * Math.PI / 2; solid(town, x1 - R + Math.sin(a) * R - .3, x1 - R + Math.sin(a) * R + .3, z1 - R + Math.cos(a) * R - .3, z1 - R + Math.cos(a) * R + .3, 0, H); } }
-  // the ground floor's roof, all across: under the terrace and under the tall block (with the stair's hole on the left)
-  const SH = { x0: x0 + .3, x1: x0 + 2.2, z0: -26.5, z1: -11.5 };   // the stairwell, up the left wall
-  box(G, x1 - x0 + .2, .3, z1 - z0 + .2, white, cx, H, zc);
-  solid(town, SH.x1, x1, z0, z1, H, H + .3); solid(town, x0, SH.x1, z0, SH.z0, H, H + .3); solid(town, x0, SH.x1, SH.z1, z1, H, H + .3);
-  box(G, x1 - x0 + .3, .06, .06, GOLD, cx, H + .3, z1 + .1, false);
-  // ---- upstairs, left: the terrace. A row of black fins along its front and side, and the awning sloping over it
-  const TY = H + .3;
-  box(G, TX - x0, .04, z1 - z0, mat(0xe9e4da, { map: T.paving, roughness: .5 }), (x0 + TX) / 2, TY, zc, false);
-  for (let x = x0 + .25; x < TX; x += .55) box(G, .12, 1.1, .12, black, x, TY, z1 - .15, false);
-  for (let z = z1 - .4; z > z0; z -= .55) box(G, .12, 1.1, .12, black, x0 + .15, TY, z, false);
-  box(G, TX - x0, .08, .2, black, (x0 + TX) / 2, TY + 1.1, z1 - .15); box(G, .2, .08, z1 - z0, black, x0 + .15, TY + 1.1, zc);
-  solid(town, x0, TX, z1 - .3, z1, TY, TY + 1.15); solid(town, x0, x0 + .3, z0, z1, TY, TY + 1.15);
-  { // the awning: a sheet of smoked glass on black ribs, low on the left, rising to the tall block
-    const w = TX - x0 + .6, lo = TY + 2.5, hi = TY + 3.9, len = Math.hypot(w, hi - lo), tilt = Math.atan2(hi - lo, w);
-    const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, .06, z1 - z0 + .6), mat(0x2b3036, { transparent: true, opacity: .55, roughness: .1, metalness: .5 }));
-    sheet.position.set(x0 - .6 + w / 2, (lo + hi) / 2, zc + .3); sheet.rotation.z = tilt; sheet.castShadow = true; G.add(sheet);
-    for (let z = z1 + .55; z > z0; z -= 3.6) { const rib = new THREE.Mesh(new THREE.BoxGeometry(len, .14, .1), black); rib.position.set(x0 - .6 + w / 2, (lo + hi) / 2 - .08, z); rib.rotation.z = tilt; G.add(rib); }
-    [z1 - .2, zc, z0 + .3].forEach(z => box(G, .1, lo - TY, .1, black, x0 + .15, TY, z));
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, z1 - z0 + .6), GLOW); edge.position.set(x0 - .6, lo, zc + .3); G.add(edge); }
-  // a little table and two stools out on the terrace, and a planter
-  { const g = new THREE.Group(); g.position.set(x0 + 3.6, TY, z1 - 2.6); G.add(g);
+  wallX(x0, x1, z0 + t / 2, 0, H); wallZ(z0, z1 - R, x0 + t / 2, 0, H); wallZ(z0, z1 - R, x1 - t / 2, 0, H);
+  arc(LX, z1 - R, Math.PI * 1.5, 0, H, whiteDS); arc(RX, z1 - R, 0, 0, H, whiteDS);
+  // the front, left to right: the door, a panel, the long window
+  const D = [112.8, 114.8], WN = [116.2, 121.8], sill = .8, head = 3.4;
+  wallX(LX, D[0], fz, 0, H); box(G, D[1] - D[0], H - 2.7, t, white, (D[0] + D[1]) / 2, 2.7, fz); solid(town, D[0], D[1], fz - t / 2, fz + t / 2, 2.7, H);
+  frame(D[0], D[1], .12, 2.7, z1 + .02); box(G, D[1] - D[0], .05, .06, GOLD, (D[0] + D[1]) / 2, 2.62, z1 + .07, false);
+  wallX(D[1], WN[0], fz, 0, H);
+  wallX(WN[0], WN[1], fz, 0, sill); wallX(WN[0], WN[1], fz, head, H - head);
+  box(G, WN[1] - WN[0], head - sill, .06, glass, (WN[0] + WN[1]) / 2, sill, fz, false); solid(town, WN[0], WN[1], fz - t / 2, fz + t / 2, sill, head);
+  frame(WN[0], WN[1], sill, head, z1 + .02);
+  wallX(WN[1], RX, fz, 0, H);
+  // a black band along the foot of the walls, round the corners too
+  box(G, RX - LX, .35, .05, black, cx, 0, z1 + .01, false); arc(LX, z1 - R, Math.PI * 1.5, 0, .35, blackDS, R + .02, false); arc(RX, z1 - R, 0, 0, .35, blackDS, R + .02, false);
+
+  // ---- the floor upstairs: all across, with the stair's hole on the right, and out over the front as the balcony
+  const HX = S.x0 - .05, BZ = z1 + 1.5;
+  [[x0, HX, z0, z1], [HX, x1, z0, S.zTop], [HX, x1, S.zBot, z1], [x0 - .2, x1 + .2, z1, BZ]].forEach(([a, b, c, d]) => {
+    box(G, b - a, TY - H, d - c, white, (a + b) / 2, H, (c + d) / 2); solid(town, a, b, c, d, H, TY);
+  });
+  box(G, x1 - x0 + .4, .3, .06, black, cx, H, BZ + .03, false); box(G, x1 - x0 + .4, .05, .07, GLOW, cx, TY - .02, BZ + .04, false);
+  box(G, TX - x0, .03, z1 - z0, mat(0xe9e4da, { map: T.paving, roughness: .5 }), (x0 + TX) / 2, TY, zc, false);
+  // the balcony's rail: black posts all along the front and down both ends, a black rail on top
+  const RY = 1.1;
+  for (let x = x0 - .1; x <= x1 + .11; x += .55) box(G, .1, RY, .1, black, x, TY, BZ - .1, false);
+  for (let z = z1 + .45; z < BZ - .2; z += .55) [x0 - .1, x1 + .1].forEach(x => box(G, .1, RY, .1, black, x, TY, z, false));
+  box(G, x1 - x0 + .3, .08, .14, black, cx, TY + RY, BZ - .1, false);
+  [x0 - .1, x1 + .1].forEach(x => box(G, .14, .08, BZ - z1, black, x, TY + RY, (z1 + BZ) / 2, false));
+  solid(town, x0 - .2, x1 + .2, BZ - .2, BZ, TY, TY + RY); solid(town, x0 - .2, x0, z1, BZ, TY, TY + RY); solid(town, x1, x1 + .2, z1, BZ, TY, TY + RY);
+  // the terrace (left): black posts down its open side and along the back, as along the front
+  for (let z = z0 + .2; z < z1; z += .55) box(G, .1, RY, .1, black, x0 + .1, TY, z, false);
+  for (let x = x0 + .4; x < TX; x += .55) box(G, .1, RY, .1, black, x, TY, z0 + .1, false);
+  box(G, .14, .08, z1 - z0, black, x0 + .1, TY + RY, zc, false); box(G, TX - x0, .08, .14, black, (x0 + TX) / 2, TY + RY, z0 + .1, false);
+  solid(town, x0, x0 + .2, z0, z1, TY, TY + RY); solid(town, x0, TX, z0, z0 + .2, TY, TY + RY);
+  // its awning: smoked glass on black ribs, low on the left, rising to the room's roof
+  { const lo = TY + 2.6, hi = TY + BH - .1, w = TX - x0 + .6, len = Math.hypot(w, hi - lo), tilt = Math.atan2(hi - lo, w), za = z0 - .3, zb = BZ;
+    const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, .06, zb - za), mat(0x2b3036, { transparent: true, opacity: .55, roughness: .1, metalness: .5 }));
+    sheet.position.set(x0 - .6 + w / 2, (lo + hi) / 2, (za + zb) / 2); sheet.rotation.z = tilt; sheet.castShadow = true; G.add(sheet);
+    for (let z = zb - .05; z > za; z -= 3.2) { const rib = new THREE.Mesh(new THREE.BoxGeometry(len, .14, .1), black); rib.position.set(x0 - .6 + w / 2, (lo + hi) / 2 - .08, z); rib.rotation.z = tilt; G.add(rib); }
+    [BZ - .25, zc + 3, z0 + .5].forEach(z => { box(G, .1, lo - TY, .1, black, x0 + .35, TY, z); solid(town, x0 + .3, x0 + .4, z - .05, z + .05, TY, lo); });
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, zb - za), GLOW); edge.position.set(x0 - .6, lo, (za + zb) / 2); G.add(edge); }
+  // a little table and two stools out on the terrace, and a planter at the back
+  { const g = new THREE.Group(); g.position.set(x0 + 3.2, TY, z1 - 2.4); G.add(g);
     cyl(g, .42, .42, .04, white, 0, .72, 0, 24); cyl(g, .04, .04, .72, black, 0, 0, 0, 8);
     [-.8, .8].forEach(dx => { cyl(g, .22, .22, .05, black, dx, .45, 0, 16); cyl(g, .03, .03, .45, GOLD, dx, 0, 0, 8); }); }
-  planterBox(G, x0 + 4.6, z0 + 2, 2.4, 1.2, rng(31), TY);
-  // ---- upstairs, right: the tall white block, its front a wall of glass behind black fins, and the rounded roof on top
-  const BH = 4.6, BY = TY, bw = x1 - TX, bcx = (TX + x1) / 2;
-  rslab(G, rrect(bw, z1 - z0, 1.6, bcx, zc), BY, BH, white);
-  box(G, bw - 1.2, BH - .9, .08, mat(0x9fd3ec, { roughness: .08, metalness: .55, emissive: 0x23455a, emissiveIntensity: .45 }), bcx, BY + .45, z1 + .02, false);
-  for (let x = TX + .5; x < x1 - .4; x += .75) box(G, .14, BH - .5, .26, black, x, BY + .25, z1 + .1, false);
-  solid(town, TX, x1, z0, z1, BY, BY + BH);
-  { const cap = new THREE.Mesh(new RoundedBoxGeometry(bw + 1, 1.2, z1 - z0 + 1, 4, .55), white); cap.position.set(bcx, BY + BH + .6, zc); cap.castShadow = cap.receiveShadow = true; G.add(cap);
-    const line = new THREE.Mesh(new RoundedBoxGeometry(bw + 1.06, .08, z1 - z0 + 1.06, 3, .04), GLOW); line.position.set(bcx, BY + BH + .05, zc); G.add(line);
-    solid(town, TX - .5, x1 + .5, z0 - .5, z1 + .5, BY + BH, BY + BH + 1.2); }
-  sign(G, 'Café', '#ffffff', bcx, BY + BH + 2.4, z1 + .6, 1.2);
-  // ---- inside: the stair up the left wall, the table and two chairs by the window, the counter and the pastry case
-  { const n = 13, rise = TY / n, run = (SH.z1 - SH.z0) / n;
+  planterBox(G, x0 + 3.2, z0 + 1.4, 3, 1.2, rng(31), TY);
+
+  // ---- the room upstairs (right): its walls, the long window across its front, the door from the terrace
+  const RT = TY + BH, DZ = [-12.6, -10.6];
+  wallX(TX, x1, z0 + t / 2, TY, BH); wallZ(z0, z1, x1 - t / 2, TY, BH);
+  wallZ(z0, DZ[0], TX + t / 2, TY, BH); wallZ(DZ[1], z1, TX + t / 2, TY, BH);
+  box(G, t, BH - 2.5, DZ[1] - DZ[0], white, TX + t / 2, TY + 2.5, (DZ[0] + DZ[1]) / 2); solid(town, TX, TX + t, DZ[0], DZ[1], TY + 2.5, RT);
+  { const z = TX - .02; box(G, .08, .12, DZ[1] - DZ[0] + .24, black, z, TY + 2.5, (DZ[0] + DZ[1]) / 2, false); [DZ[0] - .06, DZ[1] + .06].forEach(zz => box(G, .08, 2.5, .12, black, z, TY, zz, false)); }
+  const UW = [TX + .7, x1 - .7], us = TY + .8, uh = TY + 2.9;
+  wallX(TX, UW[0], fz, TY, BH); wallX(UW[1], x1, fz, TY, BH);
+  wallX(UW[0], UW[1], fz, TY, us - TY); wallX(UW[0], UW[1], fz, uh, RT - uh);
+  box(G, UW[1] - UW[0], uh - us, .06, glass, (UW[0] + UW[1]) / 2, us, fz, false); solid(town, UW[0], UW[1], fz - t / 2, fz + t / 2, us, uh);
+  frame(UW[0], UW[1], us, uh, z1 + .02);
+  // its roof: a slab, and the rounded white cap on top with a glowing line round it
+  box(G, x1 - TX, .25, z1 - z0, white, (TX + x1) / 2, RT, zc); solid(town, TX, x1, z0, z1, RT, RT + .25);
+  { const cap = new THREE.Mesh(new RoundedBoxGeometry(x1 - TX + .8, 1, z1 - z0 + .8, 4, .45), white); cap.position.set((TX + x1) / 2, RT + .7, zc); cap.castShadow = cap.receiveShadow = true; G.add(cap);
+    const line = new THREE.Mesh(new RoundedBoxGeometry(x1 - TX + .86, .08, z1 - z0 + .86, 3, .04), GLOW); line.position.set((TX + x1) / 2, RT + .25, zc); G.add(line);
+    solid(town, TX - .4, x1 + .4, z0 - .4, z1 + .4, RT + .25, RT + 1.2); }
+  sign(G, 'Café', '#ffffff', (TX + x1) / 2, RT + 2.4, z1 + .6, 1.2);
+  // inside it: a sofa and a low table by the window, a lamp, and a glass rail round the stair's hole
+  box(G, x1 - TX - .3, .02, z1 - z0 - .3, mat(0xd9c6a6, { roughness: .7 }), (TX + x1) / 2 - .1, TY, zc, false);
+  box(G, 3.2, .45, .9, black, 119.6, TY, -9.6); box(G, 3.2, .5, .2, black, 119.6, TY + .45, -9.2); solid(town, 118, 121.2, -10.05, -9.1, TY, TY + .5);
+  cyl(G, .5, .5, .04, white, 119.6, TY + .42, -11.4, 24); cyl(G, .06, .06, .42, GOLD, 119.6, TY, -11.4, 8);
+  box(G, .06, RY, S.zBot - S.zTop, railGlass, HX - .03, TY, (S.zBot + S.zTop) / 2, false); box(G, x1 - t - HX, RY, .06, railGlass, (HX + x1 - t) / 2, TY, S.zBot + .03, false);
+  box(G, .06, .05, S.zBot - S.zTop, GOLD, HX - .03, TY + RY, (S.zBot + S.zTop) / 2, false); box(G, x1 - t - HX, .05, .06, GOLD, (HX + x1 - t) / 2, TY + RY, S.zBot + .03, false);
+  solid(town, HX - .1, HX, S.zTop, S.zBot, TY, TY + RY); solid(town, HX, x1 - t, S.zBot, S.zBot + .1, TY, TY + RY);
+  { const l = new THREE.PointLight(0xffe2bd, 14, 11, 1.6); l.position.set(120.5, RT - .6, -18); G.add(l); }
+
+  // ---- the stair: up the right-hand wall, climbing towards the back, from the café floor to the room upstairs.
+  { const sg = new THREE.Group(); G.add(sg);
+    const n = 14, rise = TY / n, run = (S.zBot - S.zTop) / n;
     for (let i = 0; i < n; i++) {
-      const h = rise * (i + 1), za = SH.z1 - run * (i + 1), zb = SH.z1 - run * i;
-      box(G, SH.x1 - SH.x0, .12, zb - za, white, (SH.x0 + SH.x1) / 2, h - .12, (za + zb) / 2);
-      box(G, SH.x1 - SH.x0, .03, .05, GOLD, (SH.x0 + SH.x1) / 2, h - .03, zb - .02, false);
-      solid(town, SH.x0, SH.x1, za, zb, 0, h);
+      const h = rise * (i + 1), zb = S.zBot - run * i, za = zb - run;
+      box(sg, S.x1 - S.x0, h, run, white, (S.x0 + S.x1) / 2, 0, (za + zb) / 2);
+      box(sg, S.x1 - S.x0, .03, .05, GOLD, (S.x0 + S.x1) / 2, h - .02, zb - .02, false);
+      solid(town, S.x0, S.x1, za, zb, 0, h);
     }
-    box(G, .05, 1, SH.z1 - SH.z0, mat(0xcfe6ee, { transparent: true, opacity: .45 }), SH.x1 + .02, 1, zc - .5, false); }
-  const tbl = new THREE.Group(); tbl.position.set(WX0 + 3, 0, z1 - 1.7); G.add(tbl);
+    box(sg, .05, 1, S.zBot - S.zTop, railGlass, S.x0 - .03, TY / 2, (S.zBot + S.zTop) / 2, false);
+    solid(town, S.x0 - .08, S.x0, S.zTop, S.zBot, 0, TY + 1); }
+
+  // ---- inside, downstairs: the counter and the pastry case, the table and two chairs by the window, the lights
+  const kx = 115.6;
+  box(G, 7, 1.1, 1, black, kx, 0, z0 + 3); box(G, 7.2, .08, 1.2, mat(0xf2f0ea, { roughness: .15, metalness: .2 }), kx, 1.1, z0 + 3);
+  box(G, 3.4, .7, .9, mat(0xe8f4f8, { transparent: true, opacity: .4 }), kx - 1.5, 1.18, z0 + 3);
+  ['#f2c79b', '#e9a3a8', '#d8b27a', '#fff0d0'].forEach((c, i) => { const p = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), mat(c)); p.scale.y = .6; p.position.set(kx - 2.7 + i * .8, 1.32, z0 + 3); G.add(p); });
+  solid(town, kx - 3.5, kx + 3.5, z0 + 2.5, z0 + 3.5, 0, 1.2);
+  const tbl = new THREE.Group(); tbl.position.set(119, 0, z1 - 1.7); G.add(tbl);
   cyl(tbl, .55, .55, .05, white, 0, .74, 0, 28); cyl(tbl, .05, .05, .74, black, 0, 0, 0, 8); cyl(tbl, .3, .3, .04, black, 0, 0, 0, 16);
   [-1, 1].forEach(sd => {
     const ch = new THREE.Group(); ch.position.set(sd * 1, 0, 0); ch.rotation.y = sd * Math.PI / 2; tbl.add(ch);
     box(ch, .5, .06, .5, black, 0, .46, 0); box(ch, .5, .55, .06, black, 0, .5, .23);
     [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]].forEach(([a, b]) => box(ch, .04, .46, .04, GOLD, a, 0, b));
   });
-  const cream = mat(0xf3ede2, { roughness: .5 });
-  box(G, x1 - x0 - .7, H - .1, .06, cream, cx, 0, z0 + t + .04, false);
-  box(G, .06, H - .1, z1 - z0 - R - .4, cream, x1 - t - .04, 0, zc - R / 2, false);
-  box(G, .05, .06, z1 - z0 - R - .4, GOLD, x1 - t - .08, 1.1, zc - R / 2, false);
-  box(G, x1 - x0 - .1, .05, z1 - z0 - .1, mat(0xf8f5ee), cx, H - .06, zc, false);
-  const kx = cx + 1.6;
-  box(G, 7, 1.1, 1, black, kx, 0, z0 + 3); box(G, 7.2, .08, 1.2, mat(0xf2f0ea, { roughness: .15, metalness: .2 }), kx, 1.1, z0 + 3);
-  box(G, 3.4, .7, .9, mat(0xe8f4f8, { transparent: true, opacity: .4 }), kx - 1.5, 1.18, z0 + 3);
-  ['#f2c79b', '#e9a3a8', '#d8b27a', '#fff0d0'].forEach((c, i) => { const p = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), mat(c)); p.scale.y = .6; p.position.set(kx - 2.7 + i * .8, 1.32, z0 + 3); G.add(p); });
-  solid(town, kx - 3.5, kx + 3.5, z0 + 2.5, z0 + 3.5, 0, 1.2);
-  const lamp = new THREE.PointLight(0xffe2bd, 30, 14, 1.6); lamp.position.set(cx + 1, 3.6, zc); G.add(lamp);
-  [-6, 0, 6].forEach(dz => { const pend = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8), mat(0xfff4d8, { emissive: 0xffdc9a, emissiveIntensity: 2 })); pend.position.set(cx + 1.5, 3.4, zc + dz); G.add(pend); });
+  const lamp = new THREE.PointLight(0xffe2bd, 30, 14, 1.6); lamp.position.set(cx - 1, 3.6, zc); G.add(lamp);
+  [-6, 0, 6].forEach(dz => { const pend = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8), mat(0xfff4d8, { emissive: 0xffdc9a, emissiveIntensity: 2 })); pend.position.set(cx - 1, 3.4, zc + dz); G.add(pend); });
 }
 
 // ---- Taytum's house: aqua-themed, but more navy blue
@@ -2549,14 +2584,14 @@ function roomFaceOf() {
 }
 const tmp3 = new V3();
 
-// ---------------------------------------------------------------- builder mode: build your own upside-down world
-// Two modes. Explore (the town as it is) and Builder (N): pick a piece, click where it goes (on the ground, a roof, or
-// on top of something you built), R turns it, the eraser takes pieces away. You can build anywhere, but Your World is
-// made for it: a wide empty plain hanging upside down in the sky, waiting for a town. Share code gives you a line of
-// text that builds your world for anyone who loads it.
-// One of the pieces is the Flip Stairs: a glass tower whose stairs spiral up, and halfway, on the landing, gravity
-// turns over, so the rest of the spiral takes you on up to the ceiling, and you stand on it upside down. The top half
-// is a body of its own, turned over (see makeBody), so walking up there is just walking.
+// ---------------------------------------------------------------- Creator mode: build your own upside-down world
+// The game has two modes, kept apart the way a game keeps its adventure and its creative worlds apart. Adventure is
+// the town. Creator (chosen on the title screen, ?mode=creator) is a world of its own: a wide empty plain hanging
+// upside down in the sky, nothing else in sight, where you build a whole upside-down town for people to explore.
+// N switches between building (pick a piece, click where it goes, R turns it, X is the eraser) and walking round
+// what you've built. Share code gives a line of text that builds your world for anyone who loads it. Nothing you
+// build ever appears in Adventure, and Adventure's town never appears here.
+const CREATOR = params.get('mode') === 'creator';
 const YOURS = makeBody('yours', 'Your World', new V3(-150, 150, -250), new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), Math.PI), { kill: -50, note: 'upside down, and yours to build', yours: true });
 { const G = YOURS.group, S = 50, r = rng(808);
   const grid = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#f4f1fa'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(150,130,200,.35)'; g.lineWidth = 2; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, h); g.moveTo(0, i * 32); g.lineTo(w, i * 32); g.stroke(); } }, true);
@@ -2571,7 +2606,7 @@ const YOURS = makeBody('yours', 'Your World', new V3(-150, 150, -250), new THREE
   solid(YOURS, -S, S, -S, -S + .7, 0, 1.2); solid(YOURS, -S, S, S - .7, S, 0, 1.2); solid(YOURS, -S, -S + .7, -S, S, 0, 1.2); solid(YOURS, S - .7, S, -S, S, 0, 1.2);
   walk(YOURS, -S, S, -S, S);
   sign(G, 'Your World', '#d9c8ff', 0, 9, S - 12, 1.8);
-  sign(G, 'Press N for builder mode', '#ffe6b8', 0, 7.4, S - 12, 1.1);
+  sign(G, 'N: build, or walk round what you built', '#ffe6b8', 0, 7.4, S - 12, 1.1);
   YOURS.spawn = { x: 0, z: S - 8, yaw: 0 };
 }
 
@@ -2612,52 +2647,10 @@ const PIECES = {
     const g = new THREE.Group(); disc(g, 3, 0, .6, WHITE, 0, 0, 40); const w = new THREE.Mesh(new THREE.CircleGeometry(2.7, 40).rotateX(-Math.PI / 2), mat(0x7fc8e2, { roughness: .05, metalness: .4, emissive: 0x24607a, emissiveIntensity: .4 })); w.position.y = .62; g.add(w);
     const orb = new THREE.Mesh(new THREE.SphereGeometry(.6, 24, 16), mat(0xffffff, { emissive: 0x8fd8ff, emissiveIntensity: 1.6 })); orb.position.y = 2.6; g.add(orb); g.userData.bob = orb;
     return { g, local: [{ x0: -3, x1: 3, z0: -3, z1: 3, y0: 0, y1: .6 }], top: .6 }; } },
-  flipstairs: { name: 'Flip Stairs', flip: true, make() { return flipStairsMesh(); } },
 };
-// ---- the Flip Stairs. In the tower's own coordinates: round, 4.2 m across, 12 m high, the door to +z. Sixteen steps
-// spiral up from beside the door to the landing at 6 m, right over it; sixteen more hang from the landing up to the
-// ceiling, each one 6 m over a step below, the other way up.
-const FS = { R: 4.2, H: 12, mid: 6, n: 16, rad: 2.3 };
-const stepAt = k => { const a = k / FS.n * TAU; return [Math.sin(a) * FS.rad, Math.cos(a) * FS.rad, a]; };
-const upperY = j => FS.mid + .25 - j * (FS.mid + .25) / FS.n;   // the j-th hanging step's surface, in the turned-over body
-function flipStairsMesh() {
-  const g = new THREE.Group(), glassT = mat(0xd9ecf2, { transparent: true, opacity: .3, roughness: .05, metalness: .4, depthWrite: false, side: THREE.DoubleSide });
-  const lower = new THREE.Mesh(new THREE.CylinderGeometry(FS.R, FS.R, 2.6, 40, 1, true, .35, TAU - .7), glassT); lower.position.y = 1.3; g.add(lower);
-  const upper = new THREE.Mesh(new THREE.CylinderGeometry(FS.R, FS.R, FS.H - 2.6, 40, 1, true), glassT); upper.position.y = 2.6 + (FS.H - 2.6) / 2; g.add(upper);
-  [0, 2.6, FS.mid, FS.H].forEach(y => { const ring = new THREE.Mesh(new THREE.TorusGeometry(FS.R, .06, 6, 64), GLOW); ring.rotation.x = Math.PI / 2; ring.position.y = y; g.add(ring); });
-  disc(g, FS.R + .2, -.02, .12, WHITE, 0, 0, 40); disc(g, FS.R + .3, FS.H, .35, WHITE, 0, 0, 40);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(FS.R, 32, 12, 0, TAU, 0, Math.PI / 2), mat(0xe6dcf8, { transparent: true, opacity: .45, roughness: .05 })); dome.position.y = FS.H + .35; dome.scale.y = .45; g.add(dome);
-  cyl(g, .45, .45, FS.H, GOLD, 0, 0, 0, 20);
-  const stepM = mat(0xf7f6f2, { roughness: .3 }), stepU = mat(0xe8dcff, { roughness: .3 }), edge = mat(0xffffff, { emissive: 0xb48cff, emissiveIntensity: 1.5 });
-  for (let k = 1; k <= FS.n; k++) {
-    const [x, z, a] = stepAt(k), y = k * FS.mid / FS.n, land = k === FS.n;
-    const s = box(g, land ? 2.4 : 1.7, .25, land ? 2.4 : 1.3, land ? edge : stepM, x, y - .25, z); s.rotation.y = a;
-    const u = box(g, 1.7, .25, 1.3, stepU, -0 + x, FS.H - upperY(k), z); u.rotation.y = a;   // hanging, in the tower: its walking side faces down
-  }
-  // the landing's sign, both ways up
-  const t1 = nameTag('Gravity turns over here', '#d9c8ff'); t1.material.depthTest = true; t1.scale.set(3, .75, 1); t1.position.set(0, FS.mid + 1.6, FS.rad); g.add(t1);
-  const t2 = nameTag('The Flip Stairs', '#ffe6b8'); t2.material.depthTest = true; t2.scale.set(3.4, .85, 1); t2.position.set(0, FS.H + 3.2, 0); g.add(t2);
-  return { g, local: [], top: FS.H + .35 };
-}
-// its solids: in the body it stands on (lower steps, landing, walls with the door), and in the turned-over body
-// above (hanging steps, the landing's underside, walls, the ceiling to walk on)
-function flipStairsSolids(rec, body, at) {
-  const sq = (x, z, h) => [x - h, x + h, z - h, z + h];
-  for (let k = 1; k <= FS.n; k++) { const [x, z] = stepAt(k), y = k * FS.mid / FS.n, h = k === FS.n ? 1.15 : .65; at(x, z, h, y - .25, y); }
-  at(0, 0, .5, 0, FS.H);
-  for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, x = Math.sin(a) * (FS.R + .2), z = Math.cos(a) * (FS.R + .2), door = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < .4; at(x, z, .6, door ? 2.6 : 0, FS.H); }
-  // the turned-over body: its coordinates are the tower's with x mirrored and y measured down from the ceiling
-  const fb = rec.sub; fb.walk.length = 0; fb.boxes.length = 0;
-  walk(fb, -FS.R, FS.R, -FS.R, FS.R, 0);
-  const box2 = (x, z, h, y0, y1) => solid(fb, ...sq(-x, z, h), y0, y1);
-  for (let j = 1; j <= FS.n; j++) { const [x, z] = stepAt(j), y = upperY(j); box2(x, z, .65, y - .25, y); }
-  { const [x, z] = stepAt(FS.n); box2(x, z, 1.15, FS.mid, FS.mid + .25); }
-  box2(0, 0, .5, 0, FS.H);
-  for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, x = Math.sin(a) * (FS.R + .2), z = Math.cos(a) * (FS.R + .2), door = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < .4; box2(x, z, .6, 0, door ? FS.H - 2.6 : FS.H); }
-}
 // ---- placing, saving and loading pieces. A piece: { t, b (body id), x, y, z, r (quarter turns), s (seed) }
 const built = [];
-let builder = false, buildTool = 'house', buildRot = 0, buildGhost = null, buildGhostT = null, buildAim = null, flipArmed = true, nextSeed = 1;
+let builder = false, buildTool = 'house', buildRot = 0, buildGhost = null, buildGhostT = null, buildAim = null, nextSeed = 1;
 const turnPt = (r, x, z) => { const c = Math.round(Math.cos(r * Math.PI / 2)), s = Math.round(Math.sin(r * Math.PI / 2)); return [x * c + z * s, -x * s + z * c]; };
 function placePiece(rec) {
   const b = byId[rec.b], D = PIECES[rec.t]; if (!b || !D) return null;
@@ -2666,26 +2659,17 @@ function placePiece(rec) {
   made.g.traverse(o => { if (o.isMesh) o.userData.piece = rec; });
   const at = (x, z, h, y0, y1) => { const [px, pz] = turnPt(rec.r, x, z); rec.solids.push(solid(b, rec.x + px - h, rec.x + px + h, rec.z + pz - h, rec.z + pz + h, rec.y + y0, rec.y + y1, 'piece')); };
   made.local.forEach(l => { const [ax, az] = turnPt(rec.r, l.x0, l.z0), [cx2, cz2] = turnPt(rec.r, l.x1, l.z1); rec.solids.push(solid(b, rec.x + Math.min(ax, cx2), rec.x + Math.max(ax, cx2), rec.z + Math.min(az, cz2), rec.z + Math.max(az, cz2), rec.y + l.y0, rec.y + l.y1, 'piece')); });
-  if (D.flip) {
-    const q = new THREE.Quaternion().setFromAxisAngle(UP, rec.r * Math.PI / 2).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), Math.PI));
-    rec.sub = makeBody('flip' + (rec.s || 0) + '_' + built.length, 'The Flip Stairs', new V3(rec.x, rec.y + FS.H, rec.z), q, { parent: b.group, kill: -99, palette: b.palette, flipOf: rec, note: 'upside down, on the ceiling' });
-    flipStairsSolids(rec, b, at);
-  }
   built.push(rec); return rec;
 }
 function removePiece(rec) {
   const b = byId[rec.b];
   rec.g.parent?.remove(rec.g);
   b.boxes = b.boxes.filter(s => !rec.solids.includes(s));
-  if (rec.sub) {
-    if (P.body === rec.sub) { P.body = b; P.p.set(rec.x, rec.y, rec.z + FS.R + 1.5); P.v.set(0, 0, 0); dispQ.copy(bodyQ(b)); }
-    bodies.splice(bodies.indexOf(rec.sub), 1); delete byId[rec.sub.id]; rec.sub.group.parent?.remove(rec.sub.group);
-  }
   built.splice(built.indexOf(rec), 1);
 }
 const saveBuild = () => { save.build = built.map(({ t, b, x, y, z, r, s }) => ({ t, b, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), r, s })); persist(); };
-(save.build || [{ t: 'flipstairs', b: 'yours', x: 0, y: 0, z: 10, r: 0, s: 1 }, { t: 'upside', b: 'yours', x: -16, y: 0, z: 14, r: 0, s: 7 }, { t: 'tree', b: 'yours', x: 12, y: 0, z: 22, r: 0, s: 3 }])
-  .forEach(o => { placePiece({ ...o }); nextSeed = Math.max(nextSeed, (o.s || 0) + 1); });
+(save.build || [{ t: 'upside', b: 'yours', x: -16, y: 0, z: 14, r: 0, s: 7 }, { t: 'house', b: 'yours', x: 10, y: 0, z: 12, r: 0, s: 2 }, { t: 'tree', b: 'yours', x: 12, y: 0, z: 22, r: 0, s: 3 }])
+  .filter(o => o.b === 'yours' && PIECES[o.t]).forEach(o => { placePiece({ ...o }); nextSeed = Math.max(nextSeed, (o.s || 0) + 1); });
 
 // where the pointer is aiming, on the body you're standing on: walk along the ray until it meets the ground, a roof
 // or anything solid, and stand on its top
@@ -2703,11 +2687,11 @@ function aimAt(e) {
 }
 const rayB = new THREE.Raycaster(), ndcB = new V2();
 function setBuilder(on) {
-  if (on && (inRoom || driving || riding)) { toast(inRoom ? "Step out of Arduan's room to build" : 'Climb out first, then build'); return; }
-  builder = on; document.body.classList.toggle('builder', on); $('btnMode').setAttribute('aria-pressed', on); $('btnMode').firstChild.textContent = on ? 'Builder mode ' : 'Explore mode ';
+  if (!CREATOR) return;
+  builder = on; document.body.classList.toggle('builder', on); $('btnMode').setAttribute('aria-pressed', on); $('btnMode').firstChild.textContent = on ? 'Building ' : 'Walking round ';
   $('build').hidden = !on; if (on) { closePanels(); fillBuild(); }
   if (!on && buildGhost) { buildGhost.parent?.remove(buildGhost); buildGhost = null; buildGhostT = null; }
-  toast(on ? `Builder mode: pick a piece, then ${isTouch ? 'tap' : 'click'} where it goes. R turns it. ${P.body === YOURS ? '' : 'Your World (T) is waiting for a whole town'}` : 'Explore mode', 4.5);
+  toast(on ? `Building: pick a piece, then ${isTouch ? 'tap' : 'click'} where it goes. R turns it` : 'Walking round Your World. N to build again', 4.5);
 }
 function fillBuild() {
   const row = $('buildPieces'); row.innerHTML = '';
@@ -2716,7 +2700,7 @@ function fillBuild() {
     b.addEventListener('click', () => { buildTool = k; if (buildGhost) { buildGhost.parent?.remove(buildGhost); buildGhost = null; buildGhostT = null; } fillBuild(); }); row.appendChild(b);
   });
   const mine = built.filter(p => p.b === 'yours').length;
-  $('buildNote').textContent = `${mine} piece${mine === 1 ? '' : 's'} in Your World · ${built.length} built in all`;
+  $('buildNote').textContent = `${mine} piece${mine === 1 ? '' : 's'} in Your World`;
 }
 let lastAim = 0;
 function buildHover(e) {
@@ -2739,7 +2723,7 @@ function buildClick(e) {
     const rec = o.userData.piece; removePiece(rec); saveBuild(); fillBuild(); toast(PIECES[rec.t].name + ' taken away', 2); return;
   }
   const a = aimAt(e); if (!a) { toast('Aim at the ground, a roof or something you built'); return; }
-  if (P.body.room || P.body.flipOf) { toast(P.body.room ? "Not in Arduan's room" : 'Not up on the ceiling: build down on the ground'); return; }
+  if (P.body !== YOURS) { toast('Build in Your World'); return; }
   const rec = placePiece({ t: buildTool, b: P.body.id, x: a.x, y: a.y, z: a.z, r: buildRot, s: nextSeed++ });
   if (!rec) { toast("You can't build here"); return; }
   if (buildGhost) { buildGhost.parent?.remove(buildGhost); buildGhost = null; buildGhostT = null; }
@@ -2759,32 +2743,6 @@ function loadCode(code) {
     saveBuild(); fillBuild(); return true;
   } catch { return false; }
 }
-// the Flip Stairs' landing: step onto it and gravity turns over (and back again, from underneath)
-function stepFlipStairs() {
-  if (travel || driving || riding) return;
-  const b = P.body;
-  for (const rec of built) {
-    if (!rec.sub) continue;
-    let onTop = false, under = false;
-    if (b === byId[rec.b]) {   // on the landing, the right way up
-      const [lx, lz] = turnPt(-rec.r, P.p.x - rec.x, P.p.z - rec.z), [sx, sz] = stepAt(FS.n);
-      onTop = Math.abs(lx - sx) < 1.1 && Math.abs(lz - sz) < 1.1 && Math.abs(P.p.y - rec.y - FS.mid) < .12;
-      if (Math.hypot(lx, lz) < FS.R) { if (!rec.hinted) { rec.hinted = true; toast('The Flip Stairs: walk up the spiral. On the landing halfway up, gravity turns over, and the stairs carry on up to the ceiling', 5.5); } } else rec.hinted = false;
-    } else if (b === rec.sub) {   // on the landing's underside
-      const [sx, sz] = stepAt(FS.n);
-      under = Math.abs(-P.p.x - sx) < 1.1 && Math.abs(P.p.z - sz) < 1.1 && Math.abs(P.p.y - FS.mid - .25) < .12;
-    } else continue;
-    if (!onTop && !under) { flipArmed = true; continue; }
-    if (!flipArmed || !P.grounded) continue;
-    flipArmed = false;
-    const nb = onTop ? rec.sub : byId[rec.b], w = toWorld(b, P.p), fwd = new V3(); camera.getWorldDirection(fwd);
-    P.body = nb; toLocal(nb, w, P.p); P.p.y = onTop ? FS.mid + .25 : rec.y + FS.mid; P.v.set(0, 0, 0); P.grounded = false;
-    const fl = fwd.applyQuaternion(bodyQ(nb).invert()); if (Math.hypot(fl.x, fl.z) > .05) P.yaw = Math.atan2(-fl.x, -fl.z);
-    toast(onTop ? 'Whoa! Gravity turned over. The ceiling is your floor now: carry on up the stairs' : 'Gravity turned back. Down the spiral to the door', 3.5);
-    return;
-  }
-}
-
 await stage(.93, 'Waking everyone up…');
 // ---------------------------------------------------------------- the cast in town
 const chars = {};
@@ -2833,9 +2791,9 @@ function seatNPCs() {
 // Townsfolk walk up and down the pavements (and the streets of the gravity cities). Walk up to anyone and press E to
 // chat: a line or two about the day, what to do, somewhere to explore, or what they love (chat3d.js). Sometimes they
 // give you something wacky, which goes in your pockets (P).
-// The Council: a strange council is watching Arduan. They meet on the top floor of a grand domed hall floating high over his
-// house, a great lens under it turned on him wherever he goes, and two of them stand in the street in their white and
-// aqua uniforms, turning to watch him pass. They are the bad guys, though they'd never say so.
+// The Council: the bad guys, though they'd never say so. They're watching Arduan from their grand domed hall floating
+// high over his house, in white and aqua uniforms, meeting on its top floor round a map of the town, with a lens
+// beneath it turned on him wherever he goes.
 const WALK_PATHS = [   // [body, x0, z0, x1, z1]: each walker goes up and down one stretch of pavement
   ['town', 30, 3.4, 104, 3.4], ['town', 136, 3.5, 170, 3.5], ['town', 30, 30.8, 92, 30.8], ['town', 96, 30.8, 160, 30.8],
   ['town', 80, 75.3, 170, 75.3], ['town', 6, 102.8, 70, 102.8], ['town', 74, 102.8, 130, 102.8], ['town', -33, 48, -33, 110],
@@ -2895,11 +2853,6 @@ function councilPerson(i, seated = false) {
   return { g: rig.root, head: rig.neck, rig };
 }
 const watchers = [];
-[[44, 77.4, Math.PI], [99, 38.6, Math.PI]].forEach(([x, z, yaw], i) => {
-  const c = councilPerson(7 + i); c.g.position.set(x, .05, z); c.g.rotation.y = yaw; town.group.add(c.g);
-  const tag = nameTag('A Council member', '#7fe8e0'); tag.material.depthTest = true; tag.scale.set(2.8, .7, 1); tag.position.y = 2.35; c.g.add(tag);
-  watchers.push({ ...c, body: town, yaw, kind: 'council', role: 'A Council member' });
-});
 // ---- the Council's hall, floating high over Arduan's house. A round tower of three tiers, each wider than the one
 // below: white floors edged in gold, curved glass walls, and eighteen white ribs sweeping up round it in a slow twist to
 // a glass dome. The lobby is downstairs, with a golden sculpture turning in the air; the first floor is the archive,
@@ -3086,7 +3039,7 @@ function stepCouncil(dt, t) {
     const d = Math.hypot(P.p.x - w.g.position.x, P.p.z - w.g.position.z);
     const watching = (who === 'arduan' && d < 40) || d < 3 || (chat && chat.who === w);
     const want = watching ? Math.atan2(P.p.x - w.g.position.x, P.p.z - w.g.position.z) + Math.PI : w.yaw;
-    if (w.seated) { w.head.rotation.y += angDiff(want - w.yaw - w.head.rotation.y) * damp(dt, 3); w.head.rotation.y = clamp(w.head.rotation.y, -1.2, 1.2); }
+    if (w.seated) { w.head.rotation.y += angDiff(want - w.yaw - w.head.rotation.y) * damp(dt, 3); w.head.rotation.y = clamp(w.head.rotation.y, -.6, .6); }
     else { w.g.rotation.y += angDiff(want - w.g.rotation.y) * damp(dt, 2.5); }
   });
 }
@@ -3094,22 +3047,31 @@ function stepCouncil(dt, t) {
 // ---- chatting: E by anyone on the street. A chat is a few lines, one at a time (E or the button for the next)
 let chat = null;
 const ITEM_KEY = 'gravity-pockets';
+const castTalk = {};
 function chatNear() {
   let best = null, bd = 2.4;
   folk.forEach(w => { if (w.body !== P.body) return; const d = Math.hypot(P.p.x - w.rig.root.position.x, P.p.z - w.rig.root.position.z); if (d < bd) { bd = d; best = w; } });
   watchers.forEach(w => { if (w.body !== P.body || Math.abs(P.p.y - w.g.position.y) > 2) return; const d = Math.hypot(P.p.x - w.g.position.x, P.p.z - w.g.position.z); if (d < bd) { bd = d; best = w; } });
+  Object.values(chars).forEach(c => {   // Arduan's family and friends (all but the one you're playing)
+    if (c.k === who || !CAST_CHAT[c.k] || c.home.body !== P.body) return;
+    const d = Math.hypot(P.p.x - c.home.x, P.p.z - c.home.z); if (d < bd) { bd = d; best = castTalk[c.k] ||= { kind: 'cast', k: c.k, c, seen: 0, role: LOOKS[c.k].name }; best.body = c.home.body; best.pos = c.home; }
+  });
   return best;
 }
 function startChat(w) {
   let c;
   if (w.kind === 'council') c = councilChat(who === 'arduan');
-  else {
+  else if (w.kind === 'cast') {
+    const gift = !w.gave && w.seen >= 1 && Math.random() < .5;
+    c = castChat(w.k, { seen: w.seen, gift, have: save.items || [] }); w.seen++;
+    if (c.item) { w.gave = true; (save.items ||= []).push(c.item.name); persist(); }
+  } else {
     const have = save.items || [], gift = !w.gave && (w.seen >= 1 || Math.random() < .35);
     c = folkChat(w.f, { seen: w.seen, gift, have }); w.seen++;
     if (c.item) { w.gave = true; (save.items ||= []).push(c.item.name); persist(); }
   }
   chat = { who: w, lines: c.lines, item: c.item, i: 0 };
-  $('chatWho').textContent = w.kind === 'council' ? w.role : w.f.role; $('chat').hidden = false; $('chat').classList.toggle('council', w.kind === 'council');
+  $('chatWho').textContent = w.kind === 'folk' || !w.role ? w.f.role : w.role; $('chat').hidden = false; $('chat').classList.toggle('council', w.kind === 'council');
   showChatLine();
 }
 function showChatLine() {
@@ -3517,16 +3479,18 @@ function press(k) {
   else if (k === 'e') act();
   else if (k === 'f') toggleFly();
   else if (k === 'g') inRoom ? flipToLook() : toggleLow();
-  else if (k === 't' && !inRoom) togglePanel('travel');
-  else if (k === 'b' && !inRoom) togglePanel('move');
-  else if (k === 'p') togglePanel('pockets');
-  else if (k === 'm') { mapOn = !mapOn; $('btnMap').setAttribute('aria-pressed', mapOn); }
+  else if (k === 't' && !inRoom && !CREATOR) togglePanel('travel');
+  else if (k === 'b' && !inRoom && !CREATOR) togglePanel('move');
+  else if (k === 'b' && inRoom) { const d = $('decor'); d.hidden = !d.hidden; if (!d.hidden) buildDecorButtons(); }
+  else if (k === 'z' && inRoom) trySleep();
+  else if (k === 'p' && !CREATOR) togglePanel('pockets');
+  else if (k === 'm' && !CREATOR) { mapOn = !mapOn; $('btnMap').setAttribute('aria-pressed', mapOn); }
   else if (k === 'r' && inRoom) rotateHeld();
   else if (k === 'r' && builder) { buildRot = (buildRot + 1) % 4; if (buildGhost) buildGhost.rotation.y = buildRot * Math.PI / 2; }
-  else if (k === 'n') setBuilder(!builder);
+  else if (k === 'n' && CREATOR) setBuilder(!builder);
   else if (k === 'x' && builder) { buildTool = buildTool === 'erase' ? 'house' : 'erase'; fillBuild(); }
   else if (k === 'tab') switchWho();
-  else if (k === 'escape') closePanels();
+  else if (k === 'escape') { closePanels(); $('decor').hidden = true; }
   else if (k === 'v') { if (driving) toggleCarFlight(); else if (inRoom) flipRoom(); }
   else if (k === 'q' && riding) takeWheel();
 }
@@ -3640,8 +3604,6 @@ const DESTS = () => [
     { label: 'The boardwalk', sub: 'along the cliff, over the sea', body: town, x: -32.5, z: 52, yaw: Math.PI },
     { label: 'The beach', sub: 'at the bottom of the boardwalk, by the sea', body: town, x: -48, y: -10.5, z: 140, yaw: Math.PI / 2 },
   ].filter(Boolean) },
-  { group: 'Your World', items: [{ label: 'Your World', sub: 'upside down, for you to build on (N)', body: YOURS, ...spawnOf(YOURS) },
-    ...built.filter(p => p.sub).map(p => ({ label: 'The Flip Stairs', sub: p.b === 'yours' ? 'in Your World' : 'where you built them', body: byId[p.b], x: p.x + turnPt(p.r, 0, FS.R + 2)[0], y: p.y, z: p.z + turnPt(p.r, 0, FS.R + 2)[1], yaw: p.r * Math.PI / 2 }))] },
   { group: 'Floating plots', items: [...ISLANDS, ...FIELDS].map(d => ({ label: d.name, sub: d.flip ? 'upside down' : 'the right way up', body: byId[d.id], ...spawnOf(byId[d.id]) })) },
   { group: 'Gravity cities', items: CITY_DEFS.map(d => ({ label: d.name, sub: d.note + (d.palette === 'upside' ? ', in its own light' : ''), body: byId[d.id], ...spawnOf(byId[d.id]) })) },
 ];
@@ -3711,11 +3673,10 @@ function act() {
   if (driving) return exitCar();
   if (riding) return hopOff();
   if (inRoom) {
-    const f = roomFaceOf(), lp = toLocal(roomFaces[f], toWorld(P.body, P.p));
-    const bed = furniture.find(i => i.t === 'bed' && i.f === f && Math.hypot(i.x - lp.x, i.z - lp.z) < 2.6);
-    if (bed) return sleep(bed);
-    const any = furniture.find(i => i.t === 'bed');
-    toast(any ? `The bed is on ${FACE_NAME[any.f]}. Look at it and press G to make it your floor, then walk to the bed and sleep.` : 'No bed! Add one from the list, anywhere you like.', 4.5);
+    if (holding) return setDown();
+    const near = furnitureNear();
+    if (near) return liftUp(near);
+    toast('Walk up to a piece of furniture and press E to float it', 3);
     return;
   }
   // moving the house and standing on a free plot: move it here
@@ -3729,7 +3690,7 @@ function act() {
   { const c = carNear(); if (c) return c.auto && !c.auto.ret ? ride(c) : c.auto ? toast('It’s flying back to its route. Catch it at a stop') : enterCar(c); }
   const d = doorOf();
   if (P.body === d.body && Math.hypot(P.p.x - d.x, P.p.z - d.z) < 4) return toast("Walk right in: the front doors are open. His room is up the stairs, on the right", 4);
-  if (P.body === town && Math.hypot(P.p.x - 112.8, P.p.z + 7) < 3) return toast('Walk right in: the café door is open. The stair up the left wall goes to the roof terrace');
+  if (P.body === town && Math.hypot(P.p.x - 112.8, P.p.z + 7) < 3) return toast('Walk right in: the café door is open. The stairs at the back go up to the room upstairs, and out onto the balcony and the terrace');
   // the lifts in Mr. Walker's building: up to the first floor, or back down to the lobby
   const apt = toOrig(BIG.apartments, P.p, new V3()), man = toOrig(BIG.mansion, P.p, new V3()), hs = toOrig(BIG.high, P.p, new V3());
   if (apt && apt.x > -20 && apt.x < -15 && apt.z > APT.z0 && apt.z < APT.z0 + 2.6) {
@@ -3825,29 +3786,68 @@ function flipRoom() {
     saveFurniture(); toast('The whole room turned over: what was on the floor is on the ceiling now', 4);
   }, .6);
 }
-function hintRoom() { toast("Arduan's room. Everything floats: pick furniture up and stick it to any wall. Press G to walk on the wall you're looking at.", 5); }
+function hintRoom() { toast(`Arduan's room. Walk up to any furniture and ${isTouch ? 'tap' : 'press'} E to float it. Carry it where you like and E again to set it down. G walks you up the wall you're looking at.`, 6); }
+// ---- carrying: walk up to a piece, E floats it up in front of you, it bobs along wherever you walk (up the walls
+// too, after G), and E sets it down on whatever surface you're standing on
+const CARRY = { bed: 1.9, desk: 1.6, shelf: 1.5, rug: 1.8, telescope: 1.3 };
+const carryDist = t => CARRY[t] || 1.2;
+function furnitureNear() {
+  const f = roomFaceOf(); if (f < 0) return null;
+  const lp = toLocal(roomFaces[f], toWorld(P.body, P.p));
+  let best = null, bd = 2.3;
+  furniture.forEach(i => { if (i.f !== f || i === holding) return; const d = Math.hypot(i.x - lp.x, i.z - lp.z) - (i.t === 'bed' || i.t === 'rug' ? .6 : 0); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+function liftUp(item) { setHolding(item); toast(`The ${FURN[item.t].name.toLowerCase()} floats up. Walk it where you want it and press E to set it down${isTouch ? '' : ' (R turns it)'}`, 3.5); }
+function setDown() {
+  const item = holding, f = roomFaceOf(); if (f < 0) return;
+  const d = carryDist(item.t), w = toWorld(P.body, new V3(P.p.x - Math.sin(P.face) * d, P.p.y, P.p.z - Math.cos(P.face) * d));
+  const lp = toLocal(roomFaces[f], w);
+  // it keeps facing the way you carried it
+  const q = bodyQ(roomFaces[f]).invert().multiply(item.g.getWorldQuaternion(new THREE.Quaternion()));
+  const yaw = new THREE.Euler().setFromQuaternion(q, 'YXZ').y;
+  holding = null; Object.assign(item, { f, x: lp.x, z: lp.z, yaw }); delete item.fresh;
+  putFurniture(item); saveFurniture(); setHolding(null);
+  toast(`${FURN[item.t].name} set down on ${FACE_NAME[f]}`, 2);
+}
+function carryHeld(t) {   // each frame: the piece you're carrying floats in front of you, bobbing
+  if (!holding || !holding.g || !inRoom) return;
+  const g = holding.g, d = carryDist(holding.t), bob = reduceMotion ? 0 : Math.sin(t * 2.4) * .07;
+  if (g.parent !== P.body.group) P.body.group.add(g);
+  g.position.set(P.p.x - Math.sin(P.face) * d, P.p.y + .45 + bob, P.p.z - Math.cos(P.face) * d);
+  g.rotation.set(0, P.face + holding.yaw, 0);
+}
+function trySleep() {
+  const f = roomFaceOf(), lp = toLocal(roomFaces[f], toWorld(P.body, P.p));
+  const bed = furniture.find(i => i.t === 'bed' && i !== holding && i.f === f && Math.hypot(i.x - lp.x, i.z - lp.z) < 2.6);
+  if (bed) return sleep(bed);
+  const any = furniture.find(i => i.t === 'bed' && i !== holding);
+  toast(holding && holding.t === 'bed' ? 'Set the bed down first (E), then sleep in it' : any ? `The bed is on ${FACE_NAME[any.f]}. Look at it and press G to make it your floor, then walk to the bed and sleep.` : 'No bed! Press B to add one, anywhere you like.', 4.5);
+}
 function buildDecorButtons() {
   const row = $('decorAdd'); if (row.childElementCount) return;
   Object.entries(FURN).forEach(([t, F]) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = '+ ' + F.name; b.dataset.t = t; b.setAttribute('aria-pressed', 'false');
-    b.addEventListener('click', () => { setHolding({ t, f: 0, x: 0, z: 0, yaw: 0, fresh: true }); });
+    b.addEventListener('click', () => { setHolding(null); setHolding({ t, f: 0, x: 0, z: 0, yaw: 0, fresh: true }); $('decor').hidden = true; toast(`A ${FURN[t].name.toLowerCase()} floats in front of you. Walk it where you want it and press E to set it down`, 3.5); });
     row.appendChild(b);
   });
 }
 $('btnRotate').addEventListener('click', rotateHeld);
 $('btnDrop').addEventListener('click', () => { if (holding) { const h = holding; setHolding(null, true); if (!h.fresh) toast(FURN[h.t].name + ' put away'); } else toast('Pick something up first'); });
-$('btnFlip').addEventListener('click', flipToLook); $('btnFlipRoom').addEventListener('click', flipRoom); $('btnSleep').addEventListener('click', () => act()); $('btnLeave').addEventListener('click', leaveRoom);
+$('btnFlip').addEventListener('click', flipToLook); $('btnFlipRoom').addEventListener('click', flipRoom); $('btnSleep').addEventListener('click', trySleep); $('btnLeave').addEventListener('click', leaveRoom);
 let ghost = null;
 function setHolding(item, discard) {
   if (ghost) { ghost.parent?.remove(ghost); ghost = null; }
+  if (holding && holding.fresh && holding.g && holding !== item) holding.g.parent?.remove(holding.g);
   if (holding && !discard && !item && !holding.fresh) putFurniture(holding);   // let go: it goes back where it was
   if (holding && discard && !holding.fresh) { furniture.splice(furniture.indexOf(holding), 1); holding.g.parent?.remove(holding.g); saveFurniture(); }
   holding = item;
   document.querySelectorAll('#decorAdd button').forEach(b => b.setAttribute('aria-pressed', !!item && item.fresh && b.dataset.t === item.t));
+  if (item && !item.g) { item.g = furnMesh(item.t); item.g.userData.item = item; }
   if (item) {
     ghost = furnMesh(item.t); ghost.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .55; } }); ghost.visible = false; scene.add(ghost);
-    $('decorHint').textContent = `Holding the ${FURN[item.t].name.toLowerCase()}. Click the floor, a wall or the ceiling to put it there (R turns it).`;
-  } else $('decorHint').textContent = 'Click a piece of furniture to pick it up, then click the floor, a wall or the ceiling to put it there. Get crazy!';
+    $('decorHint').textContent = `Carrying the ${FURN[item.t].name.toLowerCase()}. Press E to set it down (R turns it).`;
+  } else $('decorHint').textContent = 'Pick something to add. It floats in front of you: walk it where you want it and press E to set it down.';
 }
 function rotateHeld() { if (!holding) { toast('Pick something up first, then turn it'); return; } holding.yaw += Math.PI / 4; if (ghost) ghost.rotation.y = holding.yaw; }
 function pick(e) {
@@ -3915,7 +3915,7 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize); resize();
 
 const qB = new THREE.Quaternion(), tmpW = new V3(), camRay = new THREE.Raycaster(); camRay.layers.enable(HIDDEN);
-let hinted = false;
+let hinted = false, lastFurnHint = null;
 function camWalls() {   // the walls near you that the camera shouldn't see through
   if (P.body === homePlot.body && bodyToVilla(P.p, tmp3).distanceTo(new V3(8, P.p.y, 8)) < 16) return villaCam;
   { const o = toOrig(BIG.high, P.p, tmpO); if (o && o.x > -6 && o.x < 46 && o.z < -26 && o.z > -112) return CAM_MESHES; }
@@ -3990,7 +3990,7 @@ function step(dt, t) {
   }
   const nowIn = !travel && roomFaceOf() >= 0;
   if (nowIn !== inRoom) {
-    inRoom = nowIn; document.body.classList.toggle('in-room', inRoom); $('decor').hidden = !inRoom;
+    inRoom = nowIn; document.body.classList.toggle('in-room', inRoom); $('decor').hidden = true;
     if (inRoom) { closePanels(); P.fly = false; $('btnFly').setAttribute('aria-pressed', false); document.body.classList.remove('flying'); buildDecorButtons(); if (!hinted) { hinted = true; hintRoom(); } }
     else setHolding(null);
   }
@@ -4060,10 +4060,11 @@ function step(dt, t) {
   animatePortals(t); checkPortals(dt);
   if (FOAM && !reduceMotion) { const w = Math.sin(t * 1.1); FOAM.material.opacity = .3 + w * .16; }
   // the Academy's armillary, stars and floating lab things turn, as on its own page
-  stepFlipStairs();
   animateCity(dt, t); clock_dt = dt; animateCars(t); stepFolk(dt, t); stepCouncil(dt, t);
-  if (chat) { const w = chat.who, wp = w.kind === 'council' ? w.g.position : w.rig.root.position; if (w.body !== P.body || Math.hypot(P.p.x - wp.x, P.p.z - wp.z) > 4.5) endChat(); }
-  if (!chat && !driving && !riding && playing && !travel && !inRoom) { const w = chatNear(); if (w && w !== lastChatHint) toast(`${isTouch ? 'Tap E' : 'Press E'} to chat with ${(w.kind === 'council' ? w.role : w.f.role).replace(/^A /, 'a ').replace(/^The /, 'the ')}`, 2.6); lastChatHint = w; }
+  if (chat) { const w = chat.who, wp = w.kind === 'council' ? w.g.position : w.kind === 'cast' ? w.pos : w.rig.root.position; if (w.body !== P.body || Math.hypot(P.p.x - wp.x, P.p.z - wp.z) > 4.5) endChat(); }
+  carryHeld(t);
+  if (inRoom && !holding && !sleeping) { const n = furnitureNear(); if (n && n !== lastFurnHint) toast(`${isTouch ? 'Tap' : 'Press'} E to float the ${FURN[n.t].name.toLowerCase()}${n.t === 'bed' ? (isTouch ? ', or Zz to sleep in it' : ', or Z to sleep in it') : ''}`, 2.4); lastFurnHint = n; } else if (!inRoom) lastFurnHint = null;
+  if (!chat && !driving && !riding && playing && !travel && !inRoom) { const w = chatNear(); if (w && w !== lastChatHint) toast(`${isTouch ? 'Tap E' : 'Press E'} to chat with ${(w.role || w.f.role).replace(/^A /, 'a ').replace(/^The /, 'the ')}`, 2.6); lastChatHint = w; }
   if (MS_ORB && MS_ORB.getWorldPosition(tmpO).distanceTo(camera.position) < 140) {
     MS_SPIN.forEach(o => { o.rotation.y += dt * .35; o.children[1].rotation.y -= dt * .6; });
     MS_ORB.position.y = 2.3 + Math.sin(t * 1.3) * .35; MS_ORB.rotation.y += dt * .5;
@@ -4167,12 +4168,23 @@ dispQ.copy(bodyQ(town));
   const SPOTS = { academy: bigDest('high', 20, 0, -24, 0), arcade: { body: town, x: 14, y: .13, z: 48, yaw: Math.PI }, beach: { body: town, x: -48, y: -10.5, z: 140, yaw: Math.PI / 2 } };
   if (SPOTS[at]) { const s = SPOTS[at]; P.body = s.body; P.p.set(s.x, s.y, s.z); P.yaw = P.face = s.yaw; dispQ.copy(bodyQ(s.body)); }
 }
+// the two modes: Creator shows only Your World (the town is still there, out of sight, but you never see it);
+// Adventure never shows Your World
+if (CREATOR) {
+  const keep = new Set([sky, hemi, sun, sun.target, playerFrame, YOURS.group, camera]);
+  scene.children.forEach(o => { if (!keep.has(o) && !o.isLight) o.visible = false; });
+  P.body = YOURS; P.p.set(YOURS.spawn.x, 0, YOURS.spawn.z); P.yaw = P.face = YOURS.spawn.yaw; dispQ.copy(bodyQ(YOURS));
+  document.body.classList.add('creator'); mapOn = false;
+} else YOURS.group.visible = false;
+$('btnSwitch').firstChild.textContent = CREATOR ? 'Adventure ' : 'Creator ';
+$('btnSwitch').addEventListener('click', () => { persist(); location.search = CREATOR ? '?play' : '?play&mode=creator'; });
 function begin() {
   playing = true; document.body.classList.add('playing'); $('intro').hidden = true; canvas.focus?.();
   const game = PORTALS.find(Pt => Pt.game === params.get('game'));
   if (params.has('room')) enterRoom();
   else if (game) playGame(game);
   else if (params.get('drive')) { const c = cars.find(c => c.id === params.get('drive')); if (c) { P.body = c.body; P.p.copy(c.p); enterCar(c); } }   // ?game=skyline, tube, orbit, skyfall or cube opens that game straight away
+  else if (CREATOR) { setBuilder(true); toast(`Creator mode: this is Your World, upside down and all yours. Pick a piece and ${isTouch ? 'tap' : 'click'} where it goes; N to walk round it`, 6); }
   else toast("You're outside Arduan's house. Walk in the front door (his room is upstairs), T floats you anywhere, B moves his house", 5.5);
 }
 $('go').addEventListener('click', begin);
@@ -4185,7 +4197,8 @@ $('loading').hidden = true; $('go').hidden = false;
 { const title = $('title');
   const open = () => { if (title.hidden) return; title.hidden = true; removeEventListener('keydown', key); $('go').focus?.(); };
   const key = e => { if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); open(); } };
-  LOAD.set(1, 'Ready'); $('titleLoad').hidden = true; $('titleGo').hidden = false; $('titleGo').addEventListener('click', open); addEventListener('keydown', key);
+  LOAD.set(1, 'Ready'); $('titleLoad').hidden = true; $('titleGo').hidden = false; $('titleCreator').hidden = false;
+  $('titleGo').addEventListener('click', () => CREATOR ? (location.search = '') : open()); $('titleCreator').addEventListener('click', () => CREATOR ? open() : (location.search = '?mode=creator')); addEventListener('keydown', key);
   if (params.has('play')) title.hidden = true; }
 if (params.has('play')) begin();
 window.GravityTown = { buildClick, buildHover, setBuilder, get built() { return built; }, shareCode, loadCode, roofPlot, autoFloat, folk, watchers, act, press, get chat() { return chat; }, ride, hopOff, takeWheel, get riding() { return riding; }, toggleCarFlight, flipRoom, cars, enterCar, exitCar, get driving() { return driving; }, PORTALS, playGame, MOVERS, flyMover, get flight() { return flight; }, get inGame() { return inGame; }, renderer, P, bodies, plots, furniture, floatTo, moveHouseTo, enterRoom, leaveRoom, setFace, villaToBody, roomFaceOf, get homePlot() { return homePlot; }, get inRoom() { return inRoom; }, get travel() { return travel; } };

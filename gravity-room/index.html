@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="arcade.css">
 </head>
 <body>
-  <canvas id="view" aria-label="A 3D model of the town: the High School and the Middle School, the café with its glass terrace, the Skyfall Arcade, rows of houses with Arduan's family house among them, Lilith and Brayden's mansion, Mr. Walker's apartments and the boardwalk, with gravity cities floating all around it at every angle"></canvas>
+  <canvas id="view" aria-label="A 3D model of the town: the High School and the Middle School, the café with its balcony, the Skyfall Arcade, rows of houses with Arduan's family house among them, Lilith and Brayden's mansion, Mr. Walker's apartments and the boardwalk, with gravity cities floating all around it at every angle"></canvas>
 
   <div class="top">
     <a class="pill back" href="../index.html">← All realms</a>
@@ -21,7 +21,8 @@
   </div>
   <div class="tools" role="toolbar" aria-label="Town controls">
     <button class="pill" id="btnWho" type="button">Playing: Arduan</button>
-    <button class="pill mode" id="btnMode" type="button" aria-pressed="false">Explore mode <kbd>N</kbd></button>
+    <button class="pill mode" id="btnMode" type="button" aria-pressed="false">Walking round <kbd>N</kbd></button>
+    <button class="pill switch" id="btnSwitch" type="button">Creator <span aria-hidden="true">✦</span></button>
     <button class="pill float" id="btnTravel" type="button" aria-pressed="false">Float to… <kbd>T</kbd></button>
     <button class="pill" id="btnMove" type="button" aria-pressed="false">Float a building <kbd>B</kbd></button>
     <button class="pill" id="btnPockets" type="button" aria-pressed="false">Pockets <kbd>P</kbd></button>
@@ -49,8 +50,8 @@
 
   <!-- builder mode: pick a piece and click where it goes -->
   <section class="panel build" id="build" hidden aria-labelledby="buildTitle">
-    <header><h2 id="buildTitle">Builder mode</h2><button class="x" type="button" id="btnBuildX" aria-label="Back to explore mode">✕</button></header>
-    <p class="panel-note">Pick a piece, then click the ground, a roof or something you built to put it there. Build anywhere, or float to Your World (<kbd>T</kbd>) and build a whole upside-down town for people to explore.</p>
+    <header><h2 id="buildTitle">Creator mode</h2><button class="x" type="button" id="btnBuildX" aria-label="Stop building and walk round">✕</button></header>
+    <p class="panel-note">Build a whole upside-down world for people to explore. Pick a piece, then click the ground, a roof or something you built to put it there. <kbd>N</kbd> puts the tools away so you can walk round it.</p>
     <div class="decor-add" id="buildPieces"></div>
     <div class="decor-row">
       <button class="pill" id="btnRot" type="button">Turn it <kbd>R</kbd></button>
@@ -78,17 +79,17 @@
     <button class="pill" id="chatNext" type="button">Next <kbd>E</kbd></button>
   </section>
 
-  <!-- Arduan's room: move the furniture onto any wall, the ceiling or the floor -->
+  <!-- Arduan's room: B opens this list to add a new piece; moving furniture is walk up, E, carry, E -->
   <section class="panel decor" id="decor" hidden aria-labelledby="decorTitle">
-    <header><h2 id="decorTitle">Arduan's room</h2></header>
-    <p class="panel-note" id="decorHint">Click a piece of furniture to pick it up, then click the floor, a wall or the ceiling to put it there. Get crazy!</p>
+    <header><h2 id="decorTitle">Add furniture</h2><button class="x" type="button" aria-label="Close" onclick="this.closest('section').hidden = true">✕</button></header>
+    <p class="panel-note" id="decorHint">Pick something to add. It floats in front of you: walk it where you want it and press E to set it down.</p>
     <div class="decor-add" id="decorAdd"></div>
     <div class="decor-row">
       <button class="pill" id="btnRotate" type="button">Turn it <kbd>R</kbd></button>
       <button class="pill" id="btnDrop" type="button">Put it away</button>
       <button class="pill" id="btnFlip" type="button">Flip gravity <kbd>G</kbd></button>
       <button class="pill" id="btnFlipRoom" type="button">Flip the room <kbd>V</kbd></button>
-      <button class="pill" id="btnSleep" type="button">Sleep <kbd>E</kbd></button>
+      <button class="pill" id="btnSleep" type="button">Sleep <kbd>Z</kbd></button>
     </div>
     <div class="decor-row">
       <button class="pill" id="btnLeave" type="button">← Go back outside</button>
@@ -98,7 +99,9 @@
   <div class="stick" id="stick" aria-hidden="true"><i></i></div>
   <div class="tbtns">
     <button class="tb down" data-hold="down" type="button" aria-label="Fly down">▼</button>
-    <button class="tb act" data-tap="e" type="button" aria-label="Go in, sleep or use">E</button>
+    <button class="tb act" data-tap="e" type="button" aria-label="Use, or float furniture">E</button>
+    <button class="tb sleep" data-tap="z" type="button" aria-label="Sleep in the bed">Zz</button>
+    <button class="tb sleep" data-tap="b" type="button" aria-label="Add furniture">+</button>
     <button class="tb float" data-tap="t" type="button" aria-label="Float to another place">⇅</button>
     <button class="tb carfly" data-tap="v" type="button" aria-label="Fold the wheels and fly, or land as a road car">✈</button>
     <button class="tb ridewheel" data-tap="q" type="button" aria-label="Take the wheel">Q</button>
@@ -112,7 +115,7 @@
       <p class="title-status" id="titleStatus" role="status">Turning the city upside down…</p>
       <div class="title-bar" role="progressbar" aria-label="Loading Gravity Thief" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="titleBarWrap"><i id="titleBar"></i></div>
     </div>
-    <button class="title-go" id="titleGo" type="button" hidden><span class="long">Step into the city</span><span class="short">Play</span> ▶</button>
+    <div class="title-modes"><button class="title-go creator" id="titleCreator" type="button" hidden>Creator ✦</button><button class="title-go" id="titleGo" type="button" hidden><span class="long">Adventure: step into the city</span><span class="short">Adventure</span> ▶</button></div>
     <a class="title-classic" href="classic.html">Play the 2D classic</a>
   </section>
 
@@ -120,10 +123,11 @@
     <div class="card">
       <p class="kicker">Gravity Thief · 3D</p>
       <h1 id="introTitle">The Town</h1>
-      <p>The High School and the Middle School up on the top street (walk into its glass rotunda, and out the back to the courtyard and its gravity fountain), the tall buildings between them and the café: a terrace upstairs behind black fins under a glass awning, a tall white block beside it, and a rounded glass corner on the street. Street after street of houses below, every one with real doors and windows: Arduan's family house, Taytum's, Daire's, Ihro's and Gunner's, the tennis courts, and Lilith and Brayden's mansion at the far end. Out west, Mr. Walker's apartment building stands at the end of second street, by the boardwalk along the cliff, and the boardwalk runs down to the beach.</p>
+      <p>The High School and the Middle School up on the top street (walk into its glass rotunda, and out the back to the courtyard and its gravity fountain), the tall buildings between them and the café: rounded corners, the door and a long window downstairs, and upstairs a balcony right along the front, a terrace under a sloping glass awning and a room with a long window and a rounded roof. Street after street of houses below, every one with real doors and windows: Arduan's family house, Taytum's, Daire's, Ihro's and Gunner's, the tennis courts, and Lilith and Brayden's mansion at the far end. Out west, Mr. Walker's apartment building stands at the end of second street, by the boardwalk along the cliff, and the boardwalk runs down to the beach.</p>
       <p><b>Every game is in here.</b> In the park, the Skyfall Arcade is a glass hall of little holographic cabinets: Skyfall, Skyline Sprint, Gravity Cube, Orbit Hop and the Gravity Tube, each one's screen playing its game. Walk up and press <kbd>E</kbd> to play, and you step back out in front of the cabinet when you're done. The Gravity Tube still waits at the end of the High School's atrium too.</p>
-      <p><b>People walk the streets.</b> Stop anyone on the pavement and they'll tell you about their day, what to do, something they love, or a hint about where to explore, and sometimes they hand you something wacky for your Pockets (<kbd>P</kbd>). Some of the figures watching from the corners belong to the Council, who have been keeping an eye on Arduan.</p>
+      <p><b>Chat with anyone.</b> Stop people walking the streets, or Arduan's family and friends (Lucio, Day, Lilith, Brayden, even the cat), and press <kbd>E</kbd>. They'll tell you about their day, what to do, something they love, or a hint about where to explore, and sometimes they hand you something wacky for your Pockets (<kbd>P</kbd>). High over Arduan's house floats the Council's grand white building, where people in white and aqua uniforms watch the town, and Arduan most of all.</p>
       <p><b>Cars fly.</b> Every car folds its wheels and flies, or lands and drives on the road (<kbd>V</kbd>). Skybuses and Glider vans run a loop round town: step on with <kbd>E</kbd> to ride, <kbd>E</kbd> again to hop off at a stop, or <kbd>Q</kbd> to take the wheel.</p>
+      <p><b>Creator mode</b> is a game of its own: choose it on the title screen (or the Creator button) to build your own upside-down world for people to explore. Nothing you build there shows up in town.</p>
       <p>Look up and all around: gravity cities hang at every angle. Upside down, left, right and on both diagonals, each with its own ground. Float to any of them and the world turns with you.</p>
       <p class="arcade-note"><b>Buildings float:</b> move them onto any free plot, even a floating one, the ceiling of the upside-down city or the roof of another building, or let one float off to a spot on its own. Walk in the front door and up the stairs to his room, where his furniture floats too: put the bed on the wall and sleep on it, or flip the whole room upside down (<kbd>V</kbd>). The High School's doors are open as well, and so are Lilith and Brayden's mansion (up to their rooms and the glass pavilion on the roof) and Mr. Walker's apartments (stairs or the lift, <kbd>E</kbd>, up to his flat, 2A).</p>
       <p class="pick-label">Who's walking?</p>
@@ -138,14 +142,13 @@
       <ul class="keys">
         <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: walk · hold <kbd>Shift</kbd> to run · <kbd>Space</kbd> jump</li>
         <li>Drag the mouse to look around · scroll to zoom</li>
-        <li><kbd>T</kbd> float to another place: a landmark, the Skyfall Arcade, a floating plot, a gravity city or Your World</li>
+        <li><kbd>T</kbd> float to another place: a landmark, the Skyfall Arcade, the Council, a floating plot or a gravity city</li>
         <li><kbd>E</kbd> talk to someone walking by, play a cabinet, or get in a car · <kbd>P</kbd> your pockets · <kbd>V</kbd> fly or land the car</li>
-        <li><kbd>N</kbd> builder mode: build your own upside-down world for people to explore, with Flip Stairs that turn you upside down halfway up · <kbd>R</kbd> turns a piece · <kbd>X</kbd> eraser</li>
         <li><kbd>B</kbd> float a building · walk in Arduan's front door; his room is upstairs, on the right</li>
-        <li>In his room: <kbd>G</kbd> makes the wall you're looking at your floor · <kbd>R</kbd> turns what you're holding</li>
+        <li>In his room: walk up to furniture and press <kbd>E</kbd> to float it, carry it anywhere, <kbd>E</kbd> again to set it down · <kbd>R</kbd> turns it · <kbd>G</kbd> makes the wall you're looking at your floor · <kbd>Z</kbd> sleep in the bed · <kbd>B</kbd> add furniture</li>
         <li><kbd>F</kbd> fly (<kbd>Space</kbd> up, <kbd>Shift</kbd> down) · <kbd>G</kbd> low gravity · <kbd>Tab</kbd> switch · <kbd>M</kbd> map</li>
       </ul>
-      <p class="touch-help">Drag the left side to walk, the right side to look. ▲ jumps, E goes in (or sleeps), ⇅ floats you somewhere else. Tap furniture to pick it up, then tap a wall to put it there. In a car, ✈ flies or lands it; on a bus, Q takes the wheel.</p>
+      <p class="touch-help">Drag the left side to walk, the right side to look. ▲ jumps, E talks, plays or gets in a car, ⇅ floats you somewhere else. In Arduan's room, walk up to furniture and tap E to float it, carry it anywhere, and tap E again to set it down; Zz sleeps in the bed and + adds furniture. In a car, ✈ flies or lands it; on a bus, Q takes the wheel.</p>
       <p class="loading" id="loading" role="status">Building the town…</p>
       <button class="go" id="go" type="button" hidden>Step into town ▶</button>
     </div>
