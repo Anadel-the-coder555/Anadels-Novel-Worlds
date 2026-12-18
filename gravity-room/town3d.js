@@ -2337,14 +2337,19 @@ function driveStep(dt, t, ix, iz) {
   if (c.v > top) c.v += (top - c.v) * damp(dt, 1.2);   // let go of the boost: it eases back down
   c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), (Math.abs(iz) > .05 ? .8 : 2.6 + .0035 * c.v * c.v) * dt);   // rolling and the air
   if (!K.hover && spaceDown) { handbrake = true; braking = true; c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 16 * dt); }
-  // the steering: quicker at low speed, gentler at high speed; it turns the way you're rolling
-  c.steer += (-ix - c.steer) * damp(dt, 7);
-  const sp = Math.abs(c.v), grip = clamp(sp / 4, 0, 1) / (1 + sp / 45) * (handbrake ? 1.7 : 1);
-  c.h += c.steer * K.turn * grip * Math.sign(c.v) * dt;
+  // the steering: it turns the way you're rolling. Wheels bite almost at once and still corner tightly at speed;
+  // the Halo eases into its turns and out of them, so it glides instead of twitching
+  const sp = Math.abs(c.v);
+  c.steer += (-ix - c.steer) * damp(dt, K.hover ? (ix ? 3.2 : 4.5) : (ix ? 9 : 12));
+  const grip = K.hover
+    ? (.35 + .65 * clamp(sp / 6, 0, 1)) / (1 + sp / 60)   // it can turn on the spot, like a drone
+    : clamp(sp / 1.5, 0, 1) / (1 + sp / 80) * (handbrake ? 1.6 : 1);
+  c.h += c.steer * K.turn * grip * (K.hover && sp < .5 ? 1 : Math.sign(c.v)) * dt;
   // the Halo: Space lifts, C sinks; it never goes below what's under it (or the waves)
   if (K.hover) {
     const up = spaceDown, dn = keys.has('c') || keys.has('x') || hold.has('down');
-    c.alt = clamp(c.alt + ((up ? 9 : 0) - (dn ? 9 : 0)) * dt, SEA_Y, 90);
+    c.vy += (((up ? 8 : 0) - (dn ? 8 : 0)) - c.vy) * damp(dt, 3);   // it rises and sinks smoothly, not in jerks
+    c.alt = clamp(c.alt + c.vy * dt, SEA_Y, 90);
   }
   // move, in small steps, bumping off walls
   const n = Math.max(1, Math.ceil(Math.abs(c.v) * dt / .3)), h = dt / n, fx = -Math.sin(c.h), fz = -Math.cos(c.h);
@@ -2353,7 +2358,7 @@ function driveStep(dt, t, ix, iz) {
     c.p.x += fx * c.v * h; c.p.z += fz * c.v * h;
     hit = Math.max(hit, collideCar(c));
     const fl = carFloor(c);
-    if (K.hover) { c.alt = Math.max(c.alt, fl); c.p.y += (c.alt - c.p.y) * damp(h, 5); if (c.p.y < fl) c.p.y = fl; }
+    if (K.hover) { c.alt = Math.max(c.alt, fl); c.p.y += (c.alt - c.p.y) * damp(h, 2.5); if (c.p.y < fl) c.p.y = fl; }
     else if (Number.isFinite(fl) && fl >= c.p.y - .02) { c.p.y = fl; c.vy = 0; }   // on the ground (and up kerbs)
     else { c.vy -= 24 * h; c.p.y += c.vy * h; if (Number.isFinite(fl) && c.p.y <= fl) { c.p.y = fl; c.vy = 0; } }
   }
@@ -2371,15 +2376,15 @@ function driveStep(dt, t, ix, iz) {
   }
   // the car leans out on corners, dips its nose under braking; the Halo banks into its turns like a plane
   const acc = (c.v - v0) / Math.max(dt, 1e-3), turnRate = c.steer * grip * c.v;
-  c.roll += ((K.hover ? clamp(turnRate * .02, -.32, .32) : clamp(-turnRate * .006, -.05, .05)) - c.roll) * damp(dt, 6);
-  c.pitch += ((K.hover ? clamp(-c.v * .004, -.12, .12) - (c.alt - c.p.y) * .01 : clamp(acc * .004, -.05, .04)) - c.pitch) * damp(dt, 6);
+  c.roll += ((K.hover ? clamp(turnRate * .008, -.16, .16) : clamp(-turnRate * .005, -.04, .04)) - c.roll) * damp(dt, K.hover ? 3 : 6);
+  c.pitch += ((K.hover ? clamp(-c.v * .002, -.06, .06) - clamp(c.vy * .012, -.08, .08) : clamp(acc * .004, -.05, .04)) - c.pitch) * damp(dt, K.hover ? 3 : 6);
   c.wheels.forEach(w => { w.spin.rotation.x -= c.v * dt / K.wheelR; if (w.front) w.g.rotation.y = c.steer * .42; });
   placeCar(c, t);
   const lit = braking ? 'brake' : 'on';
   if (lit !== c.lit) { setLights(c, true, braking); c.lit = lit; }
   // you are where the car is; the camera swings round behind it as it goes, unless you're looking about
   P.p.copy(c.p); P.v.set(0, 0, 0); P.face = c.h; P.speed = 0; P.grounded = true;
-  if (look.size === 0 && sp > 1.5) P.yaw += angDiff(c.h - P.yaw) * damp(dt, c.v < 0 ? .6 : 2.4);
+  if (look.size === 0 && (sp > 1.5 || K.hover)) P.yaw += angDiff(c.h - P.yaw) * damp(dt, c.v < 0 ? .6 : K.hover ? 2.6 : 4);
   $('speedo').firstChild.textContent = Math.round(sp * 3.6);
 }
 function animateCars(t) {   // the parked Halos bob on their lift rings

@@ -20,19 +20,19 @@ export const CAR_KINDS = {
   aurora: { name: 'the Aurora', L: 4.7, W: 1.96, wheelR: .36, wheelX: [-1.45, 1.42], clear: .2, paint: 0xf2f1ec, accent: 0xffcf7a, trim: 0x1d2228,
     top: [[2.35, .62], [2.05, .78], [1.2, .9], [.4, .94], [-1.2, .96], [-2.1, .92], [-2.35, .8]],   // the body: nose to tail, along its top
     glass: [[1.05, .9], [.35, 1.3], [-.35, 1.4], [-1.25, 1.32], [-2.0, .96]], glassW: .86,   // the cabin, nose to tail, over the belt
-    max: 34, boost: 50, accel: 13, turn: 1.9, seat: [-.38, .42, .05] },
+    max: 34, boost: 50, accel: 13, turn: 2.5, seat: [-.38, .42, .05] },
   vega: { name: 'the Vega GT', L: 4.6, W: 2.06, wheelR: .37, wheelX: [-1.5, 1.38], clear: .14, paint: 0xd9ad52, accent: 0x7fe6ff, trim: 0x111316, metal: .85,
     top: [[2.3, .42], [1.9, .62], [1.1, .76], [.2, .84], [-1.2, .9], [-1.9, .9], [-2.3, .78]],
     glass: [[.95, .8], [.2, 1.16], [-.6, 1.24], [-1.5, .94]], glassW: .8,
-    max: 44, boost: 66, accel: 19, turn: 2.0, seat: [-.36, .36, .15], spoiler: true },
+    max: 44, boost: 66, accel: 19, turn: 2.6, seat: [-.36, .36, .15], spoiler: true },
   terra: { name: 'the Terra', L: 4.9, W: 2.06, wheelR: .42, wheelX: [-1.5, 1.5], clear: .27, paint: 0x8fa58a, accent: 0xbff3ff, trim: 0x2a2f2c,
     top: [[2.45, .78], [2.15, 1.0], [1.4, 1.1], [.6, 1.12], [-1.5, 1.14], [-2.3, 1.1], [-2.45, .95]],
     glass: [[1.3, 1.08], [.6, 1.6], [-.2, 1.7], [-1.9, 1.66], [-2.3, 1.14]], glassW: .9,
-    max: 30, boost: 44, accel: 11, turn: 1.75, seat: [-.4, .58, .05], rails: true },
+    max: 30, boost: 44, accel: 11, turn: 2.3, seat: [-.4, .58, .05], rails: true },
   halo: { name: 'the Halo', L: 4.3, W: 2.0, wheelR: 0, wheelX: [], clear: .36, paint: 0x1f3a5f, accent: 0x8ff5ff, trim: 0xe9eef4,
     top: [[2.15, .72], [1.8, .9], [1.0, 1.0], [.2, 1.02], [-1.2, 1.02], [-1.95, .94], [-2.15, .78]],
     glass: [[1.25, .98], [.5, 1.46], [-.3, 1.56], [-1.2, 1.44], [-1.75, 1.0]], glassW: .84,
-    max: 38, boost: 58, accel: 14, turn: 2.1, seat: [-.36, .54, .05], hover: true },
+    max: 38, boost: 58, accel: 14, turn: 1.8, seat: [-.36, .54, .05], hover: true },
 };
 
 const mats = new Map();
