@@ -1,6 +1,7 @@
-// Gravity Thief · Celedonia, the town in 3D.
+// Gravity Thief, the town in 3D.
 // Built from Anadel's notebook map. The top street: the High School, two tall buildings, the Middle School, the
-// café (black and white outside, two chairs and a table by the front window inside) and the ice skating rink. Below it, street
+// café (from the notebook sketch: a terrace upstairs behind black fins under a glass awning, a tall white block beside it,
+// a rounded glass corner on the street, and a table by the front window inside) and the ice skating rink. Below it, street
 // after street of houses: Arduan's and Taytum's (the starred ones), the tennis courts, and Lilith and Brayden's
 // three-story mansion at the bottom right. Off the west end, a long boardwalk over the sea to Mr. Walker's
 // blue-and-white apartment building. The mansion and the apartments are walk-in, built with the family house's kit
@@ -14,11 +15,12 @@
 // Arduan's house floats: there's only one, the real family house (built by villa.js), in sage green, and
 // you move it yourself onto any free plot, anywhere. Walk in the front door and up the stairs to his room, where the
 // furniture floats too: put the bed on the wall or the ceiling, turn that surface into your floor, and sleep on it.
-// The High School on the map is Celedonia Academy, the real one (built by academy.js).
-// The Middle School is the Academy's little sister: a glass rotunda lobby you can walk into, and classroom wings
+// The High School on the map is the real one (built by academy.js).
+// The Middle School is the High School's little sister: a glass rotunda lobby you can walk into, and classroom wings
 // with coloured fins round a courtyard behind it.
-// It's the one 3D world: every game is inside it, through the portals of the Gravity Arcade in the park and the
-// Gravity Tube's at the end of the Academy atrium.
+// It's the one 3D world: every game is inside it, on the holographic cabinets of the Skyfall Arcade in the park and the
+// Gravity Tube's portal at the end of the High School atrium. People walk the streets and chat (chat3d.js), the Council
+// watches Arduan, every car flies, buses and vans run a loop, and builder mode (N) makes Your World, an upside-down town.
 //
 // Every walkable place is a "body": a group with its own position and turn, and its own ground, walls and plots in
 // its own coordinates, where down is always -y. You walk in your body's coordinates, so walking on a wall city is
@@ -26,7 +28,8 @@
 // page), y is up.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { LOOKS, makeRig, pose, canvasTex, nameTag } from './cast3d.js';
+import { LOOKS, makeRig, makeHuman, pose, canvasTex, nameTag } from './cast3d.js';
+import { FOLK, ITEMS, folkChat, councilChat } from './chat3d.js';
 import { SpriteBody, PHOTO_SHEETS } from './sprite3d.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -35,7 +38,7 @@ import './race3d.js';   // the two races (window.GravityRace), through portals i
 import './arcade3d.js';   // the Gravity Arcade's three games (window.GravityArcade), through portals in the park
 import { buildAcademy, COL as ACADEMY_COL, CAM as ACADEMY_CAM, SPIN as ACADEMY_SPIN, MT as ACAD_MT, T as ACAD_T, STARS as ACAD_STARS, lockerTex as ACAD_lockerTex } from './academy.js';
 import { buildMansion as kitMansion, buildApartments as kitApartments, MAN, APT } from './estates.js';
-import { buildCar, setLights } from './cars3d.js';
+import { buildCar, setLights, setFlight } from './cars3d.js';
 
 const TAU = Math.PI * 2, V3 = THREE.Vector3, V2 = THREE.Vector2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -662,7 +665,7 @@ function extent(m) {
   if (m.hw == null) { m.hw = Math.max(...m.local.map(b => Math.max(-b.x0, b.x1))); m.hd = Math.max(...m.local.map(b => Math.max(-b.z0, b.z1))); }
   return m;
 }
-const fits = (m, p) => m.size === 'huge' || p.size === 'huge' ? p.size !== 'small' && extent(m).hw <= p.hw + .5 && m.hd <= p.hd + .5 : m.size === 'small' || p.size !== 'small';
+const fits = (m, p) => p.on ? m !== p.on : m.size === 'huge' || p.size === 'huge' ? p.size !== 'small' && extent(m).hw <= p.hw + .5 && m.hd <= p.hd + .5 : m.size === 'small' || p.size !== 'small';
 function liftMover(m) {
   if (!m.plot) return;
   const b = m.plot.body, gone = new Set(m.solids), goneW = new Set(m.walkS);
@@ -672,31 +675,43 @@ function liftMover(m) {
 function setMover(m, p) {
   liftMover(m);
   m.plot = p; p.taken = m;
-  p.body.group.add(m.g); m.g.position.set(p.x, 0, p.z); m.g.quaternion.setFromAxisAngle(new V3(0, 1, 0), p.rot); m.g.updateMatrixWorld(true);
+  const py = p.y || 0;
+  p.body.group.add(m.g); m.g.position.set(p.x, py, p.z); m.g.quaternion.setFromAxisAngle(new V3(0, 1, 0), p.rot); m.g.updateMatrixWorld(true);
   const a = new V3(), c = new V3(), up = new V3(0, 1, 0);
   const turn = bx => { a.set(bx.x0, 0, bx.z0).applyAxisAngle(up, p.rot); c.set(bx.x1, 0, bx.z1).applyAxisAngle(up, p.rot); return [p.x + Math.min(a.x, c.x), p.x + Math.max(a.x, c.x), p.z + Math.min(a.z, c.z), p.z + Math.max(a.z, c.z)]; };
-  m.solids = m.local.map(bx => solid(p.body, ...turn(bx), bx.y0, bx.y1, m.id));
-  m.walkS = m.walks.map(w => { const [x0, x1, z0, z1] = turn(w), s = { x0, x1, z0, z1, y: w.y }; p.body.walk.push(s); return s; });
+  m.solids = m.local.map(bx => solid(p.body, ...turn(bx), bx.y0 + py, bx.y1 + py, m.id));
+  m.walkS = m.walks.map(w => { const [x0, x1, z0, z1] = turn(w), s = { x0, x1, z0, z1, y: w.y + py }; p.body.walk.push(s); return s; });
   if (m.onPlace) m.onPlace(p);
 }
 // A big place's own town coordinates (where it was first built) ⇄ the coordinates of the body it stands on now.
 // toOrig gives null when you aren't on its body (or it's in the air).
 function toOrig(m, v, out = new V3()) {
   const p = m.plot; if (!p || P.body !== p.body) return null;
-  return out.set(v.x - p.x, v.y, v.z - p.z).applyAxisAngle(UP, -p.rot).add(new V3(m.ox, 0, m.oz));
+  return out.set(v.x - p.x, v.y - (p.y || 0), v.z - p.z).applyAxisAngle(UP, -p.rot).add(new V3(m.ox, 0, m.oz));
 }
-function fromOrig(m, x, y, z, out = new V3()) { const p = m.plot; return out.set(x - m.ox, y, z - m.oz).applyAxisAngle(UP, p.rot).add(new V3(p.x, 0, p.z)); }
+function fromOrig(m, x, y, z, out = new V3()) { const p = m.plot; return out.set(x - m.ox, y, z - m.oz).applyAxisAngle(UP, p.rot).add(new V3(p.x, p.y || 0, p.z)); }
+// Stacking: any building can float onto the roof of another. A roof is a plot of its own, made when it's wanted, on
+// the same body as the building under it and as high as its top. Nothing can float out from under something stacked
+// on it: float the top one off first.
+const topOf = m => Math.max(m.top || 0, ...m.local.map(b => b.y1));
+function roofPlot(base) {
+  const p = base.plot; if (!p) return null;
+  const r = base.roof ||= { id: 'roof:' + base.id, on: base, size: 'roof', taken: null, label: 'On top of ' + base.name.replace(/^The /, 'the ') };
+  return Object.assign(r, { body: p.body, x: p.x, z: p.z, rot: p.rot, y: (p.y || 0) + topOf(base) });
+}
+const stackedOn = m => MOVERS.find(o => o.plot && o.plot.on === m);
 // the flight: up off its lot, across in a long arc, and gently down onto the new plot, a ring of gold light under it
 let flight = null;
 const FLIGHT_GLOW = new THREE.MeshBasicMaterial({ color: 0xffd89a, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 function flyMover(m, p) {
   if (flight || p.taken || !fits(m, p) || (m.id === 'arduan' && inRoom)) return false;
+  { const top = stackedOn(m); if (top) { toast(`${top.name} ${verb(top, 'is', 'are')} sitting on top of ${m.name.replace(/^The /, 'the ')}. Float ${verb(top, 'it', 'them')} off first`, 4); return false; } }
   scene.updateMatrixWorld();
   const p0 = m.g.getWorldPosition(new V3()), q0 = m.g.getWorldQuaternion(new THREE.Quaternion());
   liftMover(m); scene.attach(m.g); p.taken = m;
   const bq = p.body.group.getWorldQuaternion(new THREE.Quaternion()), bp = p.body.group.getWorldPosition(new V3());
   const q1 = bq.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), p.rot));
-  const p1 = new V3(p.x, 0, p.z).applyQuaternion(bq).add(bp);
+  const p1 = new V3(p.x, p.y || 0, p.z).applyQuaternion(bq).add(bp);
   const up0 = new V3(0, 1, 0).applyQuaternion(q0), up1 = new V3(0, 1, 0).applyQuaternion(bq), D = p0.distanceTo(p1), H = 22 + D * .22;
   const r = (m.hw ? Math.hypot(m.hw, m.hd) * .8 : Math.max(...m.local.map(b => Math.max(Math.abs(b.x0), Math.abs(b.x1), Math.abs(b.z0), Math.abs(b.z1))))) * 1.05;
   const glow = new THREE.Mesh(new THREE.RingGeometry(r * .55, r, 64).rotateX(-Math.PI / 2), FLIGHT_GLOW); glow.position.y = -.4; m.g.add(glow);
@@ -887,38 +902,81 @@ function buildLand(G) {
   bould.castShadow = bould.receiveShadow = true; G.add(bould);
 }
 
-// ---------------------------------------------------------------- the game portals: every Gravity Thief game, inside the town
-// One world, with the games inside it. Four portals stand round the Gravity Arcade plaza in the park: the
-// Skyline Sprint race (race3d.js) and the three Gravity Arcade games (arcade3d.js). The Gravity Tube race glows at
-// the end of the Academy's atrium, as it always has. Walk into one to play; when you leave, you step back out of it.
+// ---------------------------------------------------------------- the Skyfall Arcade: every Gravity Thief game, inside the town
+// One world, with the games inside it. In the park stands the Skyfall Arcade, a glass hall under a floating white roof.
+// Inside, each game is its own little arcade machine: a dark cabinet with a holographic screen playing the game's
+// attract loop, a hologram of the game turning in the air above it, and a ring of light on the floor in front. Walk up
+// to one and press E to play: Skyline Sprint and the Gravity Tube (race3d.js), Orbit Hop, Skyfall and Gravity Cube
+// (arcade3d.js). The Gravity Tube's portal still glows at the end of the High School's atrium, as it always has.
 const ARCADE_C = { x: 14, z: 54 };
+const HALL = { x0: 3, x1: 25, z0: 44, z1: 64, H: 6.2, door: [12, 16] };
 const PORTALS = [
-  { game: 'skyline', name: 'Skyline Sprint', tag: 'SKYLINE SPRINT', a: 0x7ff6ff, b: 0xffd36b, x: 6.5, z: 47 },
-  { game: 'orbit', name: 'Orbit Hop', tag: '🌀 ORBIT HOP', a: 0x7fd6a0, b: 0x8fa8ff, x: 21.5, z: 47, arcade: true },
-  { game: 'skyfall', name: 'Skyfall', tag: '🌀 SKYFALL', a: 0xffb36b, b: 0xff8fb8, x: 6.5, z: 61, arcade: true },
-  { game: 'cube', name: 'Gravity Cube', tag: '🌀 GRAVITY CUBE', a: 0xff8fe6, b: 0xb48cff, x: 21.5, z: 61, arcade: true },
   { game: 'tube', name: 'Gravity Tube', tag: 'GRAVITY TUBE', a: 0xff5fd2, b: 0x9b6bff, x: 20, z: -94.1, y: .02, face: 0, in: 'high' },   // inside the High School: it floats with it
+  { game: 'skyfall', name: 'Skyfall', tag: 'SKYFALL', a: 0xffb36b, b: 0xff8fb8, x: 14, z: 62.2, face: Math.PI, arcade: true, cab: true },
+  { game: 'skyline', name: 'Skyline Sprint', tag: 'SKYLINE SPRINT', a: 0x7ff6ff, b: 0xffd36b, x: 8.5, z: 62.2, face: Math.PI, cab: true },
+  { game: 'cube', name: 'Gravity Cube', tag: 'GRAVITY CUBE', a: 0xff8fe6, b: 0xb48cff, x: 19.5, z: 62.2, face: Math.PI, arcade: true, cab: true },
+  { game: 'orbit', name: 'Orbit Hop', tag: 'ORBIT HOP', a: 0x7fd6a0, b: 0x8fa8ff, x: 4.8, z: 54, face: Math.PI / 2, arcade: true, cab: true },
+  { game: 'tube', name: 'Gravity Tube', tag: 'GRAVITY TUBE', a: 0xff5fd2, b: 0x9b6bff, x: 23.2, z: 54, face: -Math.PI / 2, cab: true },
 ];
+const hexOf = n => '#' + n.toString(16).padStart(6, '0');
 function swirlTex(a, b) {
-  const hex = n => '#' + n.toString(16).padStart(6, '0');
   return canvasTex(256, 256, (g) => {
     const rg = g.createRadialGradient(128, 128, 4, 128, 128, 128);
-    rg.addColorStop(0, 'rgba(255,255,255,.95)'); rg.addColorStop(.35, hex(a) + 'cc'); rg.addColorStop(.8, hex(b) + '88'); rg.addColorStop(1, hex(b) + '00');
+    rg.addColorStop(0, 'rgba(255,255,255,.95)'); rg.addColorStop(.35, hexOf(a) + 'cc'); rg.addColorStop(.8, hexOf(b) + '88'); rg.addColorStop(1, hexOf(b) + '00');
     g.fillStyle = rg; g.fillRect(0, 0, 256, 256);
     g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-    for (let i = 0; i < 7; i++) { g.strokeStyle = i % 2 ? 'rgba(255,255,255,.5)' : hex(a) + 'aa'; g.lineWidth = 7 - i * .6; g.beginPath(); for (let k = 0; k < 60; k++) { const u = k / 59, r = 10 + u * 110, th = i * .9 + u * 4.2; k ? g.lineTo(128 + Math.cos(th) * r, 128 + Math.sin(th) * r) : g.moveTo(128 + Math.cos(th) * r, 128 + Math.sin(th) * r); } g.stroke(); }
+    for (let i = 0; i < 7; i++) { g.strokeStyle = i % 2 ? 'rgba(255,255,255,.5)' : hexOf(a) + 'aa'; g.lineWidth = 7 - i * .6; g.beginPath(); for (let k = 0; k < 60; k++) { const u = k / 59, r = 10 + u * 110, th = i * .9 + u * 4.2; k ? g.lineTo(128 + Math.cos(th) * r, 128 + Math.sin(th) * r) : g.moveTo(128 + Math.cos(th) * r, 128 + Math.sin(th) * r); } g.stroke(); }
   });
 }
+// a cabinet's screen: the game's attract loop, drawn once on a tall canvas that scrolls (see animatePortals)
+function screenTex(Pt) {
+  const r = rng(Pt.x * 7 + Pt.z), A = hexOf(Pt.a), B = hexOf(Pt.b);
+  const t = canvasTex(256, 512, (g, w, h) => {
+    const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#0b0f24'); bg.addColorStop(.5, '#1a1240'); bg.addColorStop(1, '#0b0f24'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,255,${.2 + r() * .6})`; g.fillRect(r() * w, r() * h, 2, 2); }
+    g.lineWidth = 4; g.strokeStyle = A; g.fillStyle = B;
+    if (Pt.game === 'skyline') { for (let k = 0; k < 2; k++) for (let x = 0; x < w; x += 26) { const bh = 40 + r() * 120, y = k * 256 + 250 - bh; g.strokeRect(x + 3, y, 20, bh); } g.fillRect(0, 252, w, 4); g.fillRect(0, 508, w, 4); }
+    else if (Pt.game === 'orbit') { for (let k = 0; k < 6; k++) { const x = 40 + r() * 176, y = k * 86 + 40, rr = 14 + r() * 18; g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill(); g.beginPath(); g.ellipse(x, y, rr * 2, rr * .6, -.4, 0, TAU); g.stroke(); } }
+    else if (Pt.game === 'skyfall') { for (let k = 0; k < 26; k++) { const x = r() * w, y = r() * h, l = 20 + r() * 50; const gr = g.createLinearGradient(x, y - l, x, y); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, k % 2 ? A : B); g.strokeStyle = gr; g.beginPath(); g.moveTo(x, y - l); g.lineTo(x, y); g.stroke(); g.fillStyle = '#fff'; g.fillRect(x - 3, y - 3, 6, 6); } }
+    else if (Pt.game === 'cube') { for (let k = 0; k < 14; k++) { const x = 20 + r() * 200, y = r() * h, s = 18 + r() * 24; g.strokeStyle = k % 2 ? A : B; g.strokeRect(x, y, s, s); g.strokeRect(x + s * .3, y - s * .3, s, s); g.beginPath(); g.moveTo(x, y); g.lineTo(x + s * .3, y - s * .3); g.moveTo(x + s, y); g.lineTo(x + s * 1.3, y - s * .3); g.stroke(); } }
+    else { for (let k = 0; k < 8; k++) { g.strokeStyle = k % 2 ? A : B; g.beginPath(); g.ellipse(128, k * 64 + 32, 110 - (k % 4) * 20, 26, 0, 0, TAU); g.stroke(); } }
+  }, true);
+  return t;
+}
+function titleTex(Pt) {
+  return canvasTex(512, 128, (g, w, h) => {
+    g.font = '700 54px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.shadowColor = hexOf(Pt.a); g.shadowBlur = 18; g.fillStyle = '#ffffff'; g.fillText(Pt.tag, w / 2, h / 2);
+  });
+}
+const holoMat = (c, o = .5) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 function buildPortals() {
-  const G = town.group;
-  // the plaza: white stone in a ring of gold light, with the arcade's name over the middle
-  const plaza = new THREE.Mesh(new THREE.CircleGeometry(11.5, 64).rotateX(-Math.PI / 2), mat(0xefece6, { roughness: .3 })); plaza.position.set(ARCADE_C.x, .03, ARCADE_C.z); plaza.receiveShadow = true; G.add(plaza);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(11.5, .06, 6, 96), GLOW); rim.rotation.x = Math.PI / 2; rim.position.set(ARCADE_C.x, .05, ARCADE_C.z); G.add(rim);
-  sign(G, 'The Gravity Arcade', '#ffd36b', ARCADE_C.x, 6.5, ARCADE_C.z, 1.5);
-  for (let i = TREES.length - 1; i >= 0; i--) if (Math.hypot(TREES[i][0] - ARCADE_C.x, TREES[i][1] - ARCADE_C.z) < 13) TREES.splice(i, 1);
+  const G = town.group, { x0, x1, z0, z1, H } = HALL, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, [d0, d1] = HALL.door;
+  // the hall: a white plinth, glass walls on slim gold posts, a white roof floating over them, its name in light
+  for (let i = TREES.length - 1; i >= 0; i--) { const [x, z] = TREES[i]; if (x > x0 - 3 && x < x1 + 3 && z > z0 - 4 && z < z1 + 3) TREES.splice(i, 1); }
+  rslab(G, rrect(x1 - x0 + 1, z1 - z0 + 1, 2.2, cx, cz), 0, .12, WHITE); rslab(G, rrect(x1 - x0 + 1.07, z1 - z0 + 1.07, 2.25, cx, cz), .08, .05, GLOW);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 - .4, z1 - z0 - .4).rotateX(-Math.PI / 2), mat(0x1c1f2e, { roughness: .25, metalness: .4 })); floor.position.set(cx, .13, cz); floor.receiveShadow = true; G.add(floor);
+  walk(town, x0, x1, z0, z1, .13);
+  for (let x = x0 + 2; x < x1 - 1; x += 2) { const ln = box(G, .04, .01, z1 - z0 - 1, holoMat(0x7f9cff, .35), x, .14, cz, false); ln.renderOrder = 1; }
+  const glassW = mat(0xd9ecf2, { transparent: true, opacity: .3, roughness: .05, metalness: .4, depthWrite: false, side: THREE.DoubleSide });
+  const wall = (ax, az, bx2, bz, solidToo = true) => { const len = Math.hypot(bx2 - ax, bz - az), m = box(G, len, H, .08, glassW, (ax + bx2) / 2, .12, (az + bz) / 2, false); m.rotation.y = -Math.atan2(bz - az, bx2 - ax); if (solidToo) solid(town, Math.min(ax, bx2) - .15, Math.max(ax, bx2) + .15, Math.min(az, bz) - .15, Math.max(az, bz) + .15, 0, H); };
+  wall(x0, z0, d0, z0); wall(d1, z0, x1, z0); wall(x0, z1, x1, z1); wall(x0, z0, x0, z1); wall(x1, z0, x1, z1);
+  box(G, d1 - d0, H - 3.2, .08, glassW, (d0 + d1) / 2, 3.32, z0, false);
+  [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [d0, z0], [d1, z0], [cx, z1], [x0, cz], [x1, cz]].forEach(([x, z]) => cyl(G, .1, .1, H, GOLD, x, .12, z, 10));
+  rplate(G, x1 - x0 + 3, z1 - z0 + 3, 3, H + .12, .5, WHITE, cx, cz);
+  // inside, the back and side walls are dark, lined with neon, so the screens glow
+  const darkW = mat(0x14152a, { roughness: .4, metalness: .3 }), neonA = mat(0xffffff, { emissive: 0xff8fb8, emissiveIntensity: 1.6 }), neonB = mat(0xffffff, { emissive: 0x7ff6ff, emissiveIntensity: 1.6 });
+  box(G, x1 - x0 - .6, H - .2, .1, darkW, cx, .12, z1 - .25, false); box(G, .1, H - .2, z1 - z0 - 6, darkW, x0 + .25, .12, cz + 2.6, false); box(G, .1, H - .2, z1 - z0 - 6, darkW, x1 - .25, .12, cz + 2.6, false);
+  [[3.6, neonA], [4.6, neonB]].forEach(([y, m]) => { box(G, x1 - x0 - .7, .05, .05, m, cx, y, z1 - .33, false); box(G, .05, .05, z1 - z0 - 6, m, x0 + .33, y, cz + 2.6, false); box(G, .05, .05, z1 - z0 - 6, m, x1 - .33, y, cz + 2.6, false); });
+  box(G, d1 - d0 + .6, .06, .06, GLOW, (d0 + d1) / 2, 3.25, z0 - .06, false);
+  sign(G, 'Skyfall Arcade', '#ffb36b', cx, H + 2.2, z0, 1.6);
+  { const lt = new THREE.PointLight(0xb48cff, 26, 22, 1.4); lt.position.set(cx, H - .6, cz); G.add(lt); }
+  // the cabinets
   PORTALS.forEach(Pt => {
+    if (Pt.cab) return buildCabinet(G, Pt);
     const g = new THREE.Group(); g.position.set(Pt.x, Pt.y || 0, Pt.z);
-    g.rotation.y = Pt.face ?? Math.atan2(ARCADE_C.x - Pt.x, ARCADE_C.z - Pt.z);   // turned to face the middle of the plaza
+    g.rotation.y = Pt.face ?? Math.atan2(ARCADE_C.x - Pt.x, ARCADE_C.z - Pt.z);
     const glow = (c, k = 2) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: k, roughness: .3 });
     const base = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, .1, 40), mat(0xefece6, { roughness: .25 })); base.position.y = .05; base.receiveShadow = true; g.add(base);
     const baseRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, .035, 8, 60), glow(Pt.a)); baseRing.rotation.x = Math.PI / 2; baseRing.position.y = .11; g.add(baseRing);
@@ -932,33 +990,84 @@ function buildPortals() {
     const pts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ color: Pt.b, size: .07, transparent: true, opacity: .9, depthWrite: false }));
     pts.position.y = 1.6; pts.frustumCulled = false; g.add(pts);
     const light = new THREE.PointLight(Pt.a, 6, 7, 1.6); light.position.set(0, 1.6, .6); g.add(light);
-    const tag = nameTag(Pt.tag, '#' + Pt.a.toString(16).padStart(6, '0')); tag.material.depthTest = true; tag.scale.set(2.4, .6, 1); tag.position.y = 3.35; g.add(tag);
+    const tag = nameTag(Pt.tag, hexOf(Pt.a)); tag.material.depthTest = true; tag.scale.set(2.4, .6, 1); tag.position.y = 3.35; g.add(tag);
     if (Pt.in) { const m = BIG[Pt.in]; g.position.x -= m.ox; g.position.z -= m.oz; m.g.add(g); } else G.add(g);
     Object.assign(Pt, { g, ring2, ring3, disc, pts, seeds, cool: 0, hint: false });
   });
-  town.zones.unshift({ x0: ARCADE_C.x - 12, x1: ARCADE_C.x + 12, z0: ARCADE_C.z - 12, z1: ARCADE_C.z + 12, name: 'The Gravity Arcade, in the park' });
+  town.zones.unshift({ x0: x0 - 1, x1: x1 + 1, z0: z0 - 1, z1: z1 + 1, name: 'The Skyfall Arcade, in the park' });
+}
+// an arcade machine: its screen faces +z in its own coordinates (turned by Pt.face)
+function buildCabinet(G, Pt) {
+  const g = new THREE.Group(); g.position.set(Pt.x, .13, Pt.z); g.rotation.y = Pt.face; G.add(g);
+  const shell = mat(0x15162a, { roughness: .3, metalness: .6 }), edge = mat(0xffffff, { emissive: Pt.a, emissiveIntensity: 1.6 });
+  const body = new THREE.Mesh(new RoundedBoxGeometry(1.1, 1.9, .9, 3, .12), shell); body.position.set(0, .95, -.1); body.castShadow = true; g.add(body);
+  const top = new THREE.Mesh(new RoundedBoxGeometry(1.14, .32, 1.05, 3, .1), shell); top.position.set(0, 2.05, -.02); g.add(top);
+  [-1, 1].forEach(sd => { const e = new THREE.Mesh(new THREE.BoxGeometry(.03, 1.95, .03), edge); e.position.set(sd * .56, 1.05, .36); g.add(e); });
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.0, .08, .42), shell); deck.position.set(0, 1.02, .42); deck.rotation.x = .25; g.add(deck);
+  const stick = new THREE.Mesh(new THREE.SphereGeometry(.06, 12, 8), mat(Pt.b, { emissive: Pt.b, emissiveIntensity: .8 })); stick.position.set(-.24, 1.13, .44); g.add(stick);
+  [0, .14, .28].forEach((dx, i) => { const btn = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .03, 14), mat(i % 2 ? Pt.a : Pt.b, { emissive: i % 2 ? Pt.a : Pt.b, emissiveIntensity: 1.2 })); btn.position.set(.06 + dx, 1.1, .45); btn.rotation.x = .25; g.add(btn); });
+  // the screen, tilted back, and the hologram of it floating out in front, flickering
+  const tex = screenTex(Pt); tex.repeat.set(1, .5);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.86, .74), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.position.set(0, 1.55, .36); scr.rotation.x = -.18; g.add(scr);
+  const holo = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: .32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  holo.position.set(0, 2.85, .3); g.add(holo);
+  const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1.3, 1.1)), new THREE.LineBasicMaterial({ color: Pt.a, transparent: true, opacity: .8 })); frame.position.copy(holo.position); g.add(frame);
+  const title = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .35), new THREE.MeshBasicMaterial({ map: titleTex(Pt), transparent: true, depthWrite: false, toneMapped: false })); title.position.set(0, 2.2, .5); g.add(title);
+  // a little hologram of the game turning over the cabinet
+  const icon = new THREE.Group(); icon.position.set(0, 3.75, .1); g.add(icon);
+  const im = holoMat(Pt.a, .75), im2 = holoMat(Pt.b, .6);
+  if (Pt.game === 'orbit') { icon.add(new THREE.Mesh(new THREE.SphereGeometry(.18, 16, 12), im)); const ring = new THREE.Mesh(new THREE.TorusGeometry(.34, .02, 6, 40), im2); ring.rotation.x = 1.2; icon.add(ring); }
+  else if (Pt.game === 'cube') { icon.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(.4, .4, .4)), new THREE.LineBasicMaterial({ color: Pt.a }))); icon.add(new THREE.Mesh(new THREE.BoxGeometry(.2, .2, .2), im2)); }
+  else if (Pt.game === 'skyfall') { const st = new THREE.Mesh(new THREE.OctahedronGeometry(.26, 0), im); st.scale.y = 1.5; icon.add(st); }
+  else if (Pt.game === 'skyline') { [-.15, 0, .15].forEach((x, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(.11, .25 + i % 2 * .2, .11), i % 2 ? im : im2); b.position.x = x; icon.add(b); }); }
+  else { const tb = new THREE.Mesh(new THREE.TorusGeometry(.25, .07, 10, 32), im); icon.add(tb); }
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.05, .4, 1.4, 20, 1, true), holoMat(Pt.a, .12)); beam.position.set(0, 3.0, .1); g.add(beam);
+  // a ring of light on the floor in front, where you stand to play
+  const pad = new THREE.Mesh(new THREE.RingGeometry(.45, .55, 40).rotateX(-Math.PI / 2), holoMat(Pt.a, .7)); pad.position.set(0, .02, 1.3); g.add(pad);
+  const light = new THREE.PointLight(Pt.a, 4, 5, 1.6); light.position.set(0, 1.7, .9); g.add(light);
+  { const s = Math.sin(Pt.face), c = Math.cos(Pt.face), hw = Math.abs(c) * .6 + Math.abs(s) * .55, hd = Math.abs(s) * .6 + Math.abs(c) * .55;
+    solid(town, Pt.x - hw, Pt.x + hw, Pt.z - hd, Pt.z + hd, 0, 2.2); }
+  Object.assign(Pt, { g, tex, holo, frame, icon, pad, cool: 0, hint: false, ph: Pt.x * .37 });
 }
 function animatePortals(t) {
   PORTALS.forEach(Pt => {
+    if (Pt.cab) {   // the screens scroll their attract loops, the holograms flicker and turn
+      Pt.tex.offset.y = (t * .05 + Pt.ph) % 1;
+      const fl = reduceMotion ? 1 : .8 + Math.sin(t * 13 + Pt.ph) * .08 + (Math.sin(t * 3.1 + Pt.ph * 3) > .97 ? -.4 : 0);
+      Pt.holo.material.opacity = .32 * fl; Pt.frame.material.opacity = .8 * fl;
+      Pt.icon.rotation.y = t * 1.2; Pt.icon.position.y = 3.75 + Math.sin(t * 1.6 + Pt.ph) * .08;
+      Pt.pad.material.opacity = .45 + Math.sin(t * 3 + Pt.ph) * .25;
+      return;
+    }
     Pt.ring2.rotation.z = t * 1.7; Pt.ring3.rotation.z = -t * 1.1; Pt.disc.rotation.z = -t * 1.3;
     const a = Pt.pts.geometry.attributes.position;
     Pt.seeds.forEach(([th, r, u], i) => { const k = (u + t * .35) % 1, rr = r * (1 - k * .85), q = th + t * (1.5 + u); a.setXYZ(i, Math.cos(q) * rr, Math.sin(q) * rr, (k - .5) * .4); });
     a.needsUpdate = true;
   });
 }
-// walking into a portal: a hint when you're close, the game when you step onto it
+// walking into a portal: a hint when you're close, the game when you step onto it. At a cabinet: a hint, and E plays.
 let inGame = false;
 // where a portal stands now, in its body's coordinates (one inside a big place goes wherever that place has floated)
 function portalAt(Pt) {
-  if (!Pt.in) return { body: town, x: Pt.x, y: Pt.y || 0, z: Pt.z, a: Pt.g.rotation.y };
+  if (!Pt.in) return { body: town, x: Pt.x, y: Pt.y || 0, z: Pt.z, a: Pt.cab ? Pt.face : Pt.g.rotation.y };
   const m = BIG[Pt.in]; if (!m.plot) return null;
   const v = fromOrig(m, Pt.x, Pt.y || 0, Pt.z); return { body: m.plot.body, x: v.x, y: v.y, z: v.z, a: Pt.g.rotation.y + m.plot.rot };
+}
+// the cabinet you're standing in front of, if any
+function cabinetNear() {
+  if (P.body !== town) return null;
+  return PORTALS.find(Pt => Pt.cab && Math.hypot(P.p.x - (Pt.x + Math.sin(Pt.face) * 1.3), P.p.z - (Pt.z + Math.cos(Pt.face) * 1.3)) < 1.3) || null;
 }
 function checkPortals(dt) {
   if (travel || inRoom || inGame || flight) return;
   PORTALS.forEach(Pt => {
     Pt.cool = Math.max(0, Pt.cool - dt);
     const at = portalAt(Pt); if (!at || at.body !== P.body) return;
+    if (Pt.cab) {
+      const d = Math.hypot(P.p.x - (Pt.x + Math.sin(Pt.face) * 1.3), P.p.z - (Pt.z + Math.cos(Pt.face) * 1.3));
+      if (d < 1.3 && !Pt.hint) { Pt.hint = true; toast(`${Pt.name}: ${isTouch ? 'tap E' : 'press E'} to play`); } else if (d > 2.2) Pt.hint = false;
+      return;
+    }
     const d = Math.hypot(P.p.x - at.x, P.p.z - at.z), low = Math.abs(P.p.y - at.y) < 2.5;
     if (d < 4 && low && !Pt.hint && !Pt.cool) { Pt.hint = true; toast(`${Pt.name}: walk into the portal to play`); } else if (d > 5) Pt.hint = false;
     if (!Pt.cool && low && d < .85) playGame(Pt);
@@ -972,13 +1081,14 @@ function playGame(Pt) {
   if (P.fly) toggleFly();
   closePanels(); document.body.classList.add('in-game');
   if (document.pointerLockElement) document.exitPointerLock?.();
-  const onExit = () => {   // step back out of the portal, facing away from it, so you don't walk straight back in
+  const onExit = () => {   // back where you were: in front of the cabinet, or out of the portal facing away from it
     const at = portalAt(Pt) || { body: town, x: Pt.x, y: Pt.y || 0, z: Pt.z, a: Pt.g.rotation.y }, a = at.a;
-    P.body = at.body; P.p.set(at.x + Math.sin(a) * 2.6, at.y, at.z + Math.cos(a) * 2.6); P.v.set(0, 0, 0);
-    P.yaw = P.face = a + Math.PI; dispQ.copy(bodyQ(at.body));
+    P.body = at.body; P.v.set(0, 0, 0); dispQ.copy(bodyQ(at.body));
+    if (Pt.cab) { P.p.set(at.x + Math.sin(a) * 1.5, .13, at.z + Math.cos(a) * 1.5); P.yaw = P.face = a; }
+    else { P.p.set(at.x + Math.sin(a) * 2.6, at.y, at.z + Math.cos(a) * 2.6); P.yaw = P.face = a + Math.PI; }
     Pt.cool = 1.5; Pt.hint = true; inGame = false; keys.clear(); clock.getDelta();
     document.body.classList.remove('in-game');
-    toast('Back in the town. Walk into any portal to play again');
+    toast(Pt.cab ? 'Back in the Skyfall Arcade. Press E to play again, or try another machine' : 'Back in the town. Walk into any portal to play again');
   };
   if (Pt.arcade) api.start({ game: Pt.game, who, onExit });
   else api.start({ game: Pt.game, runner: who, muted: false, back: 'Back to the town', onExit });
@@ -1034,7 +1144,7 @@ await (async function buildTown() {
 
   await stage(.68, 'Opening the High School…');
   // ---- the top street, north of road A
-  // the High School is Celedonia Academy: the real one, built by academy.js. Its front doors face road A.
+  // the High School: the real one, built by academy.js. Its front doors face road A.
   // It can float away (see bigPlace); its car park stays by the road.
   bigPlace('high', 'The High School', { x0: -2, x1: 42, z0: -106, z1: -28.6 }, () => {
     const A = new THREE.Group(), AT = { x: 20, y: .02, z: -48.6 }; A.position.set(AT.x, AT.y, AT.z); G.add(A);   // set back from road A, behind its car park
@@ -1456,7 +1566,7 @@ function animateCity(dt, t) {
     h.s = (h.s + dt * h.speed) % h.len; const k = h.s / h.len; h.mesh.position.set(h.a[0] + (h.b[0] - h.a[0]) * k, h.y + Math.sin(t * 1.3 + h.len + h.s * .1) * .25, h.a[1] + (h.b[1] - h.a[1]) * k); });
   if (HOVER.ring) { HOVER.ring.rotation.x = t * .4; HOVER.ring.rotation.y = t * .25; }
 }
-// ---- the Middle School: Celedonia Academy's little sister. The same white, gold light and navy banners, but laid out
+// ---- the Middle School: the High School's little sister. The same white, gold light and navy banners, but laid out
 // its own way: a round glass rotunda you walk into (the lobby, under a glass dome with a gold ring floating over it),
 // and two-storey classroom wings that wrap round a courtyard behind it, with bright coloured fins between the windows,
 // a gravity fountain, outdoor steps for lessons in the sun, and a little observatory up on the roof.
@@ -1526,7 +1636,7 @@ function buildMiddleSchool() {
     bx(Rg, .7, 3.3, .04, glass, -1.5, 0, fz + .2); bx(Rg, .7, 3.3, .04, glass, 1.5, 0, fz + .2);
     rplate(Rg, 11, 4.6, 2, 4.0, .35, WHITE, fx, R + 1.4);
     [-4.6, 4.6].forEach(x => cyl(Rg, .14, .14, 4, GOLD, x, 0, R + 3.2, 16));
-    const name = canvasTex(1024, 128, (g, w, h) => { g.fillStyle = '#e3bf76'; g.font = '700 74px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CELEDONIA  MIDDLE  SCHOOL', w / 2, h / 2 + 4); });
+    const name = canvasTex(1024, 128, (g, w, h) => { g.fillStyle = '#e3bf76'; g.font = '700 74px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('MIDDLE  SCHOOL', w / 2, h / 2 + 4); });
     const nm = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 1.3), new THREE.MeshStandardMaterial({ map: name, transparent: true, emissive: 0xffc461, emissiveMap: name, emissiveIntensity: .8 })); nm.position.set(0, 5.05, R + 3.55); Rg.add(nm);
     box(G, 11, .04, 10, mat(0xd9d3c6, { map: T.paving }), MS.x, 0, -11, false);   // the front plaza
     [-6.5, 6.5].forEach(dx => planterBox(G, MS.x + dx, -9.5, 2.6, 1.4, rng(5 + dx))); }
@@ -1604,47 +1714,95 @@ function buildMiddleSchool() {
   town.zones.push({ x0: MS.x - R, x1: MS.x + R, z0: MS.z - R, z1: MS.z + R, name: 'The Middle School, the rotunda' }, { x0: 84, x1: 100, z0: -63, z1: -32, name: 'The Middle School courtyard' });
 }
 
-// ---- the café: black and white outside, futuristic; sophisticated inside, two chairs and a table by the front window
+// ---- the café, as Anadel drew it: a wide ground floor with the door on the left, a long window and a rounded glass
+// corner on the right; upstairs, on the left, a roof terrace behind a row of fins under a sloping awning, and on the
+// right a taller white block capped with a rounded roof. Black and white, futuristic. Inside: two chairs and a table by
+// the window, the counter and the pastry case at the back, and a stair up the left wall to the terrace.
 function buildCafe() {
-  const G = town.group, x0 = 111, x1 = 124, z0 = -30, z1 = -8, H = 4.2, t = .3, cx = (x0 + x1) / 2;
+  const G = town.group, x0 = 111, x1 = 124, z0 = -30, z1 = -8, H = 4.2, t = .3, cx = (x0 + x1) / 2, zc = (z0 + z1) / 2, R = 2.2;
   const black = mat(0x111214, { roughness: .3, metalness: .4 }), white = mat(0xf7f6f2, { roughness: .35 });
-  // floor and walls (hollow, so you can walk in)
-  box(G, x1 - x0, .06, z1 - z0, mat(0xffffff, { map: T.checker }), cx, 0, (z0 + z1) / 2, false); T.checker.repeat.set(3, 5);
+  const glass = mat(0xcfe8f2, { transparent: true, opacity: .32, roughness: .05, metalness: .3, side: THREE.DoubleSide, depthWrite: false });
+  const TX = x0 + 6.5;   // where the terrace (left) meets the tall block (right)
+  // ---- the ground floor: floor, walls (hollow, so you walk in)
+  box(G, x1 - x0, .06, z1 - z0, mat(0xffffff, { map: T.checker }), cx, 0, zc, false); T.checker.repeat.set(3, 5);
   box(G, x1 - x0, H, t, white, cx, 0, z0 + t / 2); solid(town, x0, x1, z0, z0 + t, 0, H);
-  box(G, t, H, z1 - z0, black, x0 + t / 2, 0, (z0 + z1) / 2); solid(town, x0, x0 + t, z0, z1, 0, H);
-  box(G, t, H, z1 - z0, black, x1 - t / 2, 0, (z0 + z1) / 2); solid(town, x1 - t, x1, z0, z1, 0, H);
-  // the front: a big window on the left, the door, then a black panel
-  box(G, 6.6, H - .6, .08, mat(0xcfe8f2, { transparent: true, opacity: .32, roughness: .05, metalness: .3 }), x0 + 3.6, .3, z1 - .1, false);
-  box(G, 6.8, .3, .3, black, x0 + 3.6, 0, z1 - .15); box(G, 6.8, .3, .3, black, x0 + 3.6, H - .3, z1 - .15);
-  solid(town, x0, x0 + 6.9, z1 - .3, z1, 0, H);
-  box(G, x1 - (x0 + 9.2), H, t, black, (x0 + 9.2 + x1) / 2, 0, z1 - t / 2); solid(town, x0 + 9.2, x1, z1 - t, z1, 0, H);
-  box(G, 2.3, .5, t, black, x0 + 8.05, H - .5, z1 - t / 2);
-  // the upper floors: white with black fins, and a curved black awning over the front
-  box(G, x1 - x0, 5.4, z1 - z0, white, cx, H, (z0 + z1) / 2); solid(town, x0, x1, z0, z1, H, H + 5.4);
-  for (let x = x0 + .8; x < x1; x += 1.6) box(G, .22, 5.4, .3, black, x, H, z1 + .1);
-  const awn = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, x1 - x0 + .4, 24, 1, true, 0, Math.PI), black);
-  awn.rotation.z = Math.PI / 2; awn.position.set(cx, H, z1 + .2); awn.material.side = THREE.DoubleSide; G.add(awn);
-  sign(G, 'Café', '#ffffff', cx, H + 6.6, z1 + .4, 1.2);
-  // inside: the table and two chairs by the window, a counter and the pastry case at the back
-  const tbl = new THREE.Group(); tbl.position.set(x0 + 3.4, 0, z1 - 1.7); G.add(tbl);
+  box(G, t, H, z1 - z0, black, x0 + t / 2, 0, zc); solid(town, x0, x0 + t, z0, z1, 0, H);
+  box(G, t, H, z1 - z0 - R, black, x1 - t / 2, 0, zc - R / 2); solid(town, x1 - t, x1, z0, z1 - R, 0, H);
+  // the front, left to right: a black pillar, the door, a black panel, the long window, and the glass round the corner
+  const DX0 = x0 + .7, DX1 = x0 + 2.9;   // the doorway
+  box(G, DX0 - x0, H, t, black, (x0 + DX0) / 2, 0, z1 - t / 2); solid(town, x0, DX0, z1 - t, z1, 0, H);
+  box(G, DX1 - DX0, H - 2.7, t, black, (DX0 + DX1) / 2, 2.7, z1 - t / 2);
+  box(G, DX1 - DX0, .05, .06, GOLD, (DX0 + DX1) / 2, 2.66, z1 + .02, false);
+  const WX0 = x0 + 4.2;   // the window starts here
+  box(G, WX0 - DX1, H, t, black, (DX1 + WX0) / 2, 0, z1 - t / 2); solid(town, DX1, WX0, z1 - t, z1, 0, H);
+  box(G, x1 - R - WX0, H - .9, .08, glass, (WX0 + x1 - R) / 2, .5, z1 - .1, false);
+  box(G, x1 - R - WX0, .5, t, black, (WX0 + x1 - R) / 2, 0, z1 - t / 2); box(G, x1 - R - WX0, .4, t, black, (WX0 + x1 - R) / 2, H - .4, z1 - t / 2);
+  solid(town, WX0, x1 - R, z1 - t, z1, 0, H);
+  { const corner = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H - .9, 24, 1, true, 0, Math.PI / 2), glass); corner.position.set(x1 - R, .5 + (H - .9) / 2, z1 - R); G.add(corner);
+    [[.5, 0], [.4, H - .4]].forEach(([h, y]) => { const band = new THREE.Mesh(new THREE.CylinderGeometry(R, R, h, 24, 1, true, 0, Math.PI / 2), mat(0x111214, { roughness: .3, metalness: .4, side: THREE.DoubleSide })); band.position.set(x1 - R, y + h / 2, z1 - R); G.add(band); });
+    for (let k = 0; k < 4; k++) { const a = k / 3 * Math.PI / 2; solid(town, x1 - R + Math.sin(a) * R - .3, x1 - R + Math.sin(a) * R + .3, z1 - R + Math.cos(a) * R - .3, z1 - R + Math.cos(a) * R + .3, 0, H); } }
+  // the ground floor's roof, all across: under the terrace and under the tall block (with the stair's hole on the left)
+  const SH = { x0: x0 + .3, x1: x0 + 2.2, z0: -26.5, z1: -11.5 };   // the stairwell, up the left wall
+  box(G, x1 - x0 + .2, .3, z1 - z0 + .2, white, cx, H, zc);
+  solid(town, SH.x1, x1, z0, z1, H, H + .3); solid(town, x0, SH.x1, z0, SH.z0, H, H + .3); solid(town, x0, SH.x1, SH.z1, z1, H, H + .3);
+  box(G, x1 - x0 + .3, .06, .06, GOLD, cx, H + .3, z1 + .1, false);
+  // ---- upstairs, left: the terrace. A row of black fins along its front and side, and the awning sloping over it
+  const TY = H + .3;
+  box(G, TX - x0, .04, z1 - z0, mat(0xe9e4da, { map: T.paving, roughness: .5 }), (x0 + TX) / 2, TY, zc, false);
+  for (let x = x0 + .25; x < TX; x += .55) box(G, .12, 1.1, .12, black, x, TY, z1 - .15, false);
+  for (let z = z1 - .4; z > z0; z -= .55) box(G, .12, 1.1, .12, black, x0 + .15, TY, z, false);
+  box(G, TX - x0, .08, .2, black, (x0 + TX) / 2, TY + 1.1, z1 - .15); box(G, .2, .08, z1 - z0, black, x0 + .15, TY + 1.1, zc);
+  solid(town, x0, TX, z1 - .3, z1, TY, TY + 1.15); solid(town, x0, x0 + .3, z0, z1, TY, TY + 1.15);
+  { // the awning: a sheet of smoked glass on black ribs, low on the left, rising to the tall block
+    const w = TX - x0 + .6, lo = TY + 2.5, hi = TY + 3.9, len = Math.hypot(w, hi - lo), tilt = Math.atan2(hi - lo, w);
+    const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, .06, z1 - z0 + .6), mat(0x2b3036, { transparent: true, opacity: .55, roughness: .1, metalness: .5 }));
+    sheet.position.set(x0 - .6 + w / 2, (lo + hi) / 2, zc + .3); sheet.rotation.z = tilt; sheet.castShadow = true; G.add(sheet);
+    for (let z = z1 + .55; z > z0; z -= 3.6) { const rib = new THREE.Mesh(new THREE.BoxGeometry(len, .14, .1), black); rib.position.set(x0 - .6 + w / 2, (lo + hi) / 2 - .08, z); rib.rotation.z = tilt; G.add(rib); }
+    [z1 - .2, zc, z0 + .3].forEach(z => box(G, .1, lo - TY, .1, black, x0 + .15, TY, z));
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, z1 - z0 + .6), GLOW); edge.position.set(x0 - .6, lo, zc + .3); G.add(edge); }
+  // a little table and two stools out on the terrace, and a planter
+  { const g = new THREE.Group(); g.position.set(x0 + 3.6, TY, z1 - 2.6); G.add(g);
+    cyl(g, .42, .42, .04, white, 0, .72, 0, 24); cyl(g, .04, .04, .72, black, 0, 0, 0, 8);
+    [-.8, .8].forEach(dx => { cyl(g, .22, .22, .05, black, dx, .45, 0, 16); cyl(g, .03, .03, .45, GOLD, dx, 0, 0, 8); }); }
+  planterBox(G, x0 + 4.6, z0 + 2, 2.4, 1.2, rng(31), TY);
+  // ---- upstairs, right: the tall white block, its front a wall of glass behind black fins, and the rounded roof on top
+  const BH = 4.6, BY = TY, bw = x1 - TX, bcx = (TX + x1) / 2;
+  rslab(G, rrect(bw, z1 - z0, 1.6, bcx, zc), BY, BH, white);
+  box(G, bw - 1.2, BH - .9, .08, mat(0x9fd3ec, { roughness: .08, metalness: .55, emissive: 0x23455a, emissiveIntensity: .45 }), bcx, BY + .45, z1 + .02, false);
+  for (let x = TX + .5; x < x1 - .4; x += .75) box(G, .14, BH - .5, .26, black, x, BY + .25, z1 + .1, false);
+  solid(town, TX, x1, z0, z1, BY, BY + BH);
+  { const cap = new THREE.Mesh(new RoundedBoxGeometry(bw + 1, 1.2, z1 - z0 + 1, 4, .55), white); cap.position.set(bcx, BY + BH + .6, zc); cap.castShadow = cap.receiveShadow = true; G.add(cap);
+    const line = new THREE.Mesh(new RoundedBoxGeometry(bw + 1.06, .08, z1 - z0 + 1.06, 3, .04), GLOW); line.position.set(bcx, BY + BH + .05, zc); G.add(line);
+    solid(town, TX - .5, x1 + .5, z0 - .5, z1 + .5, BY + BH, BY + BH + 1.2); }
+  sign(G, 'Café', '#ffffff', bcx, BY + BH + 2.4, z1 + .6, 1.2);
+  // ---- inside: the stair up the left wall, the table and two chairs by the window, the counter and the pastry case
+  { const n = 13, rise = TY / n, run = (SH.z1 - SH.z0) / n;
+    for (let i = 0; i < n; i++) {
+      const h = rise * (i + 1), za = SH.z1 - run * (i + 1), zb = SH.z1 - run * i;
+      box(G, SH.x1 - SH.x0, .12, zb - za, white, (SH.x0 + SH.x1) / 2, h - .12, (za + zb) / 2);
+      box(G, SH.x1 - SH.x0, .03, .05, GOLD, (SH.x0 + SH.x1) / 2, h - .03, zb - .02, false);
+      solid(town, SH.x0, SH.x1, za, zb, 0, h);
+    }
+    box(G, .05, 1, SH.z1 - SH.z0, mat(0xcfe6ee, { transparent: true, opacity: .45 }), SH.x1 + .02, 1, zc - .5, false); }
+  const tbl = new THREE.Group(); tbl.position.set(WX0 + 3, 0, z1 - 1.7); G.add(tbl);
   cyl(tbl, .55, .55, .05, white, 0, .74, 0, 28); cyl(tbl, .05, .05, .74, black, 0, 0, 0, 8); cyl(tbl, .3, .3, .04, black, 0, 0, 0, 16);
   [-1, 1].forEach(sd => {
     const ch = new THREE.Group(); ch.position.set(sd * 1, 0, 0); ch.rotation.y = sd * Math.PI / 2; tbl.add(ch);
     box(ch, .5, .06, .5, black, 0, .46, 0); box(ch, .5, .55, .06, black, 0, .5, .23);
     [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]].forEach(([a, b]) => box(ch, .04, .46, .04, GOLD, a, 0, b));
   });
-  // the inside is lined in cream with a gold rail, so it feels sophisticated rather than dark
   const cream = mat(0xf3ede2, { roughness: .5 });
-  box(G, .06, H - .1, z1 - z0 - .8, cream, x0 + t + .04, 0, (z0 + z1) / 2 - .2, false); box(G, .06, H - .1, z1 - z0 - .8, cream, x1 - t - .04, 0, (z0 + z1) / 2 - .2, false);
   box(G, x1 - x0 - .7, H - .1, .06, cream, cx, 0, z0 + t + .04, false);
-  [x0 + t + .08, x1 - t - .08].forEach(x => box(G, .05, .06, z1 - z0 - .8, GOLD, x, 1.1, (z0 + z1) / 2 - .2, false));
-  box(G, x1 - x0 - .1, .05, z1 - z0 - .1, mat(0xf8f5ee), cx, H - .06, (z0 + z1) / 2, false);
-  box(G, 9, 1.1, 1, black, cx, 0, z0 + 3); box(G, 9.2, .08, 1.2, mat(0xf2f0ea, { roughness: .15, metalness: .2 }), cx, 1.1, z0 + 3);
-  box(G, 4, .7, .9, mat(0xe8f4f8, { transparent: true, opacity: .4 }), cx - 2, 1.18, z0 + 3);
-  ['#f2c79b', '#e9a3a8', '#d8b27a', '#fff0d0'].forEach((c, i) => { const p = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), mat(c)); p.scale.y = .6; p.position.set(cx - 3.4 + i * .9, 1.32, z0 + 3); G.add(p); });
-  solid(town, cx - 4.5, cx + 4.5, z0 + 2.5, z0 + 3.5, 0, 1.2);
-  const lamp = new THREE.PointLight(0xffe2bd, 30, 14, 1.6); lamp.position.set(cx, 3.6, (z0 + z1) / 2); G.add(lamp);
-  [-6, 0, 6].forEach(dz => { const pend = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8), mat(0xfff4d8, { emissive: 0xffdc9a, emissiveIntensity: 2 })); pend.position.set(cx, 3.4, (z0 + z1) / 2 + dz); G.add(pend); });
+  box(G, .06, H - .1, z1 - z0 - R - .4, cream, x1 - t - .04, 0, zc - R / 2, false);
+  box(G, .05, .06, z1 - z0 - R - .4, GOLD, x1 - t - .08, 1.1, zc - R / 2, false);
+  box(G, x1 - x0 - .1, .05, z1 - z0 - .1, mat(0xf8f5ee), cx, H - .06, zc, false);
+  const kx = cx + 1.6;
+  box(G, 7, 1.1, 1, black, kx, 0, z0 + 3); box(G, 7.2, .08, 1.2, mat(0xf2f0ea, { roughness: .15, metalness: .2 }), kx, 1.1, z0 + 3);
+  box(G, 3.4, .7, .9, mat(0xe8f4f8, { transparent: true, opacity: .4 }), kx - 1.5, 1.18, z0 + 3);
+  ['#f2c79b', '#e9a3a8', '#d8b27a', '#fff0d0'].forEach((c, i) => { const p = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), mat(c)); p.scale.y = .6; p.position.set(kx - 2.7 + i * .8, 1.32, z0 + 3); G.add(p); });
+  solid(town, kx - 3.5, kx + 3.5, z0 + 2.5, z0 + 3.5, 0, 1.2);
+  const lamp = new THREE.PointLight(0xffe2bd, 30, 14, 1.6); lamp.position.set(cx + 1, 3.6, zc); G.add(lamp);
+  [-6, 0, 6].forEach(dz => { const pend = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8), mat(0xfff4d8, { emissive: 0xffdc9a, emissiveIntensity: 2 })); pend.position.set(cx + 1.5, 3.4, zc + dz); G.add(pend); });
 }
 
 // ---- Taytum's house: aqua-themed, but more navy blue
@@ -2039,8 +2197,8 @@ const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save
 let homePlot = null;
 const UP = new V3(0, 1, 0);
 // villa coordinates ⇄ the coordinates of the body the house stands on
-function villaToBody(v, out = new V3()) { return out.set(v.x - VC.x, v.y, v.z - VC.z).applyAxisAngle(UP, homePlot.rot).add(new V3(homePlot.x, 0, homePlot.z)); }
-function bodyToVilla(p, out = new V3()) { return out.set(p.x - homePlot.x, p.y, p.z - homePlot.z).applyAxisAngle(UP, -homePlot.rot).add(new V3(VC.x, 0, VC.z)); }
+function villaToBody(v, out = new V3()) { return out.set(v.x - VC.x, v.y, v.z - VC.z).applyAxisAngle(UP, homePlot.rot).add(new V3(homePlot.x, homePlot.y || 0, homePlot.z)); }
+function bodyToVilla(p, out = new V3()) { return out.set(p.x - homePlot.x, p.y - (homePlot.y || 0), p.z - homePlot.z).applyAxisAngle(UP, -homePlot.rot).add(new V3(VC.x, 0, VC.z)); }
 // his house is a mover too: its walls, floors and stairs (villa coordinates) are its solid boxes, round its middle VC
 const ARDUAN = makeMover({ id: 'arduan', name: "Arduan's house", g: villa, size: 'big', merge: false,
   local: villaCol.map(b => ({ x0: b.x0 - VC.x, x1: b.x1 - VC.x, z0: b.z0 - VC.z, z1: b.z1 - VC.z, y0: b.y0, y1: b.y1 })),
@@ -2048,16 +2206,19 @@ const ARDUAN = makeMover({ id: 'arduan', name: "Arduan's house", g: villa, size:
 function moveHouseTo(p) { setMover(ARDUAN, p); refreshPlots(); }
 function doorOf() { // where to stand to go in: in the house's body's coordinates
   const d = villaToBody(new V3(8.6, 0, 19.6));
-  return { body: homePlot.body, x: d.x, z: d.z, yaw: homePlot.rot };
+  return { body: homePlot.body, x: d.x, y: d.y, z: d.z, yaw: homePlot.rot };
 }
 let moving = false, moverSel = null;
 function refreshPlots() { plots.forEach(p => { p.mark.visible = moving && !p.taken && (!moverSel || fits(moverSel, p)); }); }
 // Everyone goes back where they were floated to last time. Those that moved are lifted first, so a lot one of them
 // left is free for whatever was floated onto it (Arduan's house on the High School's old lot, say).
 { const want = Object.entries(save.movers || {}).map(([id, pid]) => [MOVERS.find(m => m.id === id), plots.find(p => p.id === pid)]).filter(([m, p]) => m && p && fits(m, p));
-  want.forEach(([m]) => liftMover(m));
+  const roofs = Object.entries(save.movers || {}).filter(([, pid]) => pid.startsWith('roof:')).map(([id, pid]) => [MOVERS.find(m => m.id === id), pid.slice(5)]).filter(([m]) => m);
+  if ((save.plot || '').startsWith('roof:')) roofs.push([ARDUAN, save.plot.slice(5)]);
+  [...want, ...roofs].forEach(([m]) => liftMover(m));
   moveHouseTo(plots.find(p => p.id === save.plot && !p.taken) || plots.find(p => p.home));
   want.forEach(([m, p]) => { if (!p.taken) setMover(m, p); });
+  for (let pass = 0; pass < 4; pass++) roofs.forEach(([m, bid]) => { const base = MOVERS.find(o => o.id === bid); if (!base || !base.plot || base === m || (m.plot && (m.plot.on || m !== ARDUAN))) return; const r = roofPlot(base); if (!r.taken) setMover(m, r); });
   MOVERS.forEach(m => { if (!m.plot) { const p = m.home && !m.home.taken ? m.home : plots.find(p => !p.taken && fits(m, p)); if (p) setMover(m, p); } }); }
 moverSel = ARDUAN;
 
@@ -2129,6 +2290,242 @@ function roomFaceOf() {
 }
 const tmp3 = new V3();
 
+// ---------------------------------------------------------------- builder mode: build your own upside-down world
+// Two modes. Explore (the town as it is) and Builder (N): pick a piece, click where it goes (on the ground, a roof, or
+// on top of something you built), R turns it, the eraser takes pieces away. You can build anywhere, but Your World is
+// made for it: a wide empty plain hanging upside down in the sky, waiting for a town. Share code gives you a line of
+// text that builds your world for anyone who loads it.
+// One of the pieces is the Flip Stairs: a glass tower whose stairs spiral up, and halfway, on the landing, gravity
+// turns over, so the rest of the spiral takes you on up to the ceiling, and you stand on it upside down. The top half
+// is a body of its own, turned over (see makeBody), so walking up there is just walking.
+const YOURS = makeBody('yours', 'Your World', new V3(-150, 150, -250), new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), Math.PI), { kill: -50, note: 'upside down, and yours to build', yours: true });
+{ const G = YOURS.group, S = 50, r = rng(808);
+  const grid = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#f4f1fa'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(150,130,200,.35)'; g.lineWidth = 2; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, h); g.moveTo(0, i * 32); g.lineTo(w, i * 32); g.stroke(); } }, true);
+  grid.repeat.set(S / 8, S / 8);
+  const base = new THREE.Mesh(new RoundedBoxGeometry(S * 2, 3, S * 2, 3, 1.4), mat(0xffffff, { map: grid, roughness: .7 })); base.position.y = -1.5; base.receiveShadow = true; G.add(base);
+  const rock = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 16, 4), mat(0x8b7d9b, { map: T.rock, roughness: .95 })); rock.scale.set(S * 1.1, 40, S * 1.1); rock.rotation.x = Math.PI; rock.position.y = -22; G.add(rock);
+  const crystal = mat(0xe6d9ff, { emissive: 0xa98cff, emissiveIntensity: 1.2, roughness: .1 });
+  for (let k = 0; k < 12; k++) { const a = r() * TAU, rr = .2 + r() * .55, h = 3 + r() * 5, c = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), crystal); c.scale.set(1, h, 1); c.position.set(Math.cos(a) * S * rr, -4 - (1 - rr) * 24 * r() - h, Math.sin(a) * S * rr); G.add(c); }
+  [[0, -S, S * 2, .4], [0, S, S * 2, .4], [-S, 0, .4, S * 2], [S, 0, .4, S * 2]].forEach(([x, z, w, d]) => box(G, w, .3, d, mat(0xffffff, { emissive: 0xb48cff, emissiveIntensity: 1.4 }), x, -.2, z, false));
+  const railM = mat(0xe6dcf8, { transparent: true, opacity: .38, roughness: .05, depthWrite: false });
+  [[0, -S + .6, S * 2, .1], [0, S - .6, S * 2, .1], [-S + .6, 0, .1, S * 2], [S - .6, 0, .1, S * 2]].forEach(([x, z, w, d]) => { box(G, w, 1.1, d, railM, x, 0, z, false); box(G, w, .08, d, GOLD, x, 1.1, z, false); });
+  solid(YOURS, -S, S, -S, -S + .7, 0, 1.2); solid(YOURS, -S, S, S - .7, S, 0, 1.2); solid(YOURS, -S, -S + .7, -S, S, 0, 1.2); solid(YOURS, S - .7, S, -S, S, 0, 1.2);
+  walk(YOURS, -S, S, -S, S);
+  sign(G, 'Your World', '#d9c8ff', 0, 9, S - 12, 1.8);
+  sign(G, 'Press N for builder mode', '#ffe6b8', 0, 7.4, S - 12, 1.1);
+  YOURS.spawn = { x: 0, z: S - 8, yaw: 0 };
+}
+
+// ---- the pieces. Each builds round (0, 0) with its front to +z, and gives back { g, local, top } (solid boxes in its
+// own coordinates). Houses take a seed, so the same one comes back next time.
+const pc = c => mat(c, { roughness: .4 });
+const PIECES = {
+  house: { name: 'House', make(seed) { const r = rng(seed), h = makeHouse({ kind: seed % HOUSE_KINDS.length, wall: NORMAL_COLORS.walls[r() * NORMAL_COLORS.walls.length | 0], roof: NORMAL_COLORS.roofs[r() * NORMAL_COLORS.roofs.length | 0], seed }); mergeStatic(h.g); return { g: h.g, local: [{ x0: -h.w / 2, x1: h.w / 2, z0: -h.d / 2, z1: h.d / 2, y0: 0, y1: h.top }], top: h.top }; } },
+  upside: { name: 'Upside-down house', make(seed) {   // a house hanging upside down from a gold arch, its roof a few feet off the ground
+    const r = rng(seed), g = new THREE.Group(), h = makeHouse({ kind: seed % HOUSE_KINDS.length, wall: UPSIDE_COLORS.walls[r() * UPSIDE_COLORS.walls.length | 0], roof: UPSIDE_COLORS.roofs[r() * UPSIDE_COLORS.roofs.length | 0], seed });
+    mergeStatic(h.g); const H = h.top + 2.2; h.g.rotation.z = Math.PI; h.g.position.y = H; g.add(h.g);
+    [-1, 1].forEach(sd => cyl(g, .16, .16, H + .4, GOLD, sd * (h.w / 2 + .5), 0, 0, 10)); box(g, h.w + 1.4, .3, .5, GOLD, 0, H, 0);
+    return { g, local: [{ x0: -h.w / 2 - .7, x1: -h.w / 2 - .3, z0: -.3, z1: .3, y0: 0, y1: H }, { x0: h.w / 2 + .3, x1: h.w / 2 + .7, z0: -.3, z1: .3, y0: 0, y1: H }, { x0: -h.w / 2, x1: h.w / 2, z0: -h.d / 2, z1: h.d / 2, y0: 2.2, y1: H }], top: H + .3 }; } },
+  tower: { name: 'Glass tower', make(seed) {
+    const r = rng(seed), g = new THREE.Group(), h = 18 + (r() * 4 | 0) * 4, c = NORMAL_COLORS.walls[r() * NORMAL_COLORS.walls.length | 0];
+    for (let y = 0; y < h; y += 4) { rslab(g, rrect(7, 7, 2.2), y, 3.65, curtain(c)); rplate(g, 7.7, 7.7, 2.5, y + 3.65, .35, WHITE); }
+    return { g, local: [{ x0: -3.85, x1: 3.85, z0: -3.85, z1: 3.85, y0: 0, y1: h }], top: h }; } },
+  shop: { name: 'Little shop', make(seed) {
+    const r = rng(seed), g = new THREE.Group(), c = ['#ffd36b', '#8fdcc2', '#f6b98e', '#b48cff', '#7fd3ff'][r() * 5 | 0];
+    rslab(g, rrect(6, 5, 1), 0, 3.6, plaster('#f7f4ee')); rplate(g, 6.6, 5.6, 1.2, 3.6, .3, WHITE);
+    box(g, 4, 2.2, .06, mat(0xcfe8f2, { transparent: true, opacity: .45, roughness: .05 }), .6, .5, 2.52, false); box(g, 1.1, 2.4, .08, doorMat('#2a2d33'), -2.1, 0, 2.52, false);
+    const awn = new THREE.Mesh(new THREE.CylinderGeometry(.7, .7, 6.2, 16, 1, true, 0, Math.PI), mat(c, { side: THREE.DoubleSide })); awn.rotation.z = Math.PI / 2; awn.position.set(0, 3.1, 2.6); g.add(awn);
+    return { g, local: [{ x0: -3, x1: 3, z0: -2.5, z1: 2.5, y0: 0, y1: 3.9 }], top: 3.9 }; } },
+  stairs: { name: 'Steps up', make() {   // a flight of white steps, to climb onto what you've built
+    const g = new THREE.Group(), local = [];
+    for (let i = 0; i < 10; i++) { const y = (i + 1) * .4, z = 2.5 - i * .6; box(g, 2, .4, .6, WHITE, 0, y - .4, z - .3); local.push({ x0: -1, x1: 1, z0: z - .6, z1: z, y0: 0, y1: y }); }
+    box(g, 2.06, .04, 6, GLOW, 0, 0, -.3, false);
+    return { g, local, top: 4 }; } },
+  platform: { name: 'Sky deck', make() {   // a round deck on a glowing stem, to build on top of
+    const g = new THREE.Group(); disc(g, 5, 3.8, .3, WHITE, 0, 0, 40); disc(g, 5.06, 3.75, .06, GLOW, 0, 0, 40); cyl(g, .5, .8, 3.8, GLASS_UP, 0, 0, 0, 20);
+    return { g, local: [{ x0: -3.6, x1: 3.6, z0: -3.6, z1: 3.6, y0: 3.8, y1: 4.1 }, { x0: -.7, x1: .7, z0: -.7, z1: .7, y0: 0, y1: 3.8 }], top: 4.1 }; } },
+  tree: { name: 'Tree', make(seed) {
+    const r = rng(seed), g = new THREE.Group(), h = 2.6 + r() * 1.4; cyl(g, .16, .24, h, mat(0x6b4a32, { roughness: .9 }), 0, 0, 0, 8);
+    for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1 + r() * .6, 1), mat([0x5f9a4c, 0x6fae58, 0x4f8a42][i % 3], { flatShading: true, roughness: .9 })); c.position.set((r() - .5) * 1.4, h + r() * 1.2, (r() - .5) * 1.4); c.castShadow = true; g.add(c); }
+    return { g, local: [{ x0: -.3, x1: .3, z0: -.3, z1: .3, y0: 0, y1: h }], top: h + 2 }; } },
+  lamp: { name: 'Lamp', make() { const g = new THREE.Group(); cyl(g, .07, .1, 4, FRAME_DARK, 0, 0, 0, 8); const b = new THREE.Mesh(new THREE.SphereGeometry(.3, 16, 10), GLOW); b.position.y = 4.2; g.add(b); return { g, local: [{ x0: -.15, x1: .15, z0: -.15, z1: .15, y0: 0, y1: 4 }], top: 4.5 }; } },
+  fountain: { name: 'Gravity fountain', make() {
+    const g = new THREE.Group(); disc(g, 3, 0, .6, WHITE, 0, 0, 40); const w = new THREE.Mesh(new THREE.CircleGeometry(2.7, 40).rotateX(-Math.PI / 2), mat(0x7fc8e2, { roughness: .05, metalness: .4, emissive: 0x24607a, emissiveIntensity: .4 })); w.position.y = .62; g.add(w);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(.6, 24, 16), mat(0xffffff, { emissive: 0x8fd8ff, emissiveIntensity: 1.6 })); orb.position.y = 2.6; g.add(orb); g.userData.bob = orb;
+    return { g, local: [{ x0: -3, x1: 3, z0: -3, z1: 3, y0: 0, y1: .6 }], top: .6 }; } },
+  flipstairs: { name: 'Flip Stairs', flip: true, make() { return flipStairsMesh(); } },
+};
+// ---- the Flip Stairs. In the tower's own coordinates: round, 4.2 m across, 12 m high, the door to +z. Sixteen steps
+// spiral up from beside the door to the landing at 6 m, right over it; sixteen more hang from the landing up to the
+// ceiling, each one 6 m over a step below, the other way up.
+const FS = { R: 4.2, H: 12, mid: 6, n: 16, rad: 2.3 };
+const stepAt = k => { const a = k / FS.n * TAU; return [Math.sin(a) * FS.rad, Math.cos(a) * FS.rad, a]; };
+const upperY = j => FS.mid + .25 - j * (FS.mid + .25) / FS.n;   // the j-th hanging step's surface, in the turned-over body
+function flipStairsMesh() {
+  const g = new THREE.Group(), glassT = mat(0xd9ecf2, { transparent: true, opacity: .3, roughness: .05, metalness: .4, depthWrite: false, side: THREE.DoubleSide });
+  const lower = new THREE.Mesh(new THREE.CylinderGeometry(FS.R, FS.R, 2.6, 40, 1, true, .35, TAU - .7), glassT); lower.position.y = 1.3; g.add(lower);
+  const upper = new THREE.Mesh(new THREE.CylinderGeometry(FS.R, FS.R, FS.H - 2.6, 40, 1, true), glassT); upper.position.y = 2.6 + (FS.H - 2.6) / 2; g.add(upper);
+  [0, 2.6, FS.mid, FS.H].forEach(y => { const ring = new THREE.Mesh(new THREE.TorusGeometry(FS.R, .06, 6, 64), GLOW); ring.rotation.x = Math.PI / 2; ring.position.y = y; g.add(ring); });
+  disc(g, FS.R + .2, -.02, .12, WHITE, 0, 0, 40); disc(g, FS.R + .3, FS.H, .35, WHITE, 0, 0, 40);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(FS.R, 32, 12, 0, TAU, 0, Math.PI / 2), mat(0xe6dcf8, { transparent: true, opacity: .45, roughness: .05 })); dome.position.y = FS.H + .35; dome.scale.y = .45; g.add(dome);
+  cyl(g, .45, .45, FS.H, GOLD, 0, 0, 0, 20);
+  const stepM = mat(0xf7f6f2, { roughness: .3 }), stepU = mat(0xe8dcff, { roughness: .3 }), edge = mat(0xffffff, { emissive: 0xb48cff, emissiveIntensity: 1.5 });
+  for (let k = 1; k <= FS.n; k++) {
+    const [x, z, a] = stepAt(k), y = k * FS.mid / FS.n, land = k === FS.n;
+    const s = box(g, land ? 2.4 : 1.7, .25, land ? 2.4 : 1.3, land ? edge : stepM, x, y - .25, z); s.rotation.y = a;
+    const u = box(g, 1.7, .25, 1.3, stepU, -0 + x, FS.H - upperY(k), z); u.rotation.y = a;   // hanging, in the tower: its walking side faces down
+  }
+  // the landing's sign, both ways up
+  const t1 = nameTag('Gravity turns over here', '#d9c8ff'); t1.material.depthTest = true; t1.scale.set(3, .75, 1); t1.position.set(0, FS.mid + 1.6, FS.rad); g.add(t1);
+  const t2 = nameTag('The Flip Stairs', '#ffe6b8'); t2.material.depthTest = true; t2.scale.set(3.4, .85, 1); t2.position.set(0, FS.H + 3.2, 0); g.add(t2);
+  return { g, local: [], top: FS.H + .35 };
+}
+// its solids: in the body it stands on (lower steps, landing, walls with the door), and in the turned-over body
+// above (hanging steps, the landing's underside, walls, the ceiling to walk on)
+function flipStairsSolids(rec, body, at) {
+  const sq = (x, z, h) => [x - h, x + h, z - h, z + h];
+  for (let k = 1; k <= FS.n; k++) { const [x, z] = stepAt(k), y = k * FS.mid / FS.n, h = k === FS.n ? 1.15 : .65; at(x, z, h, y - .25, y); }
+  at(0, 0, .5, 0, FS.H);
+  for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, x = Math.sin(a) * (FS.R + .2), z = Math.cos(a) * (FS.R + .2), door = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < .4; at(x, z, .6, door ? 2.6 : 0, FS.H); }
+  // the turned-over body: its coordinates are the tower's with x mirrored and y measured down from the ceiling
+  const fb = rec.sub; fb.walk.length = 0; fb.boxes.length = 0;
+  walk(fb, -FS.R, FS.R, -FS.R, FS.R, 0);
+  const box2 = (x, z, h, y0, y1) => solid(fb, ...sq(-x, z, h), y0, y1);
+  for (let j = 1; j <= FS.n; j++) { const [x, z] = stepAt(j), y = upperY(j); box2(x, z, .65, y - .25, y); }
+  { const [x, z] = stepAt(FS.n); box2(x, z, 1.15, FS.mid, FS.mid + .25); }
+  box2(0, 0, .5, 0, FS.H);
+  for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, x = Math.sin(a) * (FS.R + .2), z = Math.cos(a) * (FS.R + .2), door = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < .4; box2(x, z, .6, 0, door ? FS.H - 2.6 : FS.H); }
+}
+// ---- placing, saving and loading pieces. A piece: { t, b (body id), x, y, z, r (quarter turns), s (seed) }
+const built = [];
+let builder = false, buildTool = 'house', buildRot = 0, buildGhost = null, buildGhostT = null, buildAim = null, flipArmed = true, nextSeed = 1;
+const turnPt = (r, x, z) => { const c = Math.round(Math.cos(r * Math.PI / 2)), s = Math.round(Math.sin(r * Math.PI / 2)); return [x * c + z * s, -x * s + z * c]; };
+function placePiece(rec) {
+  const b = byId[rec.b], D = PIECES[rec.t]; if (!b || !D) return null;
+  const made = D.make(rec.s); rec.g = made.g; rec.top = made.top; rec.solids = [];
+  made.g.position.set(rec.x, rec.y, rec.z); made.g.rotation.y = rec.r * Math.PI / 2; made.g.userData.piece = rec; b.group.add(made.g);
+  made.g.traverse(o => { if (o.isMesh) o.userData.piece = rec; });
+  const at = (x, z, h, y0, y1) => { const [px, pz] = turnPt(rec.r, x, z); rec.solids.push(solid(b, rec.x + px - h, rec.x + px + h, rec.z + pz - h, rec.z + pz + h, rec.y + y0, rec.y + y1, 'piece')); };
+  made.local.forEach(l => { const [ax, az] = turnPt(rec.r, l.x0, l.z0), [cx2, cz2] = turnPt(rec.r, l.x1, l.z1); rec.solids.push(solid(b, rec.x + Math.min(ax, cx2), rec.x + Math.max(ax, cx2), rec.z + Math.min(az, cz2), rec.z + Math.max(az, cz2), rec.y + l.y0, rec.y + l.y1, 'piece')); });
+  if (D.flip) {
+    const q = new THREE.Quaternion().setFromAxisAngle(UP, rec.r * Math.PI / 2).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), Math.PI));
+    rec.sub = makeBody('flip' + (rec.s || 0) + '_' + built.length, 'The Flip Stairs', new V3(rec.x, rec.y + FS.H, rec.z), q, { parent: b.group, kill: -99, palette: b.palette, flipOf: rec, note: 'upside down, on the ceiling' });
+    flipStairsSolids(rec, b, at);
+  }
+  built.push(rec); return rec;
+}
+function removePiece(rec) {
+  const b = byId[rec.b];
+  rec.g.parent?.remove(rec.g);
+  b.boxes = b.boxes.filter(s => !rec.solids.includes(s));
+  if (rec.sub) {
+    if (P.body === rec.sub) { P.body = b; P.p.set(rec.x, rec.y, rec.z + FS.R + 1.5); P.v.set(0, 0, 0); dispQ.copy(bodyQ(b)); }
+    bodies.splice(bodies.indexOf(rec.sub), 1); delete byId[rec.sub.id]; rec.sub.group.parent?.remove(rec.sub.group);
+  }
+  built.splice(built.indexOf(rec), 1);
+}
+const saveBuild = () => { save.build = built.map(({ t, b, x, y, z, r, s }) => ({ t, b, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), r, s })); persist(); };
+(save.build || [{ t: 'flipstairs', b: 'yours', x: 0, y: 0, z: 10, r: 0, s: 1 }, { t: 'upside', b: 'yours', x: -16, y: 0, z: 14, r: 0, s: 7 }, { t: 'tree', b: 'yours', x: 12, y: 0, z: 22, r: 0, s: 3 }])
+  .forEach(o => { placePiece({ ...o }); nextSeed = Math.max(nextSeed, (o.s || 0) + 1); });
+
+// where the pointer is aiming, on the body you're standing on: walk along the ray until it meets the ground, a roof
+// or anything solid, and stand on its top
+function aimAt(e) {
+  const r = canvas.getBoundingClientRect(); ndcB.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  rayB.setFromCamera(ndcB, camera);
+  const b = P.body, o = toLocal(b, rayB.ray.origin.clone()), d = toLocal(b, rayB.ray.origin.clone().add(rayB.ray.direction)).sub(o).normalize();
+  const near = b.boxes.filter(s => s.tag !== 'car'), p = new V3();
+  for (let s = .5; s < 160; s += s < 30 ? .25 : .6) {
+    p.copy(o).addScaledVector(d, s);
+    for (const w of b.walk) if (p.x >= w.x0 && p.x <= w.x1 && p.z >= w.z0 && p.z <= w.z1 && p.y <= w.y && p.y > w.y - 1.5) return { x: p.x, y: w.y, z: p.z };
+    for (const q of near) if (p.x >= q.x0 && p.x <= q.x1 && p.z >= q.z0 && p.z <= q.z1 && p.y <= q.y1 && p.y >= q.y0) return { x: p.x, y: q.y1, z: p.z };
+  }
+  return null;
+}
+const rayB = new THREE.Raycaster(), ndcB = new V2();
+function setBuilder(on) {
+  if (on && (inRoom || driving || riding)) { toast(inRoom ? "Step out of Arduan's room to build" : 'Climb out first, then build'); return; }
+  builder = on; document.body.classList.toggle('builder', on); $('btnMode').setAttribute('aria-pressed', on); $('btnMode').firstChild.textContent = on ? 'Builder mode ' : 'Explore mode ';
+  $('build').hidden = !on; if (on) { closePanels(); fillBuild(); }
+  if (!on && buildGhost) { buildGhost.parent?.remove(buildGhost); buildGhost = null; buildGhostT = null; }
+  toast(on ? `Builder mode: pick a piece, then ${isTouch ? 'tap' : 'click'} where it goes. R turns it. ${P.body === YOURS ? '' : 'Your World (T) is waiting for a whole town'}` : 'Explore mode', 4.5);
+}
+function fillBuild() {
+  const row = $('buildPieces'); row.innerHTML = '';
+  [...Object.entries(PIECES).map(([k, D]) => [k, D.name]), ['erase', '🧽 Eraser']].forEach(([k, name]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.setAttribute('aria-pressed', k === buildTool);
+    b.addEventListener('click', () => { buildTool = k; if (buildGhost) { buildGhost.parent?.remove(buildGhost); buildGhost = null; buildGhostT = null; } fillBuild(); }); row.appendChild(b);
+  });
+  const mine = built.filter(p => p.b === 'yours').length;
+  $('buildNote').textContent = `${mine} piece${mine === 1 ? '' : 's'} in Your World · ${built.length} built in all`;
+}
+let lastAim = 0;
+function buildHover(e) {
+  const now = performance.now(); if (now - lastAim < 90) return; lastAim = now;
+  const a = aimAt(e); buildAim = a;
+  if (buildTool === 'erase' || !a) { if (buildGhost) buildGhost.visible = false; return; }
+  if (!buildGhost || buildGhostT !== buildTool) {
+    if (buildGhost) buildGhost.parent?.remove(buildGhost);
+    const m = PIECES[buildTool].make(nextSeed); buildGhost = m.g; buildGhostT = buildTool;
+    buildGhost.traverse(o => { if (o.isMesh || o.isSprite) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .45; o.material.depthWrite = false; o.castShadow = false; } });
+  }
+  P.body.group.add(buildGhost); buildGhost.visible = true; buildGhost.position.set(a.x, a.y, a.z); buildGhost.rotation.y = buildRot * Math.PI / 2;
+}
+function buildClick(e) {
+  if (buildTool === 'erase') {
+    rayB.setFromCamera(ndcB.set((e.clientX - canvas.getBoundingClientRect().left) / canvas.clientWidth * 2 - 1, -(e.clientY - canvas.getBoundingClientRect().top) / canvas.clientHeight * 2 + 1), camera);
+    const hit = rayB.intersectObjects(built.map(p => p.g), true)[0];
+    let o = hit && hit.object; while (o && !o.userData.piece) o = o.parent;
+    if (!o) { toast('Click something you built to take it away'); return; }
+    const rec = o.userData.piece; removePiece(rec); saveBuild(); fillBuild(); toast(PIECES[rec.t].name + ' taken away', 2); return;
+  }
+  const a = aimAt(e); if (!a) { toast('Aim at the ground, a roof or something you built'); return; }
+  if (P.body.room || P.body.flipOf) { toast(P.body.room ? "Not in Arduan's room" : 'Not up on the ceiling: build down on the ground'); return; }
+  const rec = placePiece({ t: buildTool, b: P.body.id, x: a.x, y: a.y, z: a.z, r: buildRot, s: nextSeed++ });
+  if (!rec) { toast("You can't build here"); return; }
+  if (buildGhost) { buildGhost.parent?.remove(buildGhost); buildGhost = null; buildGhostT = null; }
+  saveBuild(); fillBuild(); toast(`${PIECES[rec.t].name} built${a.y > .5 ? ', stacked up on top' : ''}`, 1.8);
+}
+// share code: your world as a line of text, and loading one in
+function shareCode() {
+  const list = built.filter(p => p.b === 'yours').map(({ t, x, y, z, r, s }) => [t, +x.toFixed(1), +y.toFixed(1), +z.toFixed(1), r, s]);
+  return 'GT1:' + btoa(unescape(encodeURIComponent(JSON.stringify(list))));
+}
+function loadCode(code) {
+  try {
+    const list = JSON.parse(decodeURIComponent(escape(atob(code.trim().replace(/^GT1:/, '')))));
+    if (!Array.isArray(list)) throw 0;
+    [...built].filter(p => p.b === 'yours').forEach(removePiece);
+    list.forEach(([t, x, y, z, r, s]) => { if (PIECES[t] && [x, y, z].every(Number.isFinite) && Math.abs(x) < 52 && Math.abs(z) < 52 && y > -1 && y < 200) placePiece({ t, b: 'yours', x, y, z, r: r & 3, s: s | 0 }); });
+    saveBuild(); fillBuild(); return true;
+  } catch { return false; }
+}
+// the Flip Stairs' landing: step onto it and gravity turns over (and back again, from underneath)
+function stepFlipStairs() {
+  if (travel || driving || riding) return;
+  const b = P.body;
+  for (const rec of built) {
+    if (!rec.sub) continue;
+    let onTop = false, under = false;
+    if (b === byId[rec.b]) {   // on the landing, the right way up
+      const [lx, lz] = turnPt(-rec.r, P.p.x - rec.x, P.p.z - rec.z), [sx, sz] = stepAt(FS.n);
+      onTop = Math.abs(lx - sx) < 1.1 && Math.abs(lz - sz) < 1.1 && Math.abs(P.p.y - rec.y - FS.mid) < .12;
+      if (Math.hypot(lx, lz) < FS.R) { if (!rec.hinted) { rec.hinted = true; toast('The Flip Stairs: walk up the spiral. On the landing halfway up, gravity turns over, and the stairs carry on up to the ceiling', 5.5); } } else rec.hinted = false;
+    } else if (b === rec.sub) {   // on the landing's underside
+      const [sx, sz] = stepAt(FS.n);
+      under = Math.abs(-P.p.x - sx) < 1.1 && Math.abs(P.p.z - sz) < 1.1 && Math.abs(P.p.y - FS.mid - .25) < .12;
+    } else continue;
+    if (!onTop && !under) { flipArmed = true; continue; }
+    if (!flipArmed || !P.grounded) continue;
+    flipArmed = false;
+    const nb = onTop ? rec.sub : byId[rec.b], w = toWorld(b, P.p), fwd = new V3(); camera.getWorldDirection(fwd);
+    P.body = nb; toLocal(nb, w, P.p); P.p.y = onTop ? FS.mid + .25 : rec.y + FS.mid; P.v.set(0, 0, 0); P.grounded = false;
+    const fl = fwd.applyQuaternion(bodyQ(nb).invert()); if (Math.hypot(fl.x, fl.z) > .05) P.yaw = Math.atan2(-fl.x, -fl.z);
+    toast(onTop ? 'Whoa! Gravity turned over. The ceiling is your floor now: carry on up the stairs' : 'Gravity turned back. Down the spiral to the door', 3.5);
+    return;
+  }
+}
+
 await stage(.93, 'Waking everyone up…');
 // ---------------------------------------------------------------- the cast in town
 const chars = {};
@@ -2172,6 +2569,157 @@ function seatNPCs() {
   });
 }
 
+
+// ---------------------------------------------------------------- people on the streets, and the Council
+// Townsfolk walk up and down the pavements (and the streets of the gravity cities). Walk up to anyone and press E to
+// chat: a line or two about the day, what to do, somewhere to explore, or what they love (chat3d.js). Sometimes they
+// give you something wacky, which goes in your pockets (P).
+// The Council: a strange council is watching Arduan. They meet in a dark chamber floating high over his house, a great
+// lens under it turned on him wherever he goes, and two of them stand in the street in grey robes, notebooks out,
+// turning to watch him pass. They are the bad guys, though they'd never say so.
+const WALK_PATHS = [   // [body, x0, z0, x1, z1]: each walker goes up and down one stretch of pavement
+  ['town', 30, 3.4, 104, 3.4], ['town', 136, 3.5, 170, 3.5], ['town', 30, 30.8, 92, 30.8], ['town', 96, 30.8, 160, 30.8],
+  ['town', 80, 75.3, 170, 75.3], ['town', 6, 102.8, 70, 102.8], ['town', 74, 102.8, 130, 102.8], ['town', -33, 48, -33, 110],
+  ['upside', -40, -13.4, 40, -13.4], ['upside', 13.4, -40, 13.4, 40], ['left', -40, 13.4, 40, 13.4],
+];
+const folk = [];
+WALK_PATHS.forEach(([bid, x0, z0, x1, z1], i) => {
+  const f = FOLK[i % FOLK.length], b = byId[bid];
+  const rig = makeHuman({ name: f.role, tag: '#ffe6b8', ...f.look }); rig.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const tag = nameTag(f.role, '#ffe6b8'); tag.material.depthTest = true; tag.scale.set(2.6, .65, 1); tag.position.y = 2.3; rig.root.add(tag);
+  b.group.add(rig.root);
+  folk.push({ f, rig, body: b, a: [x0, z0], b: [x1, z1], len: Math.hypot(x1 - x0, z1 - z0), s: (i * .37) % 1, dir: i % 2 ? 1 : -1, phase: 0, t: i, seen: 0, gave: false, stop: 0, kind: 'folk' });
+});
+function stepFolk(dt, t) {
+  folk.forEach(w => {
+    const R = w.rig.root, talking = chat && chat.who === w;
+    const near = w.body === P.body && Math.hypot(P.p.x - R.position.x, P.p.z - R.position.z) < 2.2;
+    let speed = 0;
+    if (talking || (near && !driving)) {   // stop and turn to you
+      const want = Math.atan2(P.p.x - R.position.x, P.p.z - R.position.z) + Math.PI; R.rotation.y += angDiff(want - R.rotation.y) * damp(dt, 6);
+    } else {
+      speed = 1.25; w.s += w.dir * speed * dt / w.len;
+      if (w.s > 1) { w.s = 1; w.dir = -1; } else if (w.s < 0) { w.s = 0; w.dir = 1; }
+      const want = Math.atan2(-(w.b[0] - w.a[0]) * w.dir, -(w.b[1] - w.a[1]) * w.dir); R.rotation.y += angDiff(want - R.rotation.y) * damp(dt, 5);
+    }
+    const x = w.a[0] + (w.b[0] - w.a[0]) * w.s, z = w.a[1] + (w.b[1] - w.a[1]) * w.s, gy = groundAt(w.body, x, z, 2);
+    R.position.set(x, Number.isFinite(gy) ? gy : 0, z);
+    w.phase += dt * speed * 2.2; pose(w.rig, speed ? 'run' : 'idle', w.phase, speed * 2.6, dt, t + w.t);
+  });
+}
+
+// ---- the Council's watchers: hooded grey robes, faces in shadow, two pale points for eyes
+function councilFigure(scale = 1) {
+  const g = new THREE.Group(), robe = mat(0x3b3e46, { roughness: .9 }), dark = mat(0x0b0b0e, { roughness: 1 }), trim = mat(0xb9c2cf, { metalness: .8, roughness: .3 });
+  const body = new THREE.Mesh(new THREE.ConeGeometry(.46, 1.62, 18, 1, true), robe); body.position.y = .81; body.castShadow = true; g.add(body);
+  const shoulders = new THREE.Mesh(new THREE.SphereGeometry(.3, 16, 10), robe); shoulders.scale.set(1.2, .7, 1); shoulders.position.y = 1.5; g.add(shoulders);
+  const head = new THREE.Group(); head.position.y = 1.62; g.add(head);
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(.24, 18, 14), robe); hood.scale.set(1, 1.18, 1.05); hood.position.y = .2; head.add(hood);
+  const face = new THREE.Mesh(new THREE.SphereGeometry(.17, 14, 10), dark); face.position.set(0, .17, -.1); head.add(face);
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0xd9e6ff });
+  [-1, 1].forEach(sd => { const e = new THREE.Mesh(new THREE.SphereGeometry(.022, 8, 6), eyeM); e.position.set(sd * .055, .2, -.25); head.add(e); });
+  const pin = new THREE.Mesh(new THREE.TorusGeometry(.06, .015, 6, 20), trim); pin.position.set(0, 1.38, -.33); g.add(pin);   // the Council's eye, pinned at the throat
+  const pupil = new THREE.Mesh(new THREE.SphereGeometry(.025, 8, 6), trim); pupil.position.set(0, 1.38, -.34); g.add(pupil);
+  const book = new THREE.Mesh(new THREE.BoxGeometry(.24, .32, .04), mat(0x1c1d22)); book.position.set(.18, 1.05, -.36); book.rotation.x = -.6; g.add(book);
+  g.scale.setScalar(scale); return { g, head };
+}
+const watchers = [];
+[[44, 77.4, Math.PI], [99, 38.6, Math.PI]].forEach(([x, z, yaw]) => {
+  const c = councilFigure(); c.g.position.set(x, .05, z); c.g.rotation.y = yaw; town.group.add(c.g);
+  const tag = nameTag('A Council watcher', '#b9c2cf'); tag.material.depthTest = true; tag.scale.set(2.8, .7, 1); tag.position.y = 2.35; c.g.add(tag);
+  watchers.push({ ...c, body: town, yaw, kind: 'council', role: 'A Council watcher' });
+});
+// ---- the Council's chamber: a dark disc floating high over Arduan's house, seven of them round a table of light,
+// and under it the great lens, always turned on him
+const council = makeBody('council', "The Council's chamber", new V3(ESTATE.x, 112, ESTATE.z), new THREE.Quaternion(), { kill: -60, note: 'high over Arduan\'s house', palette: 'normal' });
+let councilLens = null;
+{ const G = council.group, slate = mat(0x23252c, { roughness: .6, metalness: .3 }), silver = mat(0xb9c2cf, { metalness: .85, roughness: .25 });
+  const R = 15;
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(R, R - 1.5, 1.6, 48), slate); deck.position.y = -.8; deck.receiveShadow = true; G.add(deck);
+  const under = new THREE.Mesh(new THREE.ConeGeometry(R - 1.5, 9, 48, 1, true), slate); under.rotation.x = Math.PI; under.position.y = -6.1; G.add(under);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R, .12, 6, 96), mat(0xffffff, { emissive: 0x9fb4d8, emissiveIntensity: 1.2 })); rim.rotation.x = Math.PI / 2; rim.position.y = .02; G.add(rim);
+  walk(council, -R + 1, R - 1, -R + 1, R - 1);
+  for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, x = Math.cos(a) * (R - .4), z = Math.sin(a) * (R - .4); cyl(G, .06, .06, 1.1, silver, x, 0, z, 6); solid(council, x - .5, x + .5, z - .5, z + .5, 0, 1.1); }
+  const ringRail = new THREE.Mesh(new THREE.TorusGeometry(R - .4, .05, 6, 96), silver); ringRail.rotation.x = Math.PI / 2; ringRail.position.y = 1.1; G.add(ringRail);
+  // the table: a ring of slate round a pool of cold light, and over it a map of the town floating, Arduan's house lit red
+  disc(G, 3.4, 0, .9, slate, 0, 0, 40); disc(G, 2.6, .9, .02, mat(0xffffff, { emissive: 0x9fb4d8, emissiveIntensity: 1.4 }), 0, 0, 40); solid(council, -3.4, 3.4, -3.4, 3.4, 0, .9);
+  const map = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = 'rgba(20,30,50,.0)'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(160,190,230,.8)'; g.lineWidth = 3;
+    for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(20, 30 + i * 48); g.lineTo(236, 30 + i * 48); g.stroke(); }
+    g.beginPath(); g.moveTo(30, 20); g.lineTo(30, 236); g.stroke();
+    g.fillStyle = 'rgba(160,190,230,.5)'; for (let i = 0; i < 40; i++) g.fillRect(40 + (i * 37) % 190, 40 + Math.floor(i / 6) * 30, 14, 10);
+    g.fillStyle = '#ff4f5e'; g.shadowColor = '#ff4f5e'; g.shadowBlur = 14; g.beginPath(); g.arc(150, 150, 12, 0, TAU); g.fill();
+  }), transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  map.position.y = 1.9; G.add(map); council.map = map;
+  for (let k = 0; k < 7; k++) {
+    const a = k / 7 * TAU, c = councilFigure(1.12); c.g.position.set(Math.sin(a) * 4.6, 0, Math.cos(a) * 4.6); c.g.rotation.y = a; G.add(c.g);
+    watchers.push({ ...c, body: council, yaw: a, kind: 'council', role: 'A member of the Council', seated: true });
+  }
+  sign(G, 'The Council', '#b9c2cf', 0, 6, -R + 2, 1.4);
+  // the lens: a great dark eye hanging underneath, with a cold beam reaching down
+  councilLens = new THREE.Group(); councilLens.position.y = -11; G.add(councilLens);
+  const iris = new THREE.Mesh(new THREE.SphereGeometry(2.2, 32, 20), mat(0x101218, { metalness: .9, roughness: .15 })); councilLens.add(iris);
+  const pupil = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), new THREE.MeshBasicMaterial({ color: 0xcfe0ff })); pupil.position.z = 2.15; councilLens.add(pupil);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.35, .14, 8, 48), silver); councilLens.add(ring);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 5, 100, 24, 1, true).translate(0, -50, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fb4d8, transparent: true, opacity: .07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  beam.position.z = 2.2; councilLens.add(beam);
+  council.spawn = { x: 0, z: R - 4, yaw: 0 };
+}
+const _look = new V3();
+function stepCouncil(dt, t) {
+  if (!reduceMotion) council.map.rotation.y += dt * .1;
+  // the lens follows Arduan: you, if you're playing him, or else his house
+  const target = who === 'arduan' && !inGame ? toWorld(P.body, _look.set(P.p.x, P.p.y + 1, P.p.z)) : toWorld(homePlot.body, _look.set(homePlot.x, 4, homePlot.z));
+  if (councilLens) { const m = new THREE.Matrix4().lookAt(councilLens.getWorldPosition(new V3()), target, new V3(0, 1, 0)); const q = new THREE.Quaternion().setFromRotationMatrix(m);
+    const pq = council.group.getWorldQuaternion(new THREE.Quaternion()).invert(); q.premultiply(pq); q.multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), Math.PI)); councilLens.quaternion.slerp(q, damp(dt, 2)); }
+  watchers.forEach(w => {
+    if (w.body !== P.body) return;
+    const d = Math.hypot(P.p.x - w.g.position.x, P.p.z - w.g.position.z);
+    const watching = (who === 'arduan' && d < 40) || d < 3 || (chat && chat.who === w);
+    const want = watching ? Math.atan2(P.p.x - w.g.position.x, P.p.z - w.g.position.z) + Math.PI : w.yaw;
+    if (w.seated) { w.head.rotation.y += angDiff(want - w.yaw - w.head.rotation.y) * damp(dt, 3); w.head.rotation.y = clamp(w.head.rotation.y, -1.2, 1.2); }
+    else { w.g.rotation.y += angDiff(want - w.g.rotation.y) * damp(dt, 2.5); }
+    w.head.rotation.x = Math.sin(t * .7 + w.yaw) * .04;
+  });
+}
+
+// ---- chatting: E by anyone on the street. A chat is a few lines, one at a time (E or the button for the next)
+let chat = null;
+const ITEM_KEY = 'gravity-pockets';
+function chatNear() {
+  let best = null, bd = 2.4;
+  folk.forEach(w => { if (w.body !== P.body) return; const d = Math.hypot(P.p.x - w.rig.root.position.x, P.p.z - w.rig.root.position.z); if (d < bd) { bd = d; best = w; } });
+  watchers.forEach(w => { if (w.body !== P.body) return; const d = Math.hypot(P.p.x - w.g.position.x, P.p.z - w.g.position.z); if (d < bd) { bd = d; best = w; } });
+  return best;
+}
+function startChat(w) {
+  let c;
+  if (w.kind === 'council') c = councilChat(who === 'arduan');
+  else {
+    const have = save.items || [], gift = !w.gave && (w.seen >= 1 || Math.random() < .35);
+    c = folkChat(w.f, { seen: w.seen, gift, have }); w.seen++;
+    if (c.item) { w.gave = true; (save.items ||= []).push(c.item.name); persist(); }
+  }
+  chat = { who: w, lines: c.lines, item: c.item, i: 0 };
+  $('chatWho').textContent = w.kind === 'council' ? w.role : w.f.role; $('chat').hidden = false; $('chat').classList.toggle('council', w.kind === 'council');
+  showChatLine();
+}
+function showChatLine() {
+  const c = chat; $('chatLine').textContent = c.lines[c.i];
+  const last = c.i === c.lines.length - 1;
+  $('chatGift').hidden = !(last && c.item); if (last && c.item) $('chatGift').textContent = `${LOOKS[who].name} got ${c.item.name.replace(/^(A|An) /, m => m.toLowerCase())}! ${c.item.about} (It's in your pockets: P)`;
+  $('chatNext').textContent = last ? 'Bye! ' : 'Next '; $('chatNext').insertAdjacentHTML('beforeend', '<kbd>E</kbd>');
+}
+function nextChat() { if (!chat) return; if (chat.i < chat.lines.length - 1) { chat.i++; showChatLine(); } else endChat(); }
+function endChat() { chat = null; $('chat').hidden = true; }
+$('chatNext').addEventListener('click', nextChat);
+function fillPockets() {
+  const list = $('pocketList'); list.innerHTML = '';
+  const items = (save.items || []).map(n => ITEMS.find(i => i.name === n)).filter(Boolean);
+  if (!items.length) { const p = document.createElement('p'); p.className = 'panel-note'; p.textContent = 'Nothing yet. Stop people in the street and chat (E): now and then they give you something.'; list.appendChild(p); return; }
+  items.forEach(it => { const b = document.createElement('div'); b.className = 'pocket'; b.innerHTML = '<b></b><small></small>'; b.firstChild.textContent = it.name; b.lastChild.textContent = it.about; list.appendChild(b); });
+}
+
 // ---------------------------------------------------------------- the player
 const P = { body: town, p: new V3(town.spawn.x, 0, town.spawn.z), v: new V3(), face: Math.PI, yaw: 0, pitch: .32, dist: 5, grounded: true, fly: false, low: false, phase: 0, speed: 0 };
 const dispQ = new THREE.Quaternion();   // the frame the camera sees from: follows your body's turn, softly
@@ -2205,6 +2753,11 @@ function collide(b, p) {
 // can see them through the glass. W and S go and brake (and reverse), A and D steer, Shift boosts. Space is the
 // handbrake, except in the Halo, which floats: Space lifts it into the sky and C brings it down, out over the sea
 // too. E again to climb out; each car stays where you leave it.
+// Any car can fly: V folds its wheels down flat and it lifts off like the Halo (V again and it's a road car).
+// The futuristic buses and vans: one of each is parked on fourth road for you to drive, and a Skybus and a Glider van
+// run a loop round the town on their own (along the top road, up over the houses, back along second street and up
+// the west avenue), stopping at the café, second street and the park. Walk up to one and press E to ride it; Q takes
+// the wheel, and when you climb out it flies itself back to its route.
 const CAR_SPOTS = [
   { id: 'aurora', kind: 'aurora', x: 80, z: 48.4, h: Math.PI / 2 },   // on Arduan's drive, by the garage
   { id: 'vega', kind: 'vega', x: 60, z: 68.2, h: -Math.PI / 2 },   // third road, by his gates
@@ -2212,12 +2765,26 @@ const CAR_SPOTS = [
   { id: 'halo', kind: 'halo', x: 66, z: 73.8, h: Math.PI / 2 },
   { id: 'aurora2', kind: 'aurora', color: 0x7a2e3a, x: 132, z: 2.2, h: -Math.PI / 2 },   // outside the café
   { id: 'halo2', kind: 'halo', color: 0xf2f1ec, x: -9, z: -40, h: 0 },   // the west avenue, up to the city
+  { id: 'bus1', kind: 'bus', x: 40, z: 110, h: Math.PI / 2 },   // fourth road: a bus and a van to drive
+  { id: 'van1', kind: 'van', color: 0x2f4f6f, x: 72, z: 110, h: Math.PI / 2 },
+  { id: 'shuttleBus', kind: 'bus', auto: 0, x: 0, z: 0, h: 0 },   // these two drive themselves round the town
+  { id: 'shuttleVan', kind: 'van', color: 0xf3c9a8, auto: .5, x: 0, z: 0, h: 0 },
 ];
+// the shuttles' loop: a smooth curve through these points, round and round (y is how high it flies)
+const ROUTE = new THREE.CatmullRomCurve3([
+  [-5, 0, 20], [-4, 0, 4], [5, 0, -1], [80, 0, -1], [150, 0, -1], [163, 3, 0], [171, 13, 10], [171, 15, 20], [168, 7, 31], [157, 0, 35], [80, 0, 35], [10, 0, 35], [-3, 0, 32],
+].map(([x, y, z]) => new V3(x, y, z)), true, 'centripetal');
+const ROUTE_LEN = ROUTE.getLength(), ROUTE_PTS = ROUTE.getSpacedPoints(800);
+const STOPS = [{ x: 112, z: -1, name: 'the café' }, { x: 62, z: 35, name: 'second street' }, { x: -5, z: 14, name: 'the park' }].map(st => {
+  let best = 0, bd = Infinity; ROUTE_PTS.forEach((q, i) => { const d = Math.hypot(q.x - st.x, q.z - st.z); if (d < bd) { bd = d; best = i; } });
+  return { ...st, u: best / ROUTE_PTS.length };
+});
+const hov = c => !!c.flying;   // a car flying (the Halo, or any car with its wheels folded)
 const cars = [];
 let driving = null, nearCar = null, driveCam = null, bumpT = 0;
 const angDiff = d => Math.atan2(Math.sin(d), Math.cos(d));
 const SEA_Y = -10.6;   // as low as the Halo goes: just over the waves
-function carFloor(c, x = c.p.x, z = c.p.z, y = c.p.y) { const g = groundAt(c.body, x, z, y + .1); return Number.isFinite(g) ? g : c.K.hover ? SEA_Y : -Infinity; }
+function carFloor(c, x = c.p.x, z = c.p.z, y = c.p.y) { const g = groundAt(c.body, x, z, y + .1); return Number.isFinite(g) ? g : hov(c) ? SEA_Y : -Infinity; }
 function parkBox(c) {   // a parked car is solid: you walk round it (or jump up on its roof)
   const s = Math.abs(Math.sin(c.h)), co = Math.abs(Math.cos(c.h)), hx = co * c.K.W / 2 + s * c.K.L / 2, hz = s * c.K.W / 2 + co * c.K.L / 2;
   c.box = solid(c.body, c.p.x - hx, c.p.x + hx, c.p.z - hz, c.p.z + hz, c.p.y, c.p.y + c.height, 'car');
@@ -2225,17 +2792,19 @@ function parkBox(c) {   // a parked car is solid: you walk round it (or jump up 
 function unparkBox(c) { const i = c.body.boxes.indexOf(c.box); if (i >= 0) c.body.boxes.splice(i, 1); c.box = null; }
 function placeCar(c, t = 0) {
   c.g.position.copy(c.p); c.g.rotation.y = c.h;
-  if (c.K.hover) {   // it floats a little over whatever's under it, bobbing, its pool of light on the ground below
+  if (hov(c)) {   // it floats a little over whatever's under it, bobbing, its pool of light on the ground below
     c.g.position.y += .22 + (reduceMotion ? 0 : Math.sin(t * 2.1 + c.h) * .05);
     const fl = carFloor(c), lift = c.p.y - fl;
     c.lights.pool.position.y = -lift - .22 + .03; c.lights.pool.visible = lift < 14 && fl > SEA_Y;
-  }
+  } else if (c.lights.pool && !c.K.hover) c.lights.pool.visible = false;
   c.tilt.rotation.set(c.pitch, 0, c.roll);
 }
 CAR_SPOTS.forEach(s => {
-  const c = buildCar(s.kind, s.color), sv = save.cars?.[s.id];
-  Object.assign(c, { id: s.id, body: town, p: new V3(s.x, 0, s.z), h: s.h, v: 0, alt: 0, steer: 0, roll: 0, pitch: 0, vy: 0, safe: [], safeT: 0 });
-  if (sv && Number.isFinite(sv.x) && Number.isFinite(sv.y)) { c.p.set(sv.x, sv.y, sv.z); c.h = sv.h; }
+  const c = buildCar(s.kind, s.color), sv = s.auto == null && save.cars?.[s.id];
+  Object.assign(c, { id: s.id, body: town, p: new V3(s.x, 0, s.z), h: s.h, v: 0, alt: 0, steer: 0, roll: 0, pitch: 0, vy: 0, safe: [], safeT: 0, flying: !!c.K.hover });
+  if (sv && Number.isFinite(sv.x) && Number.isFinite(sv.y)) { c.p.set(sv.x, sv.y, sv.z); c.h = sv.h; if (sv.fly != null) c.flying = !!sv.fly; }
+  if (s.auto != null) { c.auto = { u: s.auto, wait: 0, ret: null, stop: null }; autoPlace(c); }
+  if (!c.K.hover) setFlight(c, c.flying ? 1 : 0);
   const g = groundAt(town, c.p.x, c.p.z, c.p.y + .3); if (Number.isFinite(g)) c.p.y = g;
   c.g.traverse(o => { if (o.isMesh) o.userData.car = c; });
   town.group.add(c.g); setLights(c, false); placeCar(c); parkBox(c); cars.push(c);
@@ -2268,24 +2837,31 @@ function enterCar(c) {
   driving = c; nearCar = null; unparkBox(c);
   Object.assign(c, { v: 0, vy: 0, steer: 0, alt: c.p.y });
   driveCam = { dist: P.dist, pitch: P.pitch };
-  P.dist = Math.max(P.dist, c.K.hover ? 9 : 8); P.pitch = .24; P.yaw = c.h;
+  P.dist = Math.max(P.dist, c.K.L > 8 ? 15 : c.K.big ? 10 : hov(c) ? 9 : 8); P.pitch = .24; P.yaw = c.h;
   P.fly = false; $('btnFly').setAttribute('aria-pressed', false); document.body.classList.remove('flying');
   closePanels(); seatDriver(); setLights(c, true); c.lit = 'on';
   document.body.classList.add('driving'); $('speedo').hidden = false;
-  const keysHelp = isTouch ? 'The stick drives, ▲ ' + (c.K.hover ? 'lifts, ▼ sinks' : 'is the handbrake') + ', E gets out'
-    : 'W and S go and brake, A and D steer, Shift boosts, ' + (c.K.hover ? 'Space lifts you up, C brings you down' : 'Space is the handbrake') + ', E gets out';
+  const keysHelp = isTouch ? 'The stick drives, ▲ ' + (hov(c) ? 'lifts, ▼ sinks' : 'is the handbrake') + ', ✈ ' + (hov(c) ? 'lands it as a road car' : 'makes it fly') + ', E gets out'
+    : 'W and S go and brake, A and D steer, Shift boosts, ' + (hov(c) ? 'Space lifts you up, C brings you down, V folds the wheels back down' : 'Space is the handbrake, V makes it fly') + ', E gets out';
   toast(`${LOOKS[who].name} is driving ${c.K.name}. ${keysHelp}`, 6);
 }
 function exitCar(force = false) {
   const c = driving; if (!c) return;
   const fl = carFloor(c);
   if (!force && Math.abs(c.v) > 5) { toast('Slow down first (S brakes), then climb out'); return; }
-  if (!force && c.K.hover && fl <= SEA_Y) { toast(`Bring ${c.K.name} in over land first, then climb out`); return; }
-  if (c.K.hover && fl <= SEA_Y) { const s = CAR_SPOTS.find(s => s.id === c.id); c.p.set(s.x, 0, s.z); c.h = s.h; }   // floated away over the sea: it flies itself home
-  else if (c.K.hover || !Number.isFinite(fl)) c.p.y = Number.isFinite(fl) ? fl : 0;   // the Halo comes down to land
+  if (!force && hov(c) && fl <= SEA_Y) { toast(`Bring ${c.K.name} in over land first, then climb out`); return; }
+  if (hov(c) && fl <= SEA_Y) { const s = CAR_SPOTS.find(s => s.id === c.id); c.p.set(s.x, 0, s.z); c.h = s.h; }   // floated away over the sea: it flies itself home
+  else if (hov(c) || !Number.isFinite(fl)) c.p.y = Number.isFinite(fl) ? fl : 0;   // a flying car comes down to land
   driving = null; c.v = 0; c.steer = 0; c.roll = c.pitch = 0;
   setLights(c, false); c.lit = 'off'; placeCar(c);
-  // step out on the driver's side, or the other side, or behind or in front, wherever there's room
+  parkBox(c); stepOut(c);
+  document.body.classList.remove('driving'); $('speedo').hidden = true;
+  if (c.auto) { c.auto.ret = { p0: c.p.clone(), h0: c.h, t: 0 }; unparkBox(c); if (!force) toast(`${LOOKS[who].name} climbed out. ${c.K.name[4].toUpperCase() + c.K.name.slice(5)} flies itself back to its route`, 3); return; }
+  (save.cars ||= {})[c.id] = { x: +c.p.x.toFixed(2), y: +c.p.y.toFixed(2), z: +c.p.z.toFixed(2), h: +c.h.toFixed(3), fly: c.flying ? 1 : 0 }; persist();
+  if (!force) toast(`${LOOKS[who].name} climbed out of ${c.K.name}`, 2.2);
+}
+// step out of a car: on the driver's side, or the other side, or behind or in front, wherever there's room
+function stepOut(c) {
   const f = new V3(-Math.sin(c.h), 0, -Math.cos(c.h)), left = new V3(-Math.cos(c.h), 0, Math.sin(c.h)), W = c.K.W / 2 + .7, L = c.K.L / 2 + .9;
   const tries = [left.clone().multiplyScalar(W), left.clone().multiplyScalar(-W), f.clone().multiplyScalar(-L), f.clone().multiplyScalar(L)];
   let out = null;
@@ -2293,15 +2869,77 @@ function exitCar(force = false) {
     const q = c.p.clone().add(o), g = groundAt(c.body, q.x, q.z, c.p.y + .3); if (!Number.isFinite(g) || Math.abs(g - c.p.y) > 1.2) continue;
     q.y = g; const moved = q.clone(); collide(c.body, moved); if (moved.distanceTo(q) < .05) { out = q; break; }
   }
-  parkBox(c);
-  if (!out) { out = c.p.clone(); out.y = c.box.y1; }   // nowhere to step: climb out onto the roof
+  if (!out) { out = c.p.clone(); out.y = c.p.y + c.height; }   // nowhere to step: climb out onto the roof
   P.body = c.body; P.p.copy(out); P.v.set(0, 0, 0); P.face = c.h; P.grounded = false;
   if (driveCam) { P.dist = driveCam.dist; P.pitch = driveCam.pitch; }
   { const ch = chars[who]; if (ch.scale) ch.rig.root.scale.setScalar(ch.scale); }
-  seatNPCs();   // the driver goes back to being you, on foot
-  document.body.classList.remove('driving'); $('speedo').hidden = true;
-  (save.cars ||= {})[c.id] = { x: +c.p.x.toFixed(2), y: +c.p.y.toFixed(2), z: +c.p.z.toFixed(2), h: +c.h.toFixed(3) }; persist();
-  if (!force) toast(`${LOOKS[who].name} climbed out of ${c.K.name}`, 2.2);
+  seatNPCs();   // back to being you, on foot
+}
+// V while driving: the wheels fold flat and the car flies, or fold back down and it's a road car again
+function toggleCarFlight() {
+  const c = driving; if (!c) return;
+  if (c.K.hover) { toast(`${c.K.name[4].toUpperCase() + c.K.name.slice(5)} always flies: it has no wheels to fold`, 2.5); return; }
+  c.flying = !c.flying; c.alt = c.p.y; c.vy = 0;
+  toast(c.flying ? `The wheels fold flat: ${c.K.name} is a flying car. Space lifts, C brings it down, V to land` : `Wheels down: ${c.K.name} is a road car again`, 3.5);
+}
+// ---- the shuttles: where they are on their loop, and riding along
+function autoPlace(c) {
+  const u = ((c.auto.u % 1) + 1) % 1, p = ROUTE.getPointAt(u), tg = ROUTE.getTangentAt(u);
+  c.p.copy(p); c.h = Math.atan2(-tg.x, -tg.z); c.flying = p.y > .4;
+}
+let riding = null;
+function seatRider() {
+  const c = riding, ch = chars[who], R = ch.rig.root;
+  ch.scale ??= R.scale.y; const s = ch.scale * .9;
+  c.tilt.add(R); R.visible = true; ch.tag.visible = false; R.rotation.set(0, 0, 0); R.scale.setScalar(s);
+  R.position.set(c.ride.x, c.ride.y - (ch.rig.kind === 'cat' ? .3 : 1.0 * s), c.ride.z);
+  sitPose(ch.rig);
+}
+function ride(c) {
+  riding = c; nearCar = null; driveCam = { dist: P.dist, pitch: P.pitch };
+  P.fly = false; $('btnFly').setAttribute('aria-pressed', false); document.body.classList.remove('flying');
+  P.dist = Math.max(P.dist, c.K.L > 8 ? 14 : 10); P.pitch = .3; P.yaw = c.h;
+  closePanels(); seatRider(); document.body.classList.add('riding');
+  const next = nextStop(c);
+  toast(`${LOOKS[who].name} hops on ${c.K.name}. Next stop: ${next.name}. E hops off, Q takes the wheel`, 5);
+}
+function nextStop(c) { const u = ((c.auto.u % 1) + 1) % 1; return STOPS.map(st => ({ st, d: ((st.u - u) % 1 + 1) % 1 })).sort((a, b) => a.d - b.d)[0].st; }
+function hopOff(force = false) {
+  const c = riding; if (!c) return;
+  if (!force && c.p.y - Math.max(0, carFloor(c)) > 1.5) { toast('Wait till it comes back down to the road, then hop off'); return; }
+  riding = null; document.body.classList.remove('riding');
+  stepOut(c);
+  if (!force) toast(`${LOOKS[who].name} hopped off ${c.K.name}`, 2.2);
+}
+function takeWheel() {
+  const c = riding; if (!c) return;
+  riding = null; document.body.classList.remove('riding');
+  { const ch = chars[who]; if (ch.scale) ch.rig.root.scale.setScalar(ch.scale); }
+  c.auto.ret = null; c.auto.wait = 0; enterCar(c);
+}
+function stepShuttles(dt, t) {
+  cars.forEach(c => {
+    if (!c.auto || c === driving) return;
+    const A = c.auto;
+    unparkBox(c);
+    if (A.ret) {   // flying back to its route after someone drove it off
+      A.ret.t = Math.min(1, A.ret.t + dt / 4); const k = ease(A.ret.t), to = ROUTE.getPointAt(((A.u % 1) + 1) % 1), tg = ROUTE.getTangentAt(((A.u % 1) + 1) % 1);
+      c.p.lerpVectors(A.ret.p0, to, k); c.p.y += Math.sin(A.ret.t * Math.PI) * 14; c.h = A.ret.h0 + angDiff(Math.atan2(-tg.x, -tg.z) - A.ret.h0) * k; c.flying = true; c.v = 0;
+      if (A.ret.t >= 1) A.ret = null;
+    } else if (A.wait > 0) { A.wait -= dt; c.v = 0; }
+    else {
+      const v = 10, u0 = ((A.u % 1) + 1) % 1; A.u += v * dt / ROUTE_LEN; const u1 = ((A.u % 1) + 1) % 1; c.v = v;
+      const st = STOPS.find(st => (u0 < st.u && u1 >= st.u) || (u0 > u1 && (st.u > u0 || st.u <= u1)));
+      if (st) { A.wait = 3.5; if (riding === c) toast(`${st.name[0].toUpperCase() + st.name.slice(1)}! E hops off here. Next stop: ${nextStop({ auto: { u: A.u + .01 } }).name}`, 3.4); }
+      autoPlace(c);
+    }
+    if (!c.K.hover) { const want = c.flying ? 1 : 0; if (Math.abs(c.fold - want) > .001) setFlight(c, c.fold + clamp(want - c.fold, -dt * 1.5, dt * 1.5)); }
+    c.wheels.forEach(w => { w.spin.rotation.x -= c.v * dt / c.K.wheelR; });
+    c.pitch = 0; c.roll = 0; placeCar(c, t);
+    if (riding !== c) parkBox(c);
+    if (c.lit !== 'on') { setLights(c, true); c.lit = 'on'; }
+  });
+  if (riding) { const c = riding; P.p.copy(c.p); P.v.set(0, 0, 0); P.face = c.h; P.speed = 0; P.grounded = true; if (look.size === 0) P.yaw += angDiff(c.h - P.yaw) * damp(dt, 1.4); }
 }
 function collideCar(c) {   // three circles down the car's length against every wall; returns how hard it hit
   const K = c.K, R = K.W / 2 * .92, fx = -Math.sin(c.h), fz = -Math.cos(c.h), reach = K.L / 2 - R;
@@ -2336,17 +2974,17 @@ function driveStep(dt, t, ix, iz) {
   }
   if (c.v > top) c.v += (top - c.v) * damp(dt, 1.2);   // let go of the boost: it eases back down
   c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), (Math.abs(iz) > .05 ? .8 : 2.6 + .0035 * c.v * c.v) * dt);   // rolling and the air
-  if (!K.hover && spaceDown) { handbrake = true; braking = true; c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 16 * dt); }
+  if (!hov(c) && spaceDown) { handbrake = true; braking = true; c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 16 * dt); }
   // the steering: it turns the way you're rolling. Wheels bite almost at once and still corner tightly at speed;
   // the Halo eases into its turns and out of them, so it glides instead of twitching
   const sp = Math.abs(c.v);
-  c.steer += (-ix - c.steer) * damp(dt, K.hover ? (ix ? 3.2 : 4.5) : (ix ? 9 : 12));
-  const grip = K.hover
+  c.steer += (-ix - c.steer) * damp(dt, hov(c) ? (ix ? 3.2 : 4.5) : (ix ? 9 : 12));
+  const grip = hov(c)
     ? (.35 + .65 * clamp(sp / 6, 0, 1)) / (1 + sp / 60)   // it can turn on the spot, like a drone
     : clamp(sp / 1.5, 0, 1) / (1 + sp / 80) * (handbrake ? 1.6 : 1);
-  c.h += c.steer * K.turn * grip * (K.hover && sp < .5 ? 1 : Math.sign(c.v)) * dt;
+  c.h += c.steer * K.turn * grip * (hov(c) && sp < .5 ? 1 : Math.sign(c.v)) * dt;
   // the Halo: Space lifts, C sinks; it never goes below what's under it (or the waves)
-  if (K.hover) {
+  if (hov(c)) {
     const up = spaceDown, dn = keys.has('c') || keys.has('x') || hold.has('down');
     c.vy += (((up ? 8 : 0) - (dn ? 8 : 0)) - c.vy) * damp(dt, 3);   // it rises and sinks smoothly, not in jerks
     c.alt = clamp(c.alt + c.vy * dt, SEA_Y, 90);
@@ -2358,7 +2996,7 @@ function driveStep(dt, t, ix, iz) {
     c.p.x += fx * c.v * h; c.p.z += fz * c.v * h;
     hit = Math.max(hit, collideCar(c));
     const fl = carFloor(c);
-    if (K.hover) { c.alt = Math.max(c.alt, fl); c.p.y += (c.alt - c.p.y) * damp(h, 2.5); if (c.p.y < fl) c.p.y = fl; }
+    if (hov(c)) { c.alt = Math.max(c.alt, fl); c.p.y += (c.alt - c.p.y) * damp(h, 2.5); if (c.p.y < fl) c.p.y = fl; }
     else if (Number.isFinite(fl) && fl >= c.p.y - .02) { c.p.y = fl; c.vy = 0; }   // on the ground (and up kerbs)
     else { c.vy -= 24 * h; c.p.y += c.vy * h; if (Number.isFinite(fl) && c.p.y <= fl) { c.p.y = fl; c.vy = 0; } }
   }
@@ -2376,22 +3014,25 @@ function driveStep(dt, t, ix, iz) {
   }
   // the car leans out on corners, dips its nose under braking; the Halo banks into its turns like a plane
   const acc = (c.v - v0) / Math.max(dt, 1e-3), turnRate = c.steer * grip * c.v;
-  c.roll += ((K.hover ? clamp(turnRate * .008, -.16, .16) : clamp(-turnRate * .005, -.04, .04)) - c.roll) * damp(dt, K.hover ? 3 : 6);
-  c.pitch += ((K.hover ? clamp(-c.v * .002, -.06, .06) - clamp(c.vy * .012, -.08, .08) : clamp(acc * .004, -.05, .04)) - c.pitch) * damp(dt, K.hover ? 3 : 6);
-  c.wheels.forEach(w => { w.spin.rotation.x -= c.v * dt / K.wheelR; if (w.front) w.g.rotation.y = c.steer * .42; });
+  c.roll += ((hov(c) ? clamp(turnRate * .008, -.16, .16) : clamp(-turnRate * .005, -.04, .04)) - c.roll) * damp(dt, hov(c) ? 3 : 6);
+  c.pitch += ((hov(c) ? clamp(-c.v * .002, -.06, .06) - clamp(c.vy * .012, -.08, .08) : clamp(acc * .004, -.05, .04)) - c.pitch) * damp(dt, hov(c) ? 3 : 6);
+  if (!K.hover) { const want = c.flying ? 1 : 0; if (Math.abs(c.fold - want) > .001) setFlight(c, c.fold + clamp(want - c.fold, -dt * 2, dt * 2)); }
+  c.wheels.forEach(w => { w.spin.rotation.x -= c.v * dt / K.wheelR; if (w.front && !c.flying) w.g.rotation.y = c.steer * .42; });
   placeCar(c, t);
   const lit = braking ? 'brake' : 'on';
   if (lit !== c.lit) { setLights(c, true, braking); c.lit = lit; }
   // you are where the car is; the camera swings round behind it as it goes, unless you're looking about
   P.p.copy(c.p); P.v.set(0, 0, 0); P.face = c.h; P.speed = 0; P.grounded = true;
-  if (look.size === 0 && (sp > 1.5 || K.hover)) P.yaw += angDiff(c.h - P.yaw) * damp(dt, c.v < 0 ? .6 : K.hover ? 2.6 : 4);
+  if (look.size === 0 && (sp > 1.5 || hov(c))) P.yaw += angDiff(c.h - P.yaw) * damp(dt, c.v < 0 ? .6 : hov(c) ? 2.6 : 4);
   $('speedo').firstChild.textContent = Math.round(sp * 3.6);
 }
+let clock_dt = 0, lastChatHint = null;
 function animateCars(t) {   // the parked Halos bob on their lift rings
-  cars.forEach(c => { if (c !== driving && c.K.hover) placeCar(c, t); });
-  if (!driving && playing && !travel && !inRoom) {
+  cars.forEach(c => { if (c !== driving && !c.auto && hov(c)) placeCar(c, t); });
+  stepShuttles(clock_dt, t);
+  if (!driving && !riding && playing && !travel && !inRoom) {
     const n = carNear();
-    if (n && n !== nearCar) toast(`${isTouch ? 'Tap E' : 'Press E'} to drive ${n.K.name}`, 3);
+    if (n && n !== nearCar) toast(n.auto ? `${isTouch ? 'Tap E' : 'Press E'} to ride ${n.K.name}${n.auto.wait > 0 ? ': it’s waiting at the stop' : ''}` : `${isTouch ? 'Tap E' : 'Press E'} to drive ${n.K.name}`, 3);
     nearCar = n;
   }
 }
@@ -2418,10 +3059,16 @@ function press(k) {
   else if (k === 'g') inRoom ? flipToLook() : toggleLow();
   else if (k === 't' && !inRoom) togglePanel('travel');
   else if (k === 'b' && !inRoom) togglePanel('move');
+  else if (k === 'p') togglePanel('pockets');
   else if (k === 'm') { mapOn = !mapOn; $('btnMap').setAttribute('aria-pressed', mapOn); }
   else if (k === 'r' && inRoom) rotateHeld();
+  else if (k === 'r' && builder) { buildRot = (buildRot + 1) % 4; if (buildGhost) buildGhost.rotation.y = buildRot * Math.PI / 2; }
+  else if (k === 'n') setBuilder(!builder);
+  else if (k === 'x' && builder) { buildTool = buildTool === 'erase' ? 'house' : 'erase'; fillBuild(); }
   else if (k === 'tab') switchWho();
   else if (k === 'escape') closePanels();
+  else if (k === 'v') { if (driving) toggleCarFlight(); else if (inRoom) flipRoom(); }
+  else if (k === 'q' && riding) takeWheel();
 }
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
@@ -2431,7 +3078,7 @@ canvas.addEventListener('pointerdown', e => {
     Object.assign(stick, { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 });
     const el = $('stick'); el.style.left = e.clientX + 'px'; el.style.top = e.clientY + 'px'; el.classList.add('on'); return;
   }
-  look.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
+  look.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp });
 });
 canvas.addEventListener('pointermove', e => {
   if (e.pointerId === stick.id) {
@@ -2441,11 +3088,12 @@ canvas.addEventListener('pointermove', e => {
   const L = look.get(e.pointerId);
   if (L) { P.yaw -= (e.clientX - L.x) * .006; P.pitch = clamp(P.pitch + (e.clientY - L.y) * .004, -.45, 1.25); L.x = e.clientX; L.y = e.clientY; }
   else if (inRoom && e.pointerType === 'mouse') hover(e);
+  else if (builder && e.pointerType === 'mouse') buildHover(e);
 });
 function endPointer(e) {
   if (e.pointerId === stick.id) { stick.id = null; stick.dx = stick.dy = 0; $('stick').classList.remove('on'); $('stick').querySelector('i').style.transform = ''; return; }
   const L = look.get(e.pointerId); look.delete(e.pointerId);
-  if (L && e.type === 'pointerup' && Math.hypot(e.clientX - L.sx, e.clientY - L.sy) < 7 && performance.now() - L.t < 500) click(e);
+  if (L && e.type === 'pointerup' && Math.hypot(e.clientX - L.sx, e.clientY - L.sy) < 7 && e.timeStamp - L.t < 800) click(e);
 }
 canvas.addEventListener('pointerup', endPointer); canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('wheel', e => { e.preventDefault(); P.dist = clamp(P.dist * (1 + Math.sign(e.deltaY) * .1), 2, 24); }, { passive: false });
@@ -2492,26 +3140,35 @@ function where() {
   return b.name + (b.note ? ' · ' + b.note : '');
 }
 let lastWhere = '';
-const panels = { travel: $('travel'), move: $('move') };
-function closePanels() { Object.entries(panels).forEach(([k, el]) => { el.hidden = true; }); $('btnTravel').setAttribute('aria-pressed', false); $('btnMove').setAttribute('aria-pressed', false); moving = false; refreshPlots(); }
+const panels = { travel: $('travel'), move: $('move'), pockets: $('pockets') };
+const PANEL_BTN = { travel: 'btnTravel', move: 'btnMove', pockets: 'btnPockets' };
+function closePanels() { Object.entries(panels).forEach(([k, el]) => { el.hidden = true; $(PANEL_BTN[k]).setAttribute('aria-pressed', false); }); moving = false; refreshPlots(); }
 function togglePanel(k) {
   const open = panels[k].hidden; closePanels(); if (!open) return;
-  panels[k].hidden = false; $(k === 'travel' ? 'btnTravel' : 'btnMove').setAttribute('aria-pressed', true);
-  if (k === 'travel') fillTravel(); else { moving = true; refreshPlots(); fillMove(); }
+  panels[k].hidden = false; $(PANEL_BTN[k]).setAttribute('aria-pressed', true);
+  if (k === 'travel') fillTravel(); else if (k === 'pockets') fillPockets(); else { moving = true; refreshPlots(); fillMove(); }
   panels[k].querySelector('.panel-body button')?.focus({ preventScroll: true });
 }
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closePanels));
 $('btnTravel').addEventListener('click', () => togglePanel('travel'));
 $('btnMove').addEventListener('click', () => togglePanel('move'));
+$('btnPockets').addEventListener('click', () => togglePanel('pockets'));
+$('btnMode').addEventListener('click', () => setBuilder(!builder));
+$('btnBuildX').addEventListener('click', () => setBuilder(false));
+$('btnRot').addEventListener('click', () => press('r'));
+$('btnShare').addEventListener('click', () => { const c = shareCode(); $('buildCode').value = c; $('buildCode').select(); navigator.clipboard?.writeText(c).then(() => toast('Your World\'s code is copied. Anyone who loads it gets your world'), () => toast('Here is Your World\'s code: copy it from the box')); });
+$('btnLoad').addEventListener('click', () => { const c = $('buildCode').value; if (!c.trim()) { toast('Paste a world code in the box first'); return; } toast(loadCode(c) ? 'World loaded! Float to Your World (T) to explore it' : "That code didn't work. Check it's all there", 4); });
+$('btnClear').addEventListener('click', () => { if (!confirm('Take away everything in Your World?')) return; [...built].filter(p => p.b === 'yours').forEach(removePiece); saveBuild(); fillBuild(); toast('Your World is empty again'); });
 $('btnFly').addEventListener('click', toggleFly); $('btnLow').addEventListener('click', toggleLow);
 $('btnMap').addEventListener('click', () => press('m')); $('btnWho').addEventListener('click', switchWho);
 
 const DESTS = () => [
   { group: 'The town', items: [
     { label: "Arduan's house", sub: homePlot.label, get: () => { const d = doorOf(); return { body: d.body, x: d.x + Math.sin(d.yaw) * 3, z: d.z + Math.cos(d.yaw) * 3, yaw: d.yaw }; } },
-    { label: 'The Gravity Arcade', sub: 'the game portals, in the park', body: town, x: ARCADE_C.x, z: ARCADE_C.z + 3, yaw: 0 },
+    { label: 'The Skyfall Arcade', sub: 'the arcade machines, in the park', body: town, x: 14, z: 41.5, yaw: Math.PI },
     bigDest('high', 20, .02, -89, 0, 'The Gravity Tube portal', 'at the end of the High School atrium'),
-    { label: 'The café', sub: 'the top street', body: town, x: 119, z: -3, yaw: 0 },
+    { label: 'The café', sub: 'the top street', body: town, x: 113, z: -3, yaw: 0 },
+    { label: "The Council's chamber", sub: "high over Arduan's house, where they watch him", body: council, ...spawnOf(council) },
     bigDest('high', 20, 0, -24, 0, 'The High School', 'on the top street'),
     bigDest('middle', 92, 0, -24, 0, 'The Middle School', 'the top street'),
     bigDest('rink', 152, 0, -6, 0, 'The ice skating rink', 'the top street'),
@@ -2522,6 +3179,8 @@ const DESTS = () => [
     { label: 'The boardwalk', sub: 'along the cliff, over the sea', body: town, x: -32.5, z: 52, yaw: Math.PI },
     { label: 'The beach', sub: 'at the bottom of the boardwalk, by the sea', body: town, x: -48, y: -10.5, z: 140, yaw: Math.PI / 2 },
   ].filter(Boolean) },
+  { group: 'Your World', items: [{ label: 'Your World', sub: 'upside down, for you to build on (N)', body: YOURS, ...spawnOf(YOURS) },
+    ...built.filter(p => p.sub).map(p => ({ label: 'The Flip Stairs', sub: p.b === 'yours' ? 'in Your World' : 'where you built them', body: byId[p.b], x: p.x + turnPt(p.r, 0, FS.R + 2)[0], y: p.y, z: p.z + turnPt(p.r, 0, FS.R + 2)[1], yaw: p.r * Math.PI / 2 }))] },
   { group: 'Floating plots', items: [...ISLANDS, ...FIELDS].map(d => ({ label: d.name, sub: d.flip ? 'upside down' : 'the right way up', body: byId[d.id], ...spawnOf(byId[d.id]) })) },
   { group: 'Gravity cities', items: CITY_DEFS.map(d => ({ label: d.name, sub: d.note + (d.palette === 'upside' ? ', in its own light' : ''), body: byId[d.id], ...spawnOf(byId[d.id]) })) },
 ];
@@ -2547,14 +3206,17 @@ function fillMove() {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = m.name; b.setAttribute('aria-pressed', m === moverSel);
     b.addEventListener('click', () => { moverSel = m; refreshPlots(); fillMove(); }); row.appendChild(b);
   });
-  const groups = [['The town', p => p.body === town && !p.city], ['The city', p => p.body === town && p.city], ['Floating towns', p => p.body.island], ['Sky fields', p => p.body.field], ['Gravity cities', p => p.body.city]];
+  { const b = add('button', '', 'auto'); b.type = 'button'; b.innerHTML = '<span>✨ Let it float on its own</span><small>it picks a free spot, or a roof</small>';
+    b.addEventListener('click', () => autoFloat(moverSel)); }
+  const roofs = MOVERS.filter(m => m !== moverSel && m.plot).map(roofPlot).filter(Boolean);
+  const groups = [['The town', p => p.body === town && !p.city], ['The city', p => p.body === town && p.city], ['Floating towns', p => p.body.island], ['Sky fields', p => p.body.field], ['Gravity cities', p => p.body.city], ['Stacked on another building', null]];
   groups.forEach(([name, f]) => {
-    const here = plots.filter(f); if (!here.length) return;
+    const here = f ? plots.filter(f) : roofs; if (!here.length) return;
     add('h3', name);
     here.forEach(p => {
       const b = document.createElement('button'); b.type = 'button';
       b.innerHTML = '<span></span><small></small>'; b.firstChild.textContent = p.label;
-      b.lastChild.textContent = p.taken ? (p.taken === moverSel ? 'it stands here now' : p.taken.name + verb(p.taken, ' stands', ' stand') + ' here') : fits(moverSel, p) ? (p.size === 'huge' ? 'a big lot, free: float it here' : 'free: float it here') : 'too small for it';
+      b.lastChild.textContent = p.taken ? (p.taken === moverSel ? 'it stands here now' : p.taken.name + verb(p.taken, ' stands', ' stand') + ' here') : p.on ? 'stack it up there' : fits(moverSel, p) ? (p.size === 'huge' ? 'a big lot, free: float it here' : 'free: float it here') : 'too small for it';
       if (p.taken || !fits(moverSel, p)) { b.disabled = true; if (p.taken === moverSel) b.setAttribute('aria-current', 'true'); }
       b.addEventListener('click', () => flyMover(moverSel, p));
       list.appendChild(b);
@@ -2562,22 +3224,31 @@ function fillMove() {
   });
 }
 
+// a building floats off by itself to a free spot it likes: usually a plot, now and then the roof of another building
+function autoFloat(m) {
+  const free = plots.filter(p => !p.taken && fits(m, p) && p !== m.plot), roofs = MOVERS.filter(o => o !== m && o.plot && !(o.roof && o.roof.taken) && o.plot.on !== m).map(roofPlot).filter(p => p && fits(m, p));
+  const pool = roofs.length && (Math.random() < .3 || !free.length) ? roofs : free;
+  if (!pool.length) { toast('Nowhere free for it to float to right now'); return; }
+  flyMover(m, pool[Math.random() * pool.length | 0]);
+}
+
 // ---------------------------------------------------------------- actions
 function jump() {
-  if (travel || sleeping || driving) return;
+  if (travel || sleeping || driving || riding) return;
   if (P.fly) return;
   if (P.grounded) { P.v.y = P.low ? 6.5 : 8.4; P.grounded = false; }
 }
-function toggleFly() { if (inRoom || driving) return; P.fly = !P.fly; $('btnFly').setAttribute('aria-pressed', P.fly); document.body.classList.toggle('flying', P.fly); toast(P.fly ? 'Flying: Space up, Shift down' : 'Walking again'); }
+function toggleFly() { if (inRoom || driving || riding) return; P.fly = !P.fly; $('btnFly').setAttribute('aria-pressed', P.fly); document.body.classList.toggle('flying', P.fly); toast(P.fly ? 'Flying: Space up, Shift down' : 'Walking again'); }
 function toggleLow() { P.low = !P.low; $('btnLow').setAttribute('aria-pressed', P.low); toast(P.low ? 'Low gravity' : 'Normal gravity'); }
 function switchWho() {
   const order = ['arduan', 'lilith', 'brayden', 'lucio', 'day', 'cat']; who = order[(order.indexOf(who) + 1) % order.length];
   setWho(who); toast(driving ? LOOKS[who].name + ' takes the wheel' : 'Now walking as ' + LOOKS[who].name);
 }
-function setWho(k) { Object.values(chars).forEach(c => { if (c.scale) c.rig.root.scale.setScalar(c.scale); }); who = k; seatNPCs(); if (driving) seatDriver(); $('btnWho').textContent = 'Playing: ' + LOOKS[k].name; }
+function setWho(k) { Object.values(chars).forEach(c => { if (c.scale) c.rig.root.scale.setScalar(c.scale); }); who = k; seatNPCs(); if (driving) seatDriver(); if (riding) seatRider(); $('btnWho').textContent = 'Playing: ' + LOOKS[k].name; }
 function act() {
   if (travel) return;
   if (driving) return exitCar();
+  if (riding) return hopOff();
   if (inRoom) {
     const f = roomFaceOf(), lp = toLocal(roomFaces[f], toWorld(P.body, P.p));
     const bed = furniture.find(i => i.t === 'bed' && i.f === f && Math.hypot(i.x - lp.x, i.z - lp.z) < 2.6);
@@ -2591,10 +3262,13 @@ function act() {
     const p = P.body.plots.find(p => !p.taken && fits(moverSel, p) && (p.size === 'huge' ? Math.abs(P.p.x - p.x) < p.hw && Math.abs(P.p.z - p.z) < p.hd : Math.hypot(P.p.x - p.x, P.p.z - p.z) < (p.size === 'small' ? 5.7 : 12.5)));
     if (p && flyMover(moverSel, p)) return;
   }
-  { const c = carNear(); if (c) return enterCar(c); }
+  if (chat) return nextChat();
+  { const cab = cabinetNear(); if (cab) return playGame(cab); }
+  { const w = chatNear(); if (w) return startChat(w); }
+  { const c = carNear(); if (c) return c.auto && !c.auto.ret ? ride(c) : c.auto ? toast('It’s flying back to its route. Catch it at a stop') : enterCar(c); }
   const d = doorOf();
   if (P.body === d.body && Math.hypot(P.p.x - d.x, P.p.z - d.z) < 4) return toast("Walk right in: the front doors are open. His room is up the stairs, on the right", 4);
-  if (P.body === town && Math.hypot(P.p.x - 119, P.p.z + 9) < 3) return toast('Walk right in: the café door is open');
+  if (P.body === town && Math.hypot(P.p.x - 112.8, P.p.z + 7) < 3) return toast('Walk right in: the café door is open. The stair up the left wall goes to the roof terrace');
   // the lifts in Mr. Walker's building: up to the first floor, or back down to the lobby
   const apt = toOrig(BIG.apartments, P.p, new V3()), man = toOrig(BIG.mansion, P.p, new V3()), hs = toOrig(BIG.high, P.p, new V3());
   if (apt && apt.x > -20 && apt.x < -15 && apt.z > APT.z0 && apt.z < APT.z0 + 2.6) {
@@ -2611,6 +3285,7 @@ function act() {
 function floatTo(dest) {
   if (travel || inRoom) return;
   if (driving) exitCar(true);   // you park the car and float off on your own
+  if (riding) hopOff(true);
   const S0 = toWorld(P.body, P.p), E = toWorld(dest.body, new V3(dest.x, (dest.y || 0) + .3, dest.z));
   const mid = S0.clone().add(E).multiplyScalar(.5);
   const ctrl = dest.body === P.body ? mid.clone().add(new V3(0, 1, 0).applyQuaternion(dispQ).multiplyScalar(20 + S0.distanceTo(E) * .25)) : mid.clone().lerp(RING_C, .5);
@@ -2671,6 +3346,24 @@ function sleep(bed) {
     setTimeout(() => { sleeping = false; toast(bed.f === 0 ? 'Good morning! A normal night, in a bed on the floor.' : `Good morning! ${LOOKS[who].name} slept in a bed on ${where}.`, 4); }, 900);
   }, 1.2);
 }
+// flip the whole room over: it turns end over end, so whatever was on the floor is on the ceiling, the window wall
+// swaps with the back wall, and the two side walls turn upside down
+function flipRoom() {
+  if (!inRoom || sleeping) return;
+  setHolding(null);
+  fade('The room turns over…', () => {
+    const Rx = new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), Math.PI);
+    furniture.forEach(item => {
+      const F = roomFaces[item.f].group, p = new V3(item.x, 0, item.z).applyQuaternion(F.quaternion).add(F.position);
+      const n = new V3(0, 1, 0).applyQuaternion(F.quaternion).applyQuaternion(Rx), d = new V3(Math.sin(item.yaw), 0, Math.cos(item.yaw)).applyQuaternion(F.quaternion).applyQuaternion(Rx);
+      p.sub(RC).applyQuaternion(Rx).add(RC);
+      const f = FACE_N.findIndex(m => m.distanceTo(n) < .01), G2 = roomFaces[f].group, inv = G2.quaternion.clone().invert();
+      const lp = p.sub(G2.position).applyQuaternion(inv), ld = d.applyQuaternion(inv);
+      Object.assign(item, { f, x: lp.x, z: lp.z, yaw: Math.atan2(ld.x, ld.z) }); putFurniture(item);
+    });
+    saveFurniture(); toast('The whole room turned over: what was on the floor is on the ceiling now', 4);
+  }, .6);
+}
 function hintRoom() { toast("Arduan's room. Everything floats: pick furniture up and stick it to any wall. Press G to walk on the wall you're looking at.", 5); }
 function buildDecorButtons() {
   const row = $('decorAdd'); if (row.childElementCount) return;
@@ -2682,7 +3375,7 @@ function buildDecorButtons() {
 }
 $('btnRotate').addEventListener('click', rotateHeld);
 $('btnDrop').addEventListener('click', () => { if (holding) { const h = holding; setHolding(null, true); if (!h.fresh) toast(FURN[h.t].name + ' put away'); } else toast('Pick something up first'); });
-$('btnFlip').addEventListener('click', flipToLook); $('btnSleep').addEventListener('click', () => act()); $('btnLeave').addEventListener('click', leaveRoom);
+$('btnFlip').addEventListener('click', flipToLook); $('btnFlipRoom').addEventListener('click', flipRoom); $('btnSleep').addEventListener('click', () => act()); $('btnLeave').addEventListener('click', leaveRoom);
 let ghost = null;
 function setHolding(item, discard) {
   if (ghost) { ghost.parent?.remove(ghost); ghost = null; }
@@ -2711,6 +3404,7 @@ function hover(e) {
   roomFaces[s.f].group.add(ghost); ghost.position.set(clamp(s.x, -lim.x, lim.x), .02, clamp(s.z, -lim.z, lim.z)); ghost.rotation.y = holding.yaw; ghost.visible = true;
 }
 function click(e) {
+  if (builder && !inRoom) return buildClick(e);
   if (!inRoom || sleeping) return;
   const { fh, sh } = pick(e);
   if (holding) {
@@ -2788,8 +3482,8 @@ function step(dt, t) {
     playerFrame.position.copy(pos); dispQ.slerpQuaternions(travel.q0, travel.q1, k); playerFrame.quaternion.copy(dispQ);
     P.speed = 0;
     if (travel.t >= 1) landTravel();
-  } else if (driving) {
-    driveStep(dt, t, ix, iz);
+  } else if (driving || riding) {
+    if (driving) driveStep(dt, t, ix, iz);
     bodyQ(P.body, qB); dispQ.slerp(qB, damp(dt, 3));
     bodyP(P.body, playerFrame.position); playerFrame.quaternion.copy(qB);
   } else {
@@ -2856,10 +3550,10 @@ function step(dt, t) {
   camLocal.copy(camera.position).sub(playerFrame.position).applyQuaternion(playerFrame.quaternion.clone().invert());
   const mode = travel ? 'air' : sleeping ? 'idle' : !P.grounded && !P.fly ? 'air' : P.speed > .5 ? 'run' : 'idle';
   Object.entries(sprites).forEach(([k, s]) => k === who
-    ? s.update({ pos: lp, face: P.face, camera: { position: camLocal }, speed: P.speed, dt, grounded: P.grounded || P.fly, hide: !playing || close || !!driving })
+    ? s.update({ pos: lp, face: P.face, camera: { position: camLocal }, speed: P.speed, dt, grounded: P.grounded || P.fly, hide: !playing || close || !!driving || !!riding })
     : s.update({ pos: lp, face: P.face, camera: { position: camLocal }, hide: true }));
   const me = chars[who].rig;
-  if (!driving) {
+  if (!driving && !riding) {
     me.root.visible = !sprites[who] && !close;
     me.root.position.copy(lp); me.root.rotation.y = P.face;
     P.phase += dt * P.speed * 2.2;
@@ -2892,7 +3586,10 @@ function step(dt, t) {
   animatePortals(t); checkPortals(dt);
   if (FOAM && !reduceMotion) { const w = Math.sin(t * 1.1); FOAM.material.opacity = .3 + w * .16; }
   // the Academy's armillary, stars and floating lab things turn, as on its own page
-  animateCity(dt, t); animateCars(t);
+  stepFlipStairs();
+  animateCity(dt, t); clock_dt = dt; animateCars(t); stepFolk(dt, t); stepCouncil(dt, t);
+  if (chat) { const w = chat.who, wp = w.kind === 'council' ? w.g.position : w.rig.root.position; if (w.body !== P.body || Math.hypot(P.p.x - wp.x, P.p.z - wp.z) > 4.5) endChat(); }
+  if (!chat && !driving && !riding && playing && !travel && !inRoom) { const w = chatNear(); if (w && w !== lastChatHint) toast(`${isTouch ? 'Tap E' : 'Press E'} to chat with ${(w.kind === 'council' ? w.role : w.f.role).replace(/^A /, 'a ').replace(/^The /, 'the ')}`, 2.6); lastChatHint = w; }
   if (MS_ORB && MS_ORB.getWorldPosition(tmpO).distanceTo(camera.position) < 140) {
     MS_SPIN.forEach(o => { o.rotation.y += dt * .35; o.children[1].rotation.y -= dt * .6; });
     MS_ORB.position.y = 2.3 + Math.sin(t * 1.3) * .35; MS_ORB.rotation.y += dt * .5;
@@ -2902,13 +3599,15 @@ function step(dt, t) {
     ACADEMY.armillary.rotation.y += dt * .3; ACADEMY.armillary.children[0].rotation.z += dt * .4;
     ACADEMY.labFloat.forEach(f => { f.o.position.y = f.y + .25 + Math.sin(t * f.k + f.ph) * .3; if (f.spin) { f.o.rotation.x += dt * f.spin * .4; f.o.rotation.y += dt * f.spin; } else f.o.rotation.z = Math.sin(t * f.k * .7 + f.ph) * .25; });
   }
-  const w = (driving ? 'Driving ' + driving.K.name.slice(4) + ' · ' : '') + where(); if (w !== lastWhere) { lastWhere = w; $('where').textContent = w; }
+  const w = (driving ? 'Driving ' + driving.K.name.slice(4) + ' · ' : riding ? 'Riding ' + riding.K.name.slice(4) + ' · next stop: ' + nextStop(riding).name + ' · ' : '') + where(); if (w !== lastWhere) { lastWhere = w; $('where').textContent = w; }
   drawMap();
 }
 function frame() {
   if (inGame) { clock.getDelta(); requestAnimationFrame(frame); return; }   // the town holds still while a game is on
   const dt = Math.min(clock.getDelta(), 1 / 20), t = clock.elapsedTime;
-  step(dt, t); renderer.render(scene, camera); requestAnimationFrame(frame);
+  step(dt, t);
+  if (window.__cam) { const [x, y, z, tx, ty, tz] = window.__cam; camera.position.set(x, y, z); camera.up.set(0, 1, 0); camera.lookAt(tx, ty, tz); }   // a fixed camera, for tests and screenshots
+  renderer.render(scene, camera); requestAnimationFrame(frame);
 }
 
 // ---------------------------------------------------------------- every plant made real
@@ -2991,7 +3690,7 @@ dispQ.copy(bodyQ(town));
   const at = params.get('at');
   if (at && byId[at]) { const b = byId[at]; P.body = b; P.p.set(b.spawn.x, 0, b.spawn.z); P.yaw = b.spawn.yaw; dispQ.copy(bodyQ(b)); }
   // places in town: ?at=academy, arcade or beach
-  const SPOTS = { academy: bigDest('high', 20, 0, -24, 0), arcade: { body: town, x: ARCADE_C.x, y: 0, z: ARCADE_C.z + 3, yaw: 0 }, beach: { body: town, x: -48, y: -10.5, z: 140, yaw: Math.PI / 2 } };
+  const SPOTS = { academy: bigDest('high', 20, 0, -24, 0), arcade: { body: town, x: 14, y: .13, z: 48, yaw: Math.PI }, beach: { body: town, x: -48, y: -10.5, z: 140, yaw: Math.PI / 2 } };
   if (SPOTS[at]) { const s = SPOTS[at]; P.body = s.body; P.p.set(s.x, s.y, s.z); P.yaw = P.face = s.yaw; dispQ.copy(bodyQ(s.body)); }
 }
 function begin() {
@@ -3015,4 +3714,4 @@ $('loading').hidden = true; $('go').hidden = false;
   LOAD.set(1, 'Ready'); $('titleLoad').hidden = true; $('titleGo').hidden = false; $('titleGo').addEventListener('click', open); addEventListener('keydown', key);
   if (params.has('play')) title.hidden = true; }
 if (params.has('play')) begin();
-window.GravityTown = { cars, enterCar, exitCar, get driving() { return driving; }, PORTALS, playGame, MOVERS, flyMover, get flight() { return flight; }, get inGame() { return inGame; }, renderer, P, bodies, plots, furniture, floatTo, moveHouseTo, enterRoom, leaveRoom, setFace, villaToBody, roomFaceOf, get homePlot() { return homePlot; }, get inRoom() { return inRoom; }, get travel() { return travel; } };
+window.GravityTown = { buildClick, buildHover, setBuilder, get built() { return built; }, shareCode, loadCode, roofPlot, autoFloat, folk, watchers, act, press, get chat() { return chat; }, ride, hopOff, takeWheel, get riding() { return riding; }, toggleCarFlight, flipRoom, cars, enterCar, exitCar, get driving() { return driving; }, PORTALS, playGame, MOVERS, flyMover, get flight() { return flight; }, get inGame() { return inGame; }, renderer, P, bodies, plots, furniture, floatTo, moveHouseTo, enterRoom, leaveRoom, setFace, villaToBody, roomFaceOf, get homePlot() { return homePlot; }, get inRoom() { return inRoom; }, get travel() { return travel; } };
