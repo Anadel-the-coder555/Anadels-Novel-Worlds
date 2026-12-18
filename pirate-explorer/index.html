@@ -40,6 +40,7 @@
       <div class="hud">
         <div class="pill"><b id="placeName">The Ship’s Deck</b></div>
         <div class="hud-right">
+          <button class="pill log-btn weather-btn" id="weatherBtn" type="button" aria-pressed="false" title="Stormy weather"><span aria-hidden="true">⛈️</span><span class="visually-hidden">Stormy weather</span></button>
           <button class="pill log-btn" id="logBtn" type="button" hidden aria-expanded="false" aria-controls="questPanel" title="The ship’s log"><span aria-hidden="true">📜</span><span class="visually-hidden">The ship’s log</span></button>
           <div class="pill treasure-pill" id="treasurePill" hidden>Treasures <span class="slots" id="treasureSlots" aria-hidden="true"></span><span class="visually-hidden"><span id="treasureCount">0</span> of 3 found</span></div>
         </div>
@@ -149,6 +150,7 @@
   <script src="minigames.js"></script>
   <script src="episodes.js"></script>
   <script src="sword-duel.js"></script>
+  <script src="storm.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

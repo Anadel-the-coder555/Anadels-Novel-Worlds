@@ -384,6 +384,7 @@ $('talkTo').addEventListener('click', e => { talk(); e.currentTarget.blur(); });
 // ---- update ----
 function update(dt) {
   t += dt;
+  storm.update(dt, t, storyViewRoom(), ROOMS[storyViewRoom()]);
   if (!mode) return;
   if (swordDuel) { swordDuel.update(dt); return; }
   if (questPaused) return;
@@ -585,12 +586,15 @@ function render() {
     if (shakeT > 0 && !reduceMotion) ctx.translate((Math.random() - .5) * 16 * shakeT, (Math.random() - .5) * 10 * shakeT);
   }
   if (!reduceMotion) {
-    ctx.translate(VW / 2, VH); ctx.rotate(Math.sin(t * .55) * .007); ctx.scale(1.03, 1.03);
-    ctx.translate(-VW / 2, -VH + Math.sin(t * .55 + 1) * 2.5);
+    const [sr, sy] = ROOMS[room].outside ? storm.roll(t) : [0, 0];   // a storm throws the ship about far more
+    ctx.translate(VW / 2, VH); ctx.rotate(Math.sin(t * .55) * .007 + sr); ctx.scale(1.03 + Math.abs(sr) * 2, 1.03 + Math.abs(sr) * 2);
+    ctx.translate(-VW / 2, -VH + Math.sin(t * .55 + 1) * 2.5 + sy);
   }
   const R0 = ROOMS[room];
   if (R0.sky) { const g = ctx.createLinearGradient(0, 0, 0, R0.yoff + 2); g.addColorStop(0, R0.sky[0]); g.addColorStop(1, R0.sky[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, R0.yoff + 2); }
   ctx.drawImage(R0.img_, -camX, R0.yoff ?? BG_YOFF, worldW, BG_H * (R0.zoom || 1));
+  storm.gloom(ctx, VW, VH, R0.outside);
+  storm.layer(ctx, room, R0, camX, worldW, VW, R0.yoff ?? BG_YOFF, BG_H * (R0.zoom || 1), K);   // stormy sea and sky
   if (R0.sky) {   // blend the open sky into the top of the painting so there's no seam
     const g = ctx.createLinearGradient(0, R0.yoff, 0, R0.yoff + 60); g.addColorStop(0, R0.sky[1]); g.addColorStop(1, 'rgba(61,141,207,0)');
     ctx.fillStyle = g; ctx.fillRect(0, R0.yoff, VW, 60);
@@ -608,12 +612,13 @@ function render() {
     mist.addColorStop(0, 'rgba(190,205,213,.48)'); mist.addColorStop(1, 'rgba(190,205,213,.08)');
     ctx.fillStyle = mist; ctx.fillRect(0, 0, VW, VH);
   }
-  if (ROOMS[room].outside) gulls.forEach(g => {
+  if (ROOMS[room].outside && !storm.on) gulls.forEach(g => {
     const x = g.x - camX * .3, f = Math.sin(t * 7 + g.ph) * 4, y = g.y + Math.sin(t * .8 + g.ph) * 6;
     ctx.strokeStyle = 'rgba(250,250,250,.85)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x - 9, y - f); ctx.quadraticCurveTo(x - 4, y - 4, x, y); ctx.quadraticCurveTo(x + 4, y - 4, x + 9, y - f); ctx.stroke();
   });
 
+  storm.spray(ctx, room, R0, camX, VW);
   // everyone in this room, back to front
   const everyone = [...CAPTAINS, ...CREW, ...VILLAINS].filter(k => st[k].room === room).sort((a, b) => st[a].y - st[b].y);
   // the brig gate is shut in front of whoever is inside the cell, but behind anyone standing out in the passage
@@ -632,6 +637,7 @@ function render() {
     RR.railW.forEach(([x, y]) => ctx.lineTo(x - camX, y)); ctx.lineTo(RR.railW[RR.railW.length - 1][0] - camX, VH + 80); ctx.closePath(); ctx.clip();
     ctx.drawImage(RR.img_, -camX, BG_YOFF, worldW, BG_H); ctx.restore();
   }
+  storm.overlay(ctx, VW, VH, RR.outside);
 
   // speech
   // nobody calls out on their own: a "Talk to …" button floats over whoever's beside the captain
@@ -1118,6 +1124,19 @@ function paintVillain(kind) {
   return c.toDataURL('image/png');
 }
 
+// ---- the weather: the ⛈️ button brings a storm in (and remembers it) ----
+const storm = window.createStorm();
+const WEATHER_KEY = 'soulmates-weather';
+function setStorm(on) {
+  storm.on = on; $('weatherBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+  try { localStorage.setItem(WEATHER_KEY, on ? 'storm' : 'fair'); } catch (e) {}
+}
+$('weatherBtn').addEventListener('click', e => {
+  setStorm(!storm.on); e.currentTarget.blur();
+  caption(storm.on ? 'The sky turns black and the sea rises. Hold on to something!' : 'The storm blows itself out. Blue skies again.', 3);
+});
+try { if (localStorage.getItem(WEATHER_KEY) === 'storm' || /[?&]weather=storm/.test(location.search)) setStorm(true); } catch (e) {}
+
 // ---- loop ----
 let last = 0;
 function frame(now) {
@@ -1134,6 +1153,7 @@ function loadImg(src) { asked++; return new Promise((res, rej) => { const i = ne
   try { await Promise.race([document.fonts.load('18px "IM Fell English"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
   Object.values(PIRATES).forEach(p => { if (p.paint && !p.img) p.img = paintVillain(p.paint); });
   await Promise.all([...Object.values(ROOMS).map(async r => { r.img_ = await loadImg(r.img); r.w = r.img_.width * BG_H * (r.zoom || 1) / r.img_.height; if (r.floorBack) { r.fb = toWorld(r, r.floorBack); r.ff = toWorld(r, r.floorFront); r.railW = toWorld(r, r.rail); } }), ...Object.values(PIRATES).map(async p => { p.img_ = await loadImg(p.img); if (p.walk) p.walkImg = await loadImg(p.walk.img); if (p.fight) await Promise.all(Object.values(p.fight).map(async f => { f.img_ = await loadImg(f.img); })); })]);
+  await storm.ready;
   distantShip = await loadImg('distant-ship.png'); gateImg = await loadImg('brig-gate.png');
   worldW = ROOMS.deck.w;
   CAPTAINS.forEach((k, i) => { st[k] = { room: 'deck', x: 260 - i * SPACING, y: 500, phase: 0, moving: false, lean: 0, facing: 1, sayT: 0 }; });

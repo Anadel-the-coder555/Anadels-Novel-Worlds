@@ -179,7 +179,7 @@ dialog button b{display:block;font:400 27px var(--display);margin-bottom:6px}dia
 @media (pointer:coarse){.talk-to kbd{display:none}}
 /* the ship's log: a 📜 button in the stage corner opens it as a card over the scene */
 .log-btn{pointer-events:auto;cursor:pointer;border:0;font:inherit;font-size:max(16px,2.2cqw);padding:.2em .45em;line-height:1}
-.log-btn[aria-expanded="true"]{background:var(--brass)}
+.log-btn[aria-expanded="true"],.weather-btn[aria-pressed="true"]{background:var(--brass)}
 .log-btn:focus-visible,.log-close:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
 .log-card{position:absolute;z-index:7;top:calc(1.6cqw + 3.4em);right:1.8cqw;width:min(440px,calc(100% - 24px));max-height:calc(100% - 1.6cqw - 4.4em);overflow:auto;box-shadow:0 14px 34px -12px rgba(0,0,0,.8);padding:14px 18px}
 .log-card h2{font-size:24px;padding-right:36px}
