@@ -6,6 +6,8 @@
 // three-story mansion at the bottom right. Off the west end, a long boardwalk over the sea to Mr. Walker's
 // blue-and-white apartment building. The mansion and the apartments are walk-in, built with the family house's kit
 // (estates.js).
+// The town isn't an island: it's the corner of the mainland (her map's second sketch). The sea is only north and
+// west; east, and south across the cove, the city carries on, and past it the deserted land (buildMainland).
 //
 // The gravity cities (her second page): besides the town (up), whole cities hang upside down, left, right, and on
 // both diagonals with their opposites, all facing the middle of one big ring. The upside-down city has its own light
@@ -837,7 +839,7 @@ const SEA = new THREE.ShaderMaterial({
       float fres = .02 + .98 * pow(1. - max(dot(N, V), 0.), 5.);
       vec3 R = reflect(-V, N); float hy = abs(dot(R, up));
       vec3 sky = hy > .12 ? mix(mid, top, smoothstep(.12, .7, hy)) : mix(low, mid, smoothstep(-.05, .12, hy));
-      float cliff = sdBox(p, vec2(-30., -250.), vec2(178., 150.), 3.);
+      float cliff = min(sdBox(p, vec2(-30., -250.), vec2(178., 150.), 3.), min(sdBox(p, vec2(178., -250.), vec2(9000., 9000.), 3.), min(sdBox(p, vec2(-30., 214.), vec2(9000., 9000.), 3.), sdBox(p, vec2(138., 150.), vec2(9000., 9000.), 3.))));   // the town and the mainland
       float shore = min(cliff, min(sdBox(p, vec2(-64., 114.), vec2(-28., 170.), 9.), sdBox(p, vec2(-40., 146.), vec2(120., 177.), 9.)));
       float shallow = 1. - smoothstep(0., 34., shore);
       vec3 body = mix(vec3(.02, .13, .23), vec3(.04, .27, .38), smoothstep(-.3, .45, h0) * .7);
@@ -1106,6 +1108,261 @@ function beachShape(grow) {
   return new THREE.Shape(out);
 }
 
+// ---------------------------------------------------------------- the mainland (Anadel's notebook map)
+// The town is not an island. It sits on the corner of a much bigger land: the sea (the wavy line on her map) is only
+// to the north and the west. East of the town, and south of it across a little cove by the beach, the city keeps
+// going, block after block of more buildings; and past the city the deserted land runs on, empty and dry, to the
+// horizon. In town coordinates: the town is x -30 to 178, z -250 to 150. The mainland is everything east of x 178
+// and south of the cove (z 214), with the sea's coast running on along z -250 and x -30.
+const MAIN = {
+  coveX: 138, coveZ: 214,   // the cove: between the town's south cliff (z 150), x -30 and x 138, and the south city (z 214)
+  edge: 760,                // how far out (see mOut) you can walk: past it an old fence
+  far: 3400,                // the land runs on this far, well into the haze
+};
+// is (x, z) on the mainland (not the town's own plateau, not the cove, not the sea)?
+const onMain = (x, z) => x >= -30 && z >= -250 && !(x < 178 && z < 150) && !(x < MAIN.coveX && z < MAIN.coveZ);
+// how far out from the town: 0 at its east edge or the cove, growing east and south
+const mOut = (x, z) => Math.max(x - 178, z - 150, 0);
+// how far from the sea (the north coast, the west coast and the cove's shores)
+function seaDist(x, z) {
+  let d = Math.min(z + 250, x + 30);
+  d = Math.min(d, Math.hypot(Math.max(0, -30 - x, x - MAIN.coveX), Math.max(0, 150 - z, z - MAIN.coveZ)));   // the cove
+  return Math.max(d, 0);
+}
+// the ground's height: flat through the city and the near part of the deserted land, then dunes rising in the haze
+function mainH(x, z) {
+  const k = smooth(MAIN.edge + 10, MAIN.edge + 420, mOut(x, z)) * smooth(0, 90, seaDist(x, z));
+  if (k <= 0) return 0;
+  const n = noise2(x * .0045, z * .0045, 5), ridge = 1 - Math.abs(n * 2 - 1);
+  return k * (ridge * ridge * 22 + noise2(x * .014 + 7, z * .014, 6) * 5);
+}
+
+// building faces: rows of windows, a bay every 4 m and a floor every 3.5 m (the uvs run in bays and floors)
+const FACADE = canvasTex(128, 128, (g) => {
+  const r = rng(71); g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 64) for (let x = 0; x < 128; x += 64) {
+    g.fillStyle = r() > .7 ? '#a9c4d6' : '#7d98b2'; g.fillRect(x + 7, y + 12, 50, 40);
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 7, y + 12, 50, 5);
+  }
+  g.fillStyle = '#e0dcd2'; g.fillRect(0, 60, 128, 4); g.fillRect(0, 124, 128, 4);
+}, true);
+const FACADE_GLOW = canvasTex(128, 128, (g) => { const r = rng(71); g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); for (let y = 0; y < 128; y += 64) for (let x = 0; x < 128; x += 64) { g.fillStyle = r() > .7 ? '#fff' : '#1a1a1a'; g.fillRect(x + 7, y + 12, 50, 40); } }, true);
+
+// A block of plain buildings, all merged into one mesh: a box each (its uvs in bays and floors, so every window is the
+// same size whatever the building), its own tint, a white roof slab and a line of gold light round the top.
+function skyline(G, list) {
+  const walls = [], roofs = [], glows = [], c = new THREE.Color();
+  list.forEach(({ x, z, w, d, h, tint, roof }) => {
+    const g = new THREE.BoxGeometry(w, h, d).translate(x, h / 2, z), uv = g.attributes.uv, col = new Float32Array(uv.count * 3);
+    c.set(tint);
+    for (let i = 0; i < uv.count; i++) {
+      const f = i >> 2;   // the box's faces, four corners each: +x, -x, +y, -y, +z, -z
+      const across = f < 2 ? d : w;
+      if (f === 2 || f === 3) uv.setXY(i, .02, .02); else uv.setXY(i, uv.getX(i) * across / 8, uv.getY(i) * h / 7);
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); walls.push(g);
+    if (roof) {
+      roofs.push(new THREE.BoxGeometry(w + 1.2, .5, d + 1.2).translate(x, h + .25, z));
+      glows.push(new THREE.BoxGeometry(w + 1.3, .12, d + 1.3).translate(x, h - .05, z));
+    } else roofs.push(new THREE.BoxGeometry(w * .5, 2.4, d * .5).translate(x, h + 1.2, z));   // a plant room on the roof
+  });
+  const add = (geos, m, shadow) => { if (!geos.length) return; const mesh = new THREE.Mesh(mergeGeometries(geos), m); mesh.castShadow = shadow; mesh.receiveShadow = true; G.add(mesh); geos.forEach(g => g.dispose()); };
+  add(walls, new THREE.MeshStandardMaterial({ map: FACADE, emissive: 0xffe2b0, emissiveMap: FACADE_GLOW, emissiveIntensity: .3, vertexColors: true, roughness: .35, metalness: .15 }), true);
+  add(roofs, WHITE, true); add(glows, GLOW, false);
+}
+
+// a stretch of cliff along one of the mainland's coasts: layered rock, pushed out by noise, mossy at the top and
+// wet at the waterline, from the ground down into the sea. (ax, az) to (bx, bz), with the sea on the side `out` points to.
+function coastCliff(G, ax, az, bx, bz, out) {
+  const len = Math.hypot(bx - ax, bz - az), segs = Math.max(4, Math.round(len / 3));
+  const geo = new THREE.PlaneGeometry(len, 15, segs, 10), p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3);
+  const tx = (bx - ax) / len, tz = (bz - az) / len;
+  for (let i = 0; i < p.count; i++) {
+    const s = p.getX(i) + len / 2, y = p.getY(i) - 7.5 + .02;   // y 0 at the top, down to -15
+    const wx = ax + tx * s, wz = az + tz * s, u = wx + wz;
+    const t = smooth(0, 2.2, -y), n = noise2(u * .06, y * .16, 13), n2 = noise2(u * .25, y * .5, 17);
+    const push = t * (n * 3.2 + n2 * .8 - .3);
+    p.setXYZ(i, wx + out[0] * push, y, wz + out[1] * push);
+    uv.setXY(i, s / 12, y / 7);
+    const moss = 1 - smooth(0, 1.6, -y), wet = smooth(-9.5, -11.5, y), k = .9 + n2 * .2;
+    col[i * 3] = k * (1 - moss * .45 - wet * .45); col[i * 3 + 1] = k * (1 - moss * .12 - wet * .4); col[i * 3 + 2] = k * (1 - moss * .5 - wet * .3);
+  }
+  // face the sea: flip the winding if the plane's front looks the other way
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const front = [-tz, tx];   // the plane, laid along the coast, faces this way once its corners are placed
+  if (front[0] * out[0] + front[1] * out[1] < 0) { const ix = geo.index.array; for (let i = 0; i < ix.length; i += 3) { const a = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = a; } }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat(0xffffff, { map: T.rock, vertexColors: true, roughness: .92, bumpMap: T.rock, bumpScale: 2 }));
+  m.receiveShadow = true; G.add(m);
+}
+
+function buildMainland(G, road) {
+  const r = rng(404);
+  // ---- the ground: one sheet over the whole mainland, fine near the town and coarse out in the haze, cut exactly
+  // along the coasts. Grass through the city, turning dry, then sand and dust.
+  const xs = [], zs = [];
+  for (let x = -30; x < 1000; x += 8) xs.push(x); for (let x = 1000; x <= MAIN.far; x += 40) xs.push(x);
+  for (let z = -250; z < 1000; z += 8) zs.push(z); for (let z = 1000; z <= MAIN.far; z += 40) zs.push(z);
+  const NX = xs.length, pos = new Float32Array(NX * zs.length * 3), uvG = new Float32Array(NX * zs.length * 2), col = new Float32Array(NX * zs.length * 3);
+  zs.forEach((z, j) => xs.forEach((x, i) => {
+    const v = j * NX + i, m = mOut(x, z), h = mainH(x, z);
+    pos[v * 3] = x; pos[v * 3 + 1] = h; pos[v * 3 + 2] = z;
+    uvG[v * 2] = x / 9; uvG[v * 2 + 1] = -z / 9;
+    const n = noise2(x * .035, z * .035, 3), dry = smooth(330, 470, m), shade = .78 + n * .42;
+    // grass: the town's own patchy green, drying to straw; sand: pale, with darker dust in the hollows
+    const sandK = smooth(470, 520, m), dip = smooth(0, 10, h);
+    const gr = [shade * (1 + dry * .5), shade * (1 - dry * .05), shade * (1 - dry * .55)];
+    const sd = [.92 + n * .16 - (1 - dip) * .06 * sandK, .86 + n * .14 - (1 - dip) * .08 * sandK, .8 + n * .12];
+    for (let c = 0; c < 3; c++) col[v * 3 + c] = gr[c] + (sd[c] - gr[c]) * sandK;
+  }));
+  const grassIx = [], sandIx = [];
+  for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < NX - 1; i++) {
+    const cx = (xs[i] + xs[i + 1]) / 2, cz = (zs[j] + zs[j + 1]) / 2; if (!onMain(cx, cz)) continue;
+    const a = j * NX + i, b = a + 1, c = a + NX, d = c + 1, list = mOut(cx, cz) < 495 ? grassIx : sandIx;
+    list.push(a, c, b, b, c, d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uvG, 2)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setIndex([...grassIx, ...sandIx]); geo.addGroup(0, grassIx.length, 0); geo.addGroup(grassIx.length, sandIx.length, 1);
+  geo.computeVertexNormals();
+  const sandT = T.sand.clone(); sandT.needsUpdate = true; sandT.repeat.set(9 / 5, 9 / 5);   // the uvs are in 9 m tiles; sand tiles every 5 m
+  const ground = new THREE.Mesh(geo, [mat(0xffffff, { map: T.grass, vertexColors: true, roughness: .95, bumpMap: T.grass, bumpScale: 1.2 }), mat(0xffffff, { map: sandT, vertexColors: true, roughness: 1 })]);
+  ground.position.y = -.005; ground.receiveShadow = true; G.add(ground);
+
+  // ---- the coasts: the cliff runs on along the north and the west, and round the cove
+  coastCliff(G, 178, -250, MAIN.far, -250, [0, -1]);              // the north coast, on east from the town's
+  coastCliff(G, -30, MAIN.coveZ, -30, MAIN.far, [-1, 0]);         // the west coast of the south city
+  coastCliff(G, -30, MAIN.coveZ, MAIN.coveX, MAIN.coveZ, [0, -1]); // the cove's south shore
+  coastCliff(G, MAIN.coveX, 150, MAIN.coveX, MAIN.coveZ, [-1, 0]); // the cove's east shore
+  { // boulders at the foot of the new cliffs, half in the water
+    const bould = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 1), mat(0xffffff, { map: T.rock, roughness: .95 }), 160), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (let i = 0; i < 160; i++) {
+      const side = i % 4, a = r(), o = 2.5 + r() * 5; let x, z;
+      if (side === 0) { x = 180 + a * 900; z = -250 - o; } else if (side === 1) { x = -30 - o; z = MAIN.coveZ + 4 + a * 800; }
+      else if (side === 2) { x = -26 + a * (MAIN.coveX + 22); z = MAIN.coveZ - o; } else { x = MAIN.coveX - o; z = 152 + a * 60; }
+      const s = .6 + r() * 1.8; q.setFromEuler(e.set(r() * 3, r() * 3, r() * 3)); m4.compose(new V3(x, -11.2 + s * .3, z), q, new V3(s, s * (.6 + r() * .4), s * (.8 + r() * .5))); bould.setMatrixAt(i, m4);
+    }
+    bould.castShadow = bould.receiveShadow = true; G.add(bould);
+  }
+
+  // ---- where you can walk: all of it, out to the old fence, with a rail along the cliffs
+  const EX = 178 + MAIN.edge, EZ = 150 + MAIN.edge;   // the fence: x 938, z 910
+  walk(town, 178, EX, -250, EZ); walk(town, -30, 178, MAIN.coveZ, EZ); walk(town, MAIN.coveX, 178, 150, MAIN.coveZ);
+  const railM = mat(0xd9ecf2, { transparent: true, opacity: .4, depthWrite: false });
+  const rail = (x0, x1, z0, z1) => {   // a glass rail with a gold top, just inside the cliff edge
+    const w = x1 - x0, d = z1 - z0; box(G, Math.max(w, .1), 1.1, Math.max(d, .1), railM, (x0 + x1) / 2, 0, (z0 + z1) / 2, false); box(G, Math.max(w, .14), .08, Math.max(d, .14), GOLD, (x0 + x1) / 2, 1.1, (z0 + z1) / 2, false);
+    solid(town, x0 - .2, x1 + .2, z0 - .2, z1 + .2, 0, 1.2);
+  };
+  rail(178, EX, -247.5, -247.5); rail(-27.5, -27.5, MAIN.coveZ + 2.5, EZ); rail(-27.5, MAIN.coveX - 2.5, MAIN.coveZ + 2.5, MAIN.coveZ + 2.5); rail(MAIN.coveX + 2.5, MAIN.coveX + 2.5, 150, MAIN.coveZ + 2.5);
+  // the promenade along the north cliff goes on east, with its trees and lamps
+  box(G, 380, .06, 6, mat(0xd9d3c6, { map: T.paving }), 178 + 190, 0, -238, false);
+  for (let x = 184; x < 556; x += 9) { TREES.push([x, -244, r() * .7]); if (x % 18 < 9) LAMPS.push([x + 4.5, -233]); }
+  // the old fence where the walking stops: weathered posts and a sagging wire, out in the deserted land
+  {
+    const posts = [];
+    for (let x = 178; x <= EX; x += 6) posts.push([x, EZ]); for (let z = -244; z <= EZ; z += 6) posts.push([EX, z]); for (let x = -26; x < 178; x += 6) posts.push([x, EZ]);
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(.22, 1.5, .22).translate(0, .75, 0), mat(0x7a6650, { roughness: 1 }), posts.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    posts.forEach(([x, z], i) => { q.setFromEuler(e.set((r() - .5) * .25, r() * 3, (r() - .5) * .25)); m4.compose(new V3(x, 0, z), q, new V3(1, .7 + r() * .5, 1)); im.setMatrixAt(i, m4); });
+    im.castShadow = true; G.add(im);
+    const wire = mat(0x4a4038, { roughness: .8, metalness: .4 });
+    box(G, EX + 26, .03, .03, wire, (EX - 26) / 2, 1.05, EZ, false); box(G, .03, .03, EZ + 244, wire, EX, 1.05, (EZ - 244) / 2, false);
+    solid(town, -30, EX, EZ - .3, EZ + .3, 0, 3); solid(town, EX - .3, EX + .3, -250, EZ, 0, 3);
+  }
+
+  // ---- the streets of the city beyond the town: the town's four roads carry on east (road A all the way out across
+  // the deserted land), avenues run north to south, and more streets cross the south city
+  const H = [   // [x0, x1, z0, z1]: the cross streets, laid whole; the avenues are cut where they cross them
+    [178, 560, -160, -150], [178, 560, -86, -76], [178, EX - 4, -6, 4], [178, 560, 30, 40], [178, 560, 66, 76], [178, 560, 102, 112],
+    [MAIN.coveX, 560, 156, 166], [-24, 560, 244, 254], [-24, 560, 334, 344], [-24, 560, 424, 434], [-24, 560, 514, 524],
+  ];
+  const V = [[184, -244, 524], [274, -244, 524], [364, -244, 524], [454, -244, 524], [544, -244, 524], [16, 220, 524], [96, 220, 524]];   // [x0, z from, z to], 10 m wide
+  H.forEach(([x0, x1, z0, z1]) => road(x0, x1, z0, z1, false));
+  V.forEach(([x0, za, zb]) => {
+    const cuts = H.filter(h => h[0] <= x0 && h[1] >= x0 + 10 && h[3] > za && h[2] < zb).sort((a, b) => a[2] - b[2]);
+    let z = za; cuts.forEach(h => { if (h[2] > z) road(x0, x0 + 10, z, h[2], true); z = Math.max(z, h[3]); }); if (zb > z) road(x0, x0 + 10, z, zb, true);
+  });
+  const roads = [...H, ...V.map(([x0, za, zb]) => [x0, x0 + 10, za, zb])];
+  const nearRoad = (x, z, m) => roads.some(([x0, x1, z0, z1]) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m);
+  // lamps and trees along the avenues and streets near the town
+  roads.forEach(([x0, x1, z0, z1]) => {
+    const along = x1 - x0 > z1 - z0, a0 = along ? x0 : z0, a1 = Math.min(along ? x1 : z1, along ? 560 : 524);
+    for (let a = a0 + 9; a < a1; a += 24) {
+      const pts = along ? [[a, z0 - 2], [a + 12, z1 + 2]] : [[x0 - 2, a], [x1 + 2, a + 12]];
+      pts.forEach(([x, z], k) => { if (!onMain(x, z) || nearRoad(x, z, -.5)) return; if (k) TREES.push([x, z, r() * .75]); else LAMPS.push([x, z]); });
+    }
+  });
+
+  // ---- the buildings: lots on a grid, every one off the roads. Near the town they're built like the town's own
+  // (futuristic houses and gold-banded towers); further out, plain blocks, rising to a cluster of tall ones in the
+  // middle of the east city, and fewer and lower toward the edge where the city gives way to the deserted land.
+  const town2 = (x, z) => Math.hypot(Math.max(0, -30 - x, x - 178), Math.max(0, -250 - z, z - 150));   // how far from the town's own land
+  const far = [];
+  const C = { walls: ['#f7f4ee', '#f7f4ee', '#dfe8ee', '#efe6da', '#e5efe2', '#f3e1d6'], roofs: ['#8f9e8b', '#c9a66b', '#3d4652', '#7fa7bf'], tower: ['#e7ecef', '#f1efe9', '#dde6e4'] }, TINTS = [0xffffff, 0xf3ece0, 0xe4eef2, 0xf6e4d8, 0xe6efe2, 0xdfe6ee];
+  for (let z = -236; z < 540; z += 22) for (let x = -14; x < 560; x += 22) {
+    const lx = x + (r() - .5) * 3, lz = z + (r() - .5) * 3, m = mOut(lx, lz);
+    if (!onMain(lx, lz) || seaDist(lx, lz) < 12 || nearRoad(lx, lz, 10) || town2(lx, lz) < 12) continue;
+    if (lz < -228) continue;   // the promenade
+    if (r() < .1) { TREES.push([lx, lz, r() * .8], [lx + 5, lz + 4, r() * .8]); continue; }   // a little green here and there
+    const d = town2(lx, lz);
+    // which road does it face? the nearest
+    let best = 1e9, rot = 0;
+    roads.forEach(([x0, x1, z0, z1]) => {
+      const cx = clamp(lx, x0, x1), cz = clamp(lz, z0, z1), dd = Math.hypot(lx - cx, lz - cz);
+      if (dd < best) { best = dd; rot = Math.abs(lx - cx) > Math.abs(lz - cz) ? (cx > lx ? Math.PI / 2 : -Math.PI / 2) : (cz > lz ? 0 : Math.PI); }
+    });
+    // low under the Right Diagonal City, which hangs over the east city
+    const capped = lx > 200 && lx < 345 && lz > -25 && lz < 125;
+    if (d < 64 || (lx < 178 && lz < 300)) {
+      if (r() < .34 && !capped) { const w = 11 + r() * 5, h = 24 + r() * 42; tower(town, lx, lz, w, w * (.8 + r() * .3), h, C.tower[r() * C.tower.length | 0], r() < .5, r() * 1e9 | 0); }
+      else { const hs = makeHouse({ wall: C.walls[r() * C.walls.length | 0], roof: C.roofs[r() * C.roofs.length | 0], seed: r() * 1e9 | 0 }); placeHouse(town, hs.g, lx, lz, rot, hs.w, hs.d, hs.top); }
+      continue;
+    }
+    const down = Math.exp(-((lx - 430) ** 2 + (lz - 300) ** 2) / (2 * 95 * 95)), edgeK = 1 - smooth(300, 400, m);
+    if (r() > .55 + edgeK * .45) continue;   // thinning out toward the deserted land
+    let h = (10 + r() * 22) * (.45 + edgeK * .55) + down * (40 + r() * 70);
+    if (capped) h = Math.min(h, 30);
+    const w = 12 + r() * 7, dd = 12 + r() * 7;
+    far.push({ x: lx, z: lz, w, d: dd, h, tint: TINTS[r() * TINTS.length | 0], roof: h > 22 || r() < .5 });
+    solid(town, lx - w / 2, lx + w / 2, lz - dd / 2, lz + dd / 2, 0, h + .5, 'far');
+  }
+  skyline(G, far);
+
+  // ---- the deserted land: nobody lives out here any more. Dry scrub, scattered rocks, and the shells of a few old
+  // buildings, roofless, their windows empty, half buried in the dust.
+  {
+    const pick = (lo, hi) => { for (let k = 0; k < 40; k++) { const x = -30 + r() * (EX + 400), z = -240 + r() * (EZ + 600); const m = mOut(x, z); if (m > lo && m < hi && onMain(x, z) && seaDist(x, z) > 10 && !nearRoad(x, z, 4)) return [x, z]; } return null; };
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 1), mat(0xc9b08a, { map: T.rock, roughness: .95 }), 260);
+    for (let i = 0; i < 260; i++) { const p = pick(420, 1300) || [700, 700], s = .4 + r() ** 2 * 3.2; q.setFromEuler(e.set(r() * 3, r() * 3, r() * 3)); m4.compose(new V3(p[0], mainH(p[0], p[1]) + s * .2, p[1]), q, new V3(s * (1 + r() * .6), s * (.45 + r() * .4), s)); rocks.setMatrixAt(i, m4); }
+    rocks.castShadow = rocks.receiveShadow = true; G.add(rocks);
+    const scrub = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), mat(0x8a7f55, { roughness: 1, flatShading: true }), 420);
+    for (let i = 0; i < 420; i++) { const p = pick(380, 1100) || [700, 700], s = .35 + r() * .7; q.setFromEuler(e.set(0, r() * 3, 0)); m4.compose(new V3(p[0], mainH(p[0], p[1]) + s * .25, p[1]), q, new V3(s * 1.3, s * .7, s * 1.2)); scrub.setMatrixAt(i, m4); }
+    scrub.receiveShadow = true; G.add(scrub);
+    // the old shells: four broken walls each, no roof
+    const shellM = new THREE.MeshStandardMaterial({ map: FACADE, color: 0xb9ab95, roughness: 1 }), walls = [];
+    for (let i = 0; i < 26; i++) {
+      const p = pick(430, 900); if (!p) continue;
+      const [x, z] = p, w = 9 + r() * 10, d = 8 + r() * 9, y = mainH(x, z) - .4, a = r() * TAU, ca = Math.cos(a), sa = Math.sin(a);
+      [[0, -d / 2, w, .5], [0, d / 2, w, .5], [-w / 2, 0, .5, d], [w / 2, 0, .5, d]].forEach(([ox, oz, ww, wd]) => {
+        if (r() < .2) return;   // one wall long gone
+        const h = 2.5 + r() * 9, g = new THREE.BoxGeometry(ww, h, wd).translate(0, h / 2, 0), uv = g.attributes.uv;
+        for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * Math.max(ww, wd) / 8, uv.getY(k) * h / 7);
+        g.rotateY(a).translate(x + ox * ca + oz * sa, y, z - ox * sa + oz * ca); walls.push(g);
+      });
+      if (mOut(x, z) < MAIN.edge - 5) solid(town, x - Math.max(w, d) / 2, x + Math.max(w, d) / 2, z - Math.max(w, d) / 2, z + Math.max(w, d) / 2, 0, 3, 'far');
+    }
+    if (walls.length) { const mesh = new THREE.Mesh(mergeGeometries(walls), shellM); mesh.castShadow = mesh.receiveShadow = true; G.add(mesh); }
+  }
+
+  town.zones.push(
+    { x0: MAIN.coveX, x1: 178, z0: 150, z1: MAIN.coveZ, name: 'The cove, below the mansion' },
+    { x0: 178, x1: 560, z0: -250, z1: MAIN.coveZ, name: 'The city, east of the town' },
+    { x0: -30, x1: 560, z0: MAIN.coveZ, z1: 540, name: 'The city, south across the cove' },
+    { x0: 560, x1: 4000, z0: -250, z1: 4000, name: 'The deserted land' }, { x0: -30, x1: 560, z0: 540, z1: 4000, name: 'The deserted land' },
+  );
+}
+
 // ---------------------------------------------------------------- the town (up)
 const RING_C = new V3(75, 280, 50), RING_R = 280;   // the gravity ring: every city faces this point
 const town = makeBody('town', 'The town', new V3(), new THREE.Quaternion(), { kill: -30 });
@@ -1124,11 +1381,11 @@ const ESTATES = [];   // { name, x0, x1, z0, z1, cam, floors }: the walk-in buil
 await stage(.62, 'Raising the town out of the sea…');
 await (async function buildTown() {
   const G = town.group;
-  // the land: a plateau over the sea
+  // the land: the town's own plateau, the corner of the mainland, its cliffs on the sea sides
   buildLand(G);
   town.houses = new THREE.Group(); G.add(town.houses);
   walk(town, -30, 178, -250, 150);
-  // the sea, far below, all round
+  // the sea, far below: north and west of the town, and in the cove (east and south is the mainland, see buildMainland)
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2), SEA);
   sea.position.y = -11; sea.receiveShadow = false; G.add(sea);
 
@@ -1259,6 +1516,8 @@ await (async function buildTown() {
   buildBoardwalk();
   bigPlace('apartments', "Mr. Walker's apartments", { x0: -30, x1: -10, z0: 4, z1: 30.5 }, buildApartmentsHere,
     { lot: "The apartments' lot, the west end of second street", top: APT.fh * APT.floors + 5, plural: true });
+  await stage(.83, 'The city beyond the town, and the deserted land past it…');
+  buildMainland(G, road);
   // streetlamps along every road
   [[-1, 178, -6], [-1, 178, 4], [-1, 178, 30], [-1, 178, 40], [-1, 178, 66], [-1, 178, 76], [-1, 178, 102], [-1, 178, 112]].forEach(([x0, x1, z]) => { for (let x = x0 + 8; x < x1; x += 22) LAMPS.push([x, z]); });
   await stage(.86, 'Lighting the game portals and planting the trees…');
@@ -3427,7 +3686,7 @@ const mapBase = (() => {
   const c = document.createElement('canvas'); c.width = 488; c.height = 488; const g = c.getContext('2d');
   const sx = c.width / (MAP.x1 - MAP.x0), sz = c.height / (MAP.z1 - MAP.z0), R = (x0, x1, z0, z1) => [(x0 - MAP.x0) * sx, (z0 - MAP.z0) * sz, (x1 - x0) * sx, (z1 - z0) * sz];
   g.fillStyle = 'rgba(45,127,168,.85)'; g.beginPath(); g.roundRect(0, 0, c.width, c.height, 22); g.fill();
-  g.fillStyle = '#8fbf6a'; g.fillRect(...R(-30, 178, -250, 150));
+  g.fillStyle = '#8fbf6a'; g.fillRect(...R(-30, 178, -250, 150)); g.fillRect(...R(178, MAP.x1, -250, MAP.z1)); g.fillRect(...R(138, 178, 150, MAP.z1));   // the mainland, east and south
   g.fillStyle = '#ecd9a8'; g.beginPath(); beachShape(0).getPoints().forEach((p, i) => { const [x, z] = R(p.x, p.x, -p.y, -p.y); i ? g.lineTo(x, z) : g.moveTo(x, z); }); g.fill();
   g.fillStyle = '#c9a77a'; g.fillRect(...R(-35.5, -30, -244, 146)); g.fillRect(...R(-41.5, -35.5, 40, 126));
   g.fillStyle = '#4a4d52'; ROADS.forEach(r => g.fillRect(...R(...r)));
