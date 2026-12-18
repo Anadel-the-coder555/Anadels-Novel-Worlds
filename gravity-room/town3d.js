@@ -3389,6 +3389,8 @@ function press(k) {
   else if (k === 'g') inRoom ? flipToLook() : toggleLow();
   else if (k === 't' && !inRoom && !CREATOR) togglePanel('travel');
   else if (k === 'b' && !inRoom && !CREATOR) togglePanel('move');
+  else if (k === 'b' && inRoom) { const d = $('decor'); d.hidden = !d.hidden; if (!d.hidden) buildDecorButtons(); }
+  else if (k === 'z' && inRoom) trySleep();
   else if (k === 'p' && !CREATOR) togglePanel('pockets');
   else if (k === 'm' && !CREATOR) { mapOn = !mapOn; $('btnMap').setAttribute('aria-pressed', mapOn); }
   else if (k === 'r' && inRoom) rotateHeld();
@@ -3396,7 +3398,7 @@ function press(k) {
   else if (k === 'n' && CREATOR) setBuilder(!builder);
   else if (k === 'x' && builder) { buildTool = buildTool === 'erase' ? 'house' : 'erase'; fillBuild(); }
   else if (k === 'tab') switchWho();
-  else if (k === 'escape') closePanels();
+  else if (k === 'escape') { closePanels(); $('decor').hidden = true; }
   else if (k === 'v') { if (driving) toggleCarFlight(); else if (inRoom) flipRoom(); }
   else if (k === 'q' && riding) takeWheel();
 }
@@ -3578,11 +3580,10 @@ function act() {
   if (driving) return exitCar();
   if (riding) return hopOff();
   if (inRoom) {
-    const f = roomFaceOf(), lp = toLocal(roomFaces[f], toWorld(P.body, P.p));
-    const bed = furniture.find(i => i.t === 'bed' && i.f === f && Math.hypot(i.x - lp.x, i.z - lp.z) < 2.6);
-    if (bed) return sleep(bed);
-    const any = furniture.find(i => i.t === 'bed');
-    toast(any ? `The bed is on ${FACE_NAME[any.f]}. Look at it and press G to make it your floor, then walk to the bed and sleep.` : 'No bed! Add one from the list, anywhere you like.', 4.5);
+    if (holding) return setDown();
+    const near = furnitureNear();
+    if (near) return liftUp(near);
+    toast('Walk up to a piece of furniture and press E to float it', 3);
     return;
   }
   // moving the house and standing on a free plot: move it here
@@ -3692,29 +3693,68 @@ function flipRoom() {
     saveFurniture(); toast('The whole room turned over: what was on the floor is on the ceiling now', 4);
   }, .6);
 }
-function hintRoom() { toast("Arduan's room. Everything floats: pick furniture up and stick it to any wall. Press G to walk on the wall you're looking at.", 5); }
+function hintRoom() { toast(`Arduan's room. Walk up to any furniture and ${isTouch ? 'tap' : 'press'} E to float it. Carry it where you like and E again to set it down. G walks you up the wall you're looking at.`, 6); }
+// ---- carrying: walk up to a piece, E floats it up in front of you, it bobs along wherever you walk (up the walls
+// too, after G), and E sets it down on whatever surface you're standing on
+const CARRY = { bed: 1.9, desk: 1.6, shelf: 1.5, rug: 1.8, telescope: 1.3 };
+const carryDist = t => CARRY[t] || 1.2;
+function furnitureNear() {
+  const f = roomFaceOf(); if (f < 0) return null;
+  const lp = toLocal(roomFaces[f], toWorld(P.body, P.p));
+  let best = null, bd = 2.3;
+  furniture.forEach(i => { if (i.f !== f || i === holding) return; const d = Math.hypot(i.x - lp.x, i.z - lp.z) - (i.t === 'bed' || i.t === 'rug' ? .6 : 0); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+function liftUp(item) { setHolding(item); toast(`The ${FURN[item.t].name.toLowerCase()} floats up. Walk it where you want it and press E to set it down${isTouch ? '' : ' (R turns it)'}`, 3.5); }
+function setDown() {
+  const item = holding, f = roomFaceOf(); if (f < 0) return;
+  const d = carryDist(item.t), w = toWorld(P.body, new V3(P.p.x - Math.sin(P.face) * d, P.p.y, P.p.z - Math.cos(P.face) * d));
+  const lp = toLocal(roomFaces[f], w);
+  // it keeps facing the way you carried it
+  const q = bodyQ(roomFaces[f]).invert().multiply(item.g.getWorldQuaternion(new THREE.Quaternion()));
+  const yaw = new THREE.Euler().setFromQuaternion(q, 'YXZ').y;
+  holding = null; Object.assign(item, { f, x: lp.x, z: lp.z, yaw }); delete item.fresh;
+  putFurniture(item); saveFurniture(); setHolding(null);
+  toast(`${FURN[item.t].name} set down on ${FACE_NAME[f]}`, 2);
+}
+function carryHeld(t) {   // each frame: the piece you're carrying floats in front of you, bobbing
+  if (!holding || !holding.g || !inRoom) return;
+  const g = holding.g, d = carryDist(holding.t), bob = reduceMotion ? 0 : Math.sin(t * 2.4) * .07;
+  if (g.parent !== P.body.group) P.body.group.add(g);
+  g.position.set(P.p.x - Math.sin(P.face) * d, P.p.y + .45 + bob, P.p.z - Math.cos(P.face) * d);
+  g.rotation.set(0, P.face + holding.yaw, 0);
+}
+function trySleep() {
+  const f = roomFaceOf(), lp = toLocal(roomFaces[f], toWorld(P.body, P.p));
+  const bed = furniture.find(i => i.t === 'bed' && i !== holding && i.f === f && Math.hypot(i.x - lp.x, i.z - lp.z) < 2.6);
+  if (bed) return sleep(bed);
+  const any = furniture.find(i => i.t === 'bed' && i !== holding);
+  toast(holding && holding.t === 'bed' ? 'Set the bed down first (E), then sleep in it' : any ? `The bed is on ${FACE_NAME[any.f]}. Look at it and press G to make it your floor, then walk to the bed and sleep.` : 'No bed! Press B to add one, anywhere you like.', 4.5);
+}
 function buildDecorButtons() {
   const row = $('decorAdd'); if (row.childElementCount) return;
   Object.entries(FURN).forEach(([t, F]) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = '+ ' + F.name; b.dataset.t = t; b.setAttribute('aria-pressed', 'false');
-    b.addEventListener('click', () => { setHolding({ t, f: 0, x: 0, z: 0, yaw: 0, fresh: true }); });
+    b.addEventListener('click', () => { setHolding(null); setHolding({ t, f: 0, x: 0, z: 0, yaw: 0, fresh: true }); $('decor').hidden = true; toast(`A ${FURN[t].name.toLowerCase()} floats in front of you. Walk it where you want it and press E to set it down`, 3.5); });
     row.appendChild(b);
   });
 }
 $('btnRotate').addEventListener('click', rotateHeld);
 $('btnDrop').addEventListener('click', () => { if (holding) { const h = holding; setHolding(null, true); if (!h.fresh) toast(FURN[h.t].name + ' put away'); } else toast('Pick something up first'); });
-$('btnFlip').addEventListener('click', flipToLook); $('btnFlipRoom').addEventListener('click', flipRoom); $('btnSleep').addEventListener('click', () => act()); $('btnLeave').addEventListener('click', leaveRoom);
+$('btnFlip').addEventListener('click', flipToLook); $('btnFlipRoom').addEventListener('click', flipRoom); $('btnSleep').addEventListener('click', trySleep); $('btnLeave').addEventListener('click', leaveRoom);
 let ghost = null;
 function setHolding(item, discard) {
   if (ghost) { ghost.parent?.remove(ghost); ghost = null; }
+  if (holding && holding.fresh && holding.g && holding !== item) holding.g.parent?.remove(holding.g);
   if (holding && !discard && !item && !holding.fresh) putFurniture(holding);   // let go: it goes back where it was
   if (holding && discard && !holding.fresh) { furniture.splice(furniture.indexOf(holding), 1); holding.g.parent?.remove(holding.g); saveFurniture(); }
   holding = item;
   document.querySelectorAll('#decorAdd button').forEach(b => b.setAttribute('aria-pressed', !!item && item.fresh && b.dataset.t === item.t));
+  if (item && !item.g) { item.g = furnMesh(item.t); item.g.userData.item = item; }
   if (item) {
     ghost = furnMesh(item.t); ghost.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .55; } }); ghost.visible = false; scene.add(ghost);
-    $('decorHint').textContent = `Holding the ${FURN[item.t].name.toLowerCase()}. Click the floor, a wall or the ceiling to put it there (R turns it).`;
-  } else $('decorHint').textContent = 'Click a piece of furniture to pick it up, then click the floor, a wall or the ceiling to put it there. Get crazy!';
+    $('decorHint').textContent = `Carrying the ${FURN[item.t].name.toLowerCase()}. Press E to set it down (R turns it).`;
+  } else $('decorHint').textContent = 'Pick something to add. It floats in front of you: walk it where you want it and press E to set it down.';
 }
 function rotateHeld() { if (!holding) { toast('Pick something up first, then turn it'); return; } holding.yaw += Math.PI / 4; if (ghost) ghost.rotation.y = holding.yaw; }
 function pick(e) {
@@ -3782,7 +3822,7 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize); resize();
 
 const qB = new THREE.Quaternion(), tmpW = new V3(), camRay = new THREE.Raycaster(); camRay.layers.enable(HIDDEN);
-let hinted = false;
+let hinted = false, lastFurnHint = null;
 function camWalls() {   // the walls near you that the camera shouldn't see through
   if (P.body === homePlot.body && bodyToVilla(P.p, tmp3).distanceTo(new V3(8, P.p.y, 8)) < 16) return villaCam;
   { const o = toOrig(BIG.high, P.p, tmpO); if (o && o.x > -6 && o.x < 46 && o.z < -26 && o.z > -112) return CAM_MESHES; }
@@ -3856,7 +3896,7 @@ function step(dt, t) {
   }
   const nowIn = !travel && roomFaceOf() >= 0;
   if (nowIn !== inRoom) {
-    inRoom = nowIn; document.body.classList.toggle('in-room', inRoom); $('decor').hidden = !inRoom;
+    inRoom = nowIn; document.body.classList.toggle('in-room', inRoom); $('decor').hidden = true;
     if (inRoom) { closePanels(); P.fly = false; $('btnFly').setAttribute('aria-pressed', false); document.body.classList.remove('flying'); buildDecorButtons(); if (!hinted) { hinted = true; hintRoom(); } }
     else setHolding(null);
   }
@@ -3928,6 +3968,8 @@ function step(dt, t) {
   // the Academy's armillary, stars and floating lab things turn, as on its own page
   animateCity(dt, t); clock_dt = dt; animateCars(t); stepFolk(dt, t); stepCouncil(dt, t);
   if (chat) { const w = chat.who, wp = w.kind === 'council' ? w.g.position : w.kind === 'cast' ? w.pos : w.rig.root.position; if (w.body !== P.body || Math.hypot(P.p.x - wp.x, P.p.z - wp.z) > 4.5) endChat(); }
+  carryHeld(t);
+  if (inRoom && !holding && !sleeping) { const n = furnitureNear(); if (n && n !== lastFurnHint) toast(`${isTouch ? 'Tap' : 'Press'} E to float the ${FURN[n.t].name.toLowerCase()}${n.t === 'bed' ? (isTouch ? ', or Zz to sleep in it' : ', or Z to sleep in it') : ''}`, 2.4); lastFurnHint = n; } else if (!inRoom) lastFurnHint = null;
   if (!chat && !driving && !riding && playing && !travel && !inRoom) { const w = chatNear(); if (w && w !== lastChatHint) toast(`${isTouch ? 'Tap E' : 'Press E'} to chat with ${(w.role || w.f.role).replace(/^A /, 'a ').replace(/^The /, 'the ')}`, 2.6); lastChatHint = w; }
   if (MS_ORB && MS_ORB.getWorldPosition(tmpO).distanceTo(camera.position) < 140) {
     MS_SPIN.forEach(o => { o.rotation.y += dt * .35; o.children[1].rotation.y -= dt * .6; });

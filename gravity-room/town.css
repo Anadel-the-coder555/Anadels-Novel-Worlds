@@ -1,4 +1,4 @@
-/* Celedonia, the town: on top of house.css, the panels (float to, move the house, decorate the room). */
+/* The town: on top of house.css, the panels (float to, move the house, decorate the room). */
 #map{width:196px;height:196px}
 body.touch #map{width:131px;height:131px}
 #btnTravel{background:rgba(31,122,120,.75);border-color:rgba(140,230,215,.55)}
@@ -99,3 +99,6 @@ body.driving .tb.carfly,body.riding .tb.ridewheel{display:block}
 body:not(.creator) #btnMode{display:none}
 body.creator #btnTravel,body.creator #btnMove,body.creator #btnPockets,body.creator #btnMap,body.creator #map,body.creator .tb.float{display:none}
 #btnSwitch{background:rgba(214,198,255,.9);color:#1b1430;border-color:rgba(180,140,255,.8)}
+/* Arduan's room: Zz to sleep, on touch screens, only in his room */
+.tb.sleep{display:none;width:58px;height:58px;font:700 18px Fredoka,sans-serif}
+body.in-room .tb.sleep{display:block}

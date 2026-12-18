@@ -79,17 +79,17 @@
     <button class="pill" id="chatNext" type="button">Next <kbd>E</kbd></button>
   </section>
 
-  <!-- Arduan's room: move the furniture onto any wall, the ceiling or the floor -->
+  <!-- Arduan's room: B opens this list to add a new piece; moving furniture is walk up, E, carry, E -->
   <section class="panel decor" id="decor" hidden aria-labelledby="decorTitle">
-    <header><h2 id="decorTitle">Arduan's room</h2></header>
-    <p class="panel-note" id="decorHint">Click a piece of furniture to pick it up, then click the floor, a wall or the ceiling to put it there. Get crazy!</p>
+    <header><h2 id="decorTitle">Add furniture</h2><button class="x" type="button" aria-label="Close" onclick="this.closest('section').hidden = true">✕</button></header>
+    <p class="panel-note" id="decorHint">Pick something to add. It floats in front of you: walk it where you want it and press E to set it down.</p>
     <div class="decor-add" id="decorAdd"></div>
     <div class="decor-row">
       <button class="pill" id="btnRotate" type="button">Turn it <kbd>R</kbd></button>
       <button class="pill" id="btnDrop" type="button">Put it away</button>
       <button class="pill" id="btnFlip" type="button">Flip gravity <kbd>G</kbd></button>
       <button class="pill" id="btnFlipRoom" type="button">Flip the room <kbd>V</kbd></button>
-      <button class="pill" id="btnSleep" type="button">Sleep <kbd>E</kbd></button>
+      <button class="pill" id="btnSleep" type="button">Sleep <kbd>Z</kbd></button>
     </div>
     <div class="decor-row">
       <button class="pill" id="btnLeave" type="button">← Go back outside</button>
@@ -99,7 +99,9 @@
   <div class="stick" id="stick" aria-hidden="true"><i></i></div>
   <div class="tbtns">
     <button class="tb down" data-hold="down" type="button" aria-label="Fly down">▼</button>
-    <button class="tb act" data-tap="e" type="button" aria-label="Go in, sleep or use">E</button>
+    <button class="tb act" data-tap="e" type="button" aria-label="Use, or float furniture">E</button>
+    <button class="tb sleep" data-tap="z" type="button" aria-label="Sleep in the bed">Zz</button>
+    <button class="tb sleep" data-tap="b" type="button" aria-label="Add furniture">+</button>
     <button class="tb float" data-tap="t" type="button" aria-label="Float to another place">⇅</button>
     <button class="tb carfly" data-tap="v" type="button" aria-label="Fold the wheels and fly, or land as a road car">✈</button>
     <button class="tb ridewheel" data-tap="q" type="button" aria-label="Take the wheel">Q</button>
@@ -143,10 +145,10 @@
         <li><kbd>T</kbd> float to another place: a landmark, the Skyfall Arcade, the Council, a floating plot or a gravity city</li>
         <li><kbd>E</kbd> talk to someone walking by, play a cabinet, or get in a car · <kbd>P</kbd> your pockets · <kbd>V</kbd> fly or land the car</li>
         <li><kbd>B</kbd> float a building · walk in Arduan's front door; his room is upstairs, on the right</li>
-        <li>In his room: <kbd>G</kbd> makes the wall you're looking at your floor · <kbd>R</kbd> turns what you're holding</li>
+        <li>In his room: walk up to furniture and press <kbd>E</kbd> to float it, carry it anywhere, <kbd>E</kbd> again to set it down · <kbd>R</kbd> turns it · <kbd>G</kbd> makes the wall you're looking at your floor · <kbd>Z</kbd> sleep in the bed · <kbd>B</kbd> add furniture</li>
         <li><kbd>F</kbd> fly (<kbd>Space</kbd> up, <kbd>Shift</kbd> down) · <kbd>G</kbd> low gravity · <kbd>Tab</kbd> switch · <kbd>M</kbd> map</li>
       </ul>
-      <p class="touch-help">Drag the left side to walk, the right side to look. ▲ jumps, E goes in (or sleeps), ⇅ floats you somewhere else. Tap furniture to pick it up, then tap a wall to put it there. In a car, ✈ flies or lands it; on a bus, Q takes the wheel.</p>
+      <p class="touch-help">Drag the left side to walk, the right side to look. ▲ jumps, E talks, plays or gets in a car, ⇅ floats you somewhere else. In Arduan's room, walk up to furniture and tap E to float it, carry it anywhere, and tap E again to set it down; Zz sleeps in the bed and + adds furniture. In a car, ✈ flies or lands it; on a bus, Q takes the wheel.</p>
       <p class="loading" id="loading" role="status">Building the town…</p>
       <button class="go" id="go" type="button" hidden>Step into town ▶</button>
     </div>
