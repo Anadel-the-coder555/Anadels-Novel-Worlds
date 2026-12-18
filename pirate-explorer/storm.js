@@ -19,8 +19,8 @@ const VERT = 'attribute vec2 p; varying vec2 vUv; void main(){ vUv = vec2(p.x * 
 const FRAG = `
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D uMask;
-uniform float uT, uU0, uDU, uAsp, uHz, uEye, uShore, uSV, uMode, uFlash, uBoltN, uMurk;
+uniform sampler2D uMask, uPaint;
+uniform float uT, uU0, uDU, uAsp, uHz, uEye, uShore, uSV, uMode, uFlash, uBoltN, uMurk, uCalm;
 uniform vec2 uBolt[10];
 const float F = 1.2;          // focal length, in painting heights
 const float A = 3.2;          // storm swell height (m)
@@ -55,10 +55,11 @@ float breaker(float ph, float s){
   return prof * grow;
 }
 float height(vec2 p, int n){
-  if (uMode < .5) return swell(p, n) * A;
+  float amp = mix(1., .3, uCalm);   // a fine day: the same sea, but a gentle swell
+  if (uMode < .5) return swell(p, n) * A * amp;
   float s = uShore - p.y;
   float h = swell(p * 1.6, n) * .45 * ss(0., 10., s);
-  return h + breaker(surfPhase(p, s), s);
+  return (h + breaker(surfPhase(p, s), s)) * mix(1., .45, uCalm);
 }
 
 vec3 stormSky(vec2 q, float u){   // q: painting uv (v from the top)
@@ -88,11 +89,11 @@ vec3 stormSky(vec2 q, float u){   // q: painting uv (v from the top)
 void main(){
   vec2 q = vec2(uU0 + vUv.x * uDU, vUv.y);
   vec3 m = texture2D(uMask, q).rgb;
-  if (m.r + m.g + m.b < .01) { gl_FragColor = vec4(0.); return; }
+  if (m.r + m.b + m.g * (1. - uCalm) < .01) { gl_FragColor = vec4(0.); return; }
   vec3 outCol = vec3(0.); float alpha = 0.;
 
   // ---- sky ----
-  if (m.g > .01) {
+  if (m.g > .01 && uCalm < .5) {
     vec3 sky = stormSky(q, vUv.x) * .72;
     float a = m.g * mix(uMurk, 1., ss(uHz, uHz - .12, q.y));   // the islands show dimly through the murk
     outCol += sky * a; alpha += a;
@@ -155,10 +156,25 @@ void main(){
     }
     foam = clamp(foam, 0., 1.);
     vec3 foamCol = vec3(1., 1.03, 1.05) * (.8 + .2 * max(N.y, 0.)) + uFlash * .3;
-    col *= .72;                                 // the gloom (the painting gets it from gloom())
-    col = mix(col, foamCol, foam * .95);
-    // spray and rain mist hanging over the far water
-    col = mix(col, (vec3(.4, .43, .46) + uFlash * .4) * .75, ss(60., 900., dist) * .85);
+    if (uCalm > .5) {
+      // a sunny day: keep the painted water and make it move, with light and shade rolling across the swells,
+      // sparkles where the sun catches a ripple, and a little white water where the waves break on the beach
+      vec3 paint = texture2D(uPaint, q).rgb;
+      vec3 L = normalize(vec3(-.25, .55, .8));
+      float shade = (dot(N, L) - L.y) * 2.6 * (.35 + .65 * detail + .3);
+      col = paint * (1. + clamp(shade * mix(1., .6, uMode), -.3, .38));
+      col += vec3(.1, .2, .25) * (fres - .05) * .6;
+      float spec = pow(max(dot(R, L), 0.), 180.) * (.4 + 1.2 * detail);
+      col += vec3(1., .97, .88) * spec * 1.6;
+      foam *= uMode > .5 ? .75 : .18;
+      col = mix(col, vec3(1., 1., .98), foam * .9);
+      col = mix(col, paint, ss(250., 1800., dist) * .8);   // far off, the painting's own haze
+    } else {
+      col *= .72;                                 // the gloom (the painting gets it from gloom())
+      col = mix(col, foamCol, foam * .95);
+      // spray and rain mist hanging over the far water
+      col = mix(col, (vec3(.4, .43, .46) + uFlash * .4) * .75, ss(60., 900., dist) * .85);
+    }
     float a = m.r;
     // the surf running up the sand and sliding back, with wet sand left behind
     if (m.b > .01 && uMode > .5) {
@@ -168,10 +184,10 @@ void main(){
       float up = (uSV - q.y) * 14.;                                    // how far up the sand this pixel is (0..1)
       float edge = run - up + (vn(vec2(x * .4, 1.)) - .5) * .08;
       float sheet = ss(0., .05, edge);
-      float wash = sheet * (ss(.12, 0., edge) * .8 + .25 * ss(.35, .7, vn(vec2(x * .6, q.y * 90.))));   // a bright leading edge, thin lace behind
+      float wash = sheet * mix(1., .75, uCalm) * (ss(.12, 0., edge) * .8 + .25 * ss(.35, .7, vn(vec2(x * .6, q.y * 90.))));   // a bright leading edge, thin lace behind
       outCol += vec3(1., 1.02, 1.03) * wash * m.b; alpha += wash * m.b;
       float wet = ss(-.1, 0., max(run, .3) - up) * .3 * m.b * (1. - wash);
-      outCol += vec3(.09, .08, .07) * wet; alpha += wet;
+      outCol += mix(vec3(.09, .08, .07), vec3(.45, .38, .3), uCalm) * wet; alpha += wet;
     }
     outCol += col * a; alpha += a;
   }
@@ -192,7 +208,7 @@ function createStorm() {
       gl.useProgram(prog);
       const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      ['uMask', 'uT', 'uU0', 'uDU', 'uAsp', 'uHz', 'uEye', 'uShore', 'uSV', 'uMode', 'uFlash', 'uBoltN', 'uMurk', 'uBolt'].forEach(n => { U[n] = gl.getUniformLocation(prog, n === 'uBolt' ? 'uBolt[0]' : n); });
+      ['uMask', 'uT', 'uU0', 'uDU', 'uAsp', 'uHz', 'uEye', 'uShore', 'uSV', 'uMode', 'uFlash', 'uBoltN', 'uMurk', 'uCalm', 'uPaint', 'uBolt'].forEach(n => { U[n] = gl.getUniformLocation(prog, n === 'uBolt' ? 'uBolt[0]' : n); });
     }
   } catch (e) { console.warn('Storm sea shader unavailable:', e); gl = null; }
 
@@ -201,13 +217,13 @@ function createStorm() {
       const im = new Image(); im.onload = () => { masks[k] = im; res(); }; im.onerror = () => res(); im.src = s.mask;
     })));
   }
-  function texFor(k) {
+  function texFor(k, img = masks[k]) {
     if (tex.has(k)) return tex.get(k);
     let t = null;
     try {
       t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, masks[k]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
       [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(p => gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE));
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     } catch (e) { t = null; }   // a page opened from disk can't hand its pictures to WebGL: the rain still falls
@@ -250,8 +266,8 @@ function createStorm() {
     // the extra roll and heave the storm gives the ship (radians, px)
     roll(t) { if (!api.on || reduceMotion) return [0, 0]; return [Math.sin(t * .7) * .018 + Math.sin(t * 1.13 + 1) * .008 + kick * .02, Math.sin(t * .7 + 1.2) * 7 + kick * 9]; },
     update(dt, t, room, R) {
-      if (!api.on) return;
       lastT = t;
+      if (!api.on) return;
       if (reduceMotion) return;
       kickV += (-kick * 30 - kickV * 6) * dt; kick += kickV * dt;
       if (R && R.outside && t > nextBolt) { boltAt = t; nextBolt = t + 6 + Math.random() * 10; bolt = []; api._wantBolt = true; }
@@ -276,8 +292,9 @@ function createStorm() {
     // the shader layer, drawn with the same placement as the painting so the ship's roll carries it too
     layer(ctx, room, R, camX, worldW, VW, yoff, h, K) {
       const S = SEAS[room];
-      if (!api.on || !gl || !S || !masks[room]) return;
-      const tx = texFor(room); if (!tx) return;
+      if (!gl || !S || !masks[room]) return;   // the sea moves in any weather
+      const tx = texFor(room), tp = texFor('paint:' + room, R.img_); if (!tx || !tp) return;
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tp); gl.uniform1i(U.uPaint, 1);
       const u0 = Math.max(0, camX / worldW), du = Math.min(1 - u0, VW / worldW), asp = R.img_.width / R.img_.height;
       const W = Math.round(Math.min(1100, VW * K * .8)), H = Math.round(W * h / VW);
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
@@ -285,18 +302,18 @@ function createStorm() {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(U.uMask, 0);
       const t = reduceMotion ? 12 : lastT;
       if (api._wantBolt) { bolt = makeBolt(u0, du, S.hz); api._wantBolt = false; }
-      const fl = reduceMotion ? 0 : flashAt(lastT);
+      const fl = reduceMotion || !api.on ? 0 : flashAt(lastT);
       const eye = S.eye, F = 1.2;
       gl.uniform1f(U.uT, t); gl.uniform1f(U.uU0, u0); gl.uniform1f(U.uDU, du); gl.uniform1f(U.uAsp, asp);
       gl.uniform1f(U.uHz, S.hz); gl.uniform1f(U.uEye, eye); gl.uniform1f(U.uMode, S.shore ? 1 : 0);
       gl.uniform1f(U.uShore, S.shore ? eye * F / (S.shore - S.hz) : 0);
-      gl.uniform1f(U.uSV, S.shore || 0); gl.uniform1f(U.uMurk, S.shore ? 1 : .62); gl.uniform1f(U.uFlash, fl);
+      gl.uniform1f(U.uSV, S.shore || 0); gl.uniform1f(U.uMurk, S.shore ? 1 : .62); gl.uniform1f(U.uCalm, api.on ? 0 : 1); gl.uniform1f(U.uFlash, fl);
       const bp = new Float32Array(20); bolt.forEach(([x, y], i) => { bp[i * 2] = x; bp[i * 2 + 1] = y; });
       gl.uniform2fv(U.uBolt, bp); gl.uniform1f(U.uBoltN, fl > .05 ? bolt.length : 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       ctx.drawImage(cv, 0, yoff, VW, h);
       // spray thrown up where the breakers crash on the island
-      if (room === 'island' && api._surf && !reduceMotion) {
+      if (room === 'island' && api._surf && api.on && !reduceMotion) {
         api._surf = false;
         const zs = eye * F / (S.shore - S.hz), v = S.hz + eye * F / (zs - S.breakAt);
         const y = yoff + v * h;
